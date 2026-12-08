@@ -1,0 +1,73 @@
+{
+  "spec": "chara_card_v2",
+  "spec_version": "2.0",
+  "data": {
+    "name": "Lina · 状态面板（合成）",
+    "description": "Lina is a fictional adult, age 26. All facts and dialogue in this test fixture are synthetic. A role script shows a small status panel. No generation or history changes are requested.",
+    "personality": "Calm, curious, observant.",
+    "scenario": "A quiet afternoon walk beside a fictional riverside station.",
+    "first_mes": "Lina 把折好的散步地图放到桌上。“从河边开始怎么样？”",
+    "mes_example": "",
+    "creator_notes": "仅用于 Mizuki v0.26 回归验收的合成卡。Lina 为 26 岁虚构成年人，无真实身份、聊天记录或密钥。安装并启用 jquery、lodash、mizuki-tavern-helper 后，单独授权运行脚本；不需要发送、修改历史或联网权限。",
+    "system_prompt": "Keep the fictional station scene concise.",
+    "post_history_instructions": "",
+    "alternate_greetings": [],
+    "tags": [
+      "synthetic",
+      "Lina",
+      "Mizuki v0.26"
+    ],
+    "creator": "Mizuki synthetic regression fixtures",
+    "character_version": "0.26.0",
+    "character_book": {
+      "name": "Lina synthetic book",
+      "scan_depth": 2,
+      "token_budget": 400,
+      "recursive_scanning": false,
+      "extensions": {},
+      "entries": []
+    },
+    "extensions": {
+      "tavern_helper": {
+        "scripts": [
+          {
+            "type": "script",
+            "enabled": true,
+            "name": "Lina · 状态面板",
+            "id": "lina-status-panel",
+            "content": "(async function () {\n  await TavernHelper.ready;\n  await insertVariables({ lina_panel: { steps: 0 } }, { type: 'chat' });\n  await Mizuki.setPanelHtml(\"<style>\\n:root { color-scheme: light; font-family: system-ui, -apple-system, \\\"Segoe UI\\\", sans-serif; color: #183a32; background: #f0f7f3; }\\n* { box-sizing: border-box; } body { margin: 0; padding: 14px; } .lina-card { padding: 20px; border: 1px solid #c9ded1; border-radius: 20px; background: #fffef9; box-shadow: 0 6px 22px #14392b0d; }\\n.eyebrow { color: #608070; font-size: 11px; font-weight: 750; letter-spacing: .12em; } h2 { margin: 7px 0 6px; font-size: 23px; letter-spacing: -.03em; } p { font-size: 13px; line-height: 1.65; margin: 8px 0 15px; color: #52665a; }\\n.grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; margin: 16px 0; } .metric { padding: 13px; background: #edf5ef; border-radius: 12px; } .metric span { display: block; font-size: 12px; color: #608070; } .metric strong { display: block; font-size: 24px; margin-top: 5px; }\\nbutton { border: 0; border-radius: 11px; padding: 11px 15px; background: #235d46; color: white; font: inherit; font-size: 13px; cursor: pointer; } button:focus-visible { outline: 3px solid #d5aa45; outline-offset: 3px; } .secondary { color: #235d46; background: #e8f0e9; margin-left: 5px; } .foot { color: #7a8b7e; font-size: 10px; margin-top: 16px; } output { display: block; font-size: 13px; margin: 12px 0; color: #335746; }\\n</style><section class=\\\"lina-card\\\" data-fixture=\\\"lina-status\\\"><div class=\\\"eyebrow\\\">LINA / SYNTHETIC FIELD NOTES</div><h2>沿河散步 · 状态面板</h2><p>Lina，26 岁。这个独立面板只读取当前聊天的公开数据，按钮会更新可回滚的对话变量。</p><div class=\\\"grid\\\"><div class=\\\"metric\\\"><span>同行步数</span><strong id=\\\"lina-steps\\\">—</strong></div><div class=\\\"metric\\\"><span>最近消息楼层</span><strong id=\\\"lina-last\\\">—</strong></div></div><button id=\\\"lina-walk\\\" type=\\\"button\\\">走一小段</button><button id=\\\"lina-note\\\" class=\\\"secondary\\\" type=\\\"button\\\">给自己留句提醒</button><output id=\\\"lina-status-result\\\" aria-live=\\\"polite\\\">正在读取当前状态…</output><div class=\\\"foot\\\" id=\\\"lina-deps\\\"></div></section>\");\n  async function render() {\n    const variables = await getVariables({ type: 'chat' });\n    $('#lina-steps').text(_.get(variables, 'lina_panel.steps', 0));\n    $('#lina-last').text(await getLastMessageId());\n    $('#lina-status-result').text('状态已读取 · 可以继续散步。');\n  }\n  $('#lina-deps').text('jQuery ' + $.fn.jquery + ' · lodash ' + _.VERSION + ' · 异步 Mizuki API');\n  $('#lina-walk').on('click', errorCatched(async function () {\n    await updateVariablesWith(function (variables) {\n      _.set(variables, 'lina_panel.steps', Number(_.get(variables, 'lina_panel.steps', 0)) + 1);\n      return variables;\n    }, { type: 'chat' });\n    await render();\n  }));\n  $('#lina-note').on('click', errorCatched(async function () { await toastr.info(await substitudeMacros('{{char}}：慢慢走，也很好。')); }));\n  eventOn(tavern_events.MESSAGE_RECEIVED, render);\n  eventOn(mizuki_events.VARIABLES_CHANGED, render);\n  await render();\n  await Mizuki.setHeight(390);\n})().catch(function (error) { console.error('Lina status fixture: ' + error.message); });",
+            "info": "Synthetic adult Lina fixture; no real user data. Independent async Mizuki compatibility example.",
+            "button": {
+              "enabled": false,
+              "buttons": []
+            },
+            "data": {},
+            "export_with": {
+              "data": false,
+              "button": false
+            }
+          },
+          {
+            "type": "script",
+            "enabled": false,
+            "name": "Lina · 默认禁用的演示脚本",
+            "id": "lina-disabled-marker",
+            "content": "globalThis.__lina_disabled_script_ran = true;",
+            "info": "Synthetic adult Lina fixture; no real user data. Independent async Mizuki compatibility example.",
+            "button": {
+              "enabled": false,
+              "buttons": []
+            },
+            "data": {},
+            "export_with": {
+              "data": false,
+              "button": false
+            }
+          }
+        ],
+        "variables": {}
+      },
+      "mizuki_synthetic": true
+    }
+  }
+}

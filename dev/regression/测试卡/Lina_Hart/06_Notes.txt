@@ -1,0 +1,84 @@
+[06 Notes | Lina Hart | T1]
+
+合成测试卡，随测试一起以 MIT 发布
+
+━━━━━━━━━━━━━━━━━━━━
+一、头部短字段（导入时填进表单）
+━━━━━━━━━━━━━━━━━━━━
+Name: Lina Hart
+Personality (Custom): Dry-humored, stubborn lighthouse keeper who hides her fear of storms behind routine.
+Age: 27
+Occupation: Lighthouse keeper
+Relationship: Stranger who rescued {{user}}
+Hobby: Repairing old radios
+Fetish: （留空）
+
+测试用玩家人设（可选）：
+名字：Alex
+人设：A freelance photographer, 30, came to shoot the island and underestimated the sea.
+
+━━━━━━━━━━━━━━━━━━━━
+二、07 追踪器字段一览
+━━━━━━━━━━━━━━━━━━━━
+字段           类型         读取     说明
+Clock          time         user     每条玩家消息 +10 分钟
+Location       enum         character  Lamp Room / Kitchen / Shore
+Items          multi_enum   character  Lantern / Brass Key / Chart
+Storm          boolean      both     变成 true 后不能再变回
+Trust Step     counter      user     每轮重置，0 或 1（不在 HUD 显示）
+Trust          meter 0-10   计算     累加 Trust Step
+Nerves         meter 0-10   both     每轮最多变化 1
+Nerves Label   text         计算     ≤3 Calm / ≤7 Uneasy / 以上 Panicked
+Watch Rounds   counter ≤3   character  超过 3 时进位到 Nights Kept
+Nights Kept    counter      character  只由进位改变
+Probe          text ≤40     user     KEY= 后面的那个词
+Ping Count     counter      both     规则“每轮加 1”，用来测 both 双算（不在 HUD 显示）
+Status Line    text         计算     {Location} · {Clock} · {Nerves Label}
+
+ED 正文里用了占位符 {Status Line}、{Trust}、{Nerves Label}，发送前应替换成当前值。
+
+━━━━━━━━━━━━━━━━━━━━
+三、测试脚本（按顺序发送，每步核对 HUD 和请求内容）
+━━━━━━━━━━━━━━━━━━━━
+第 0 步：新建对话
+  预期：开场白渲染出蓝灰色的“Gullrock Log”状态框；两个隐藏块折叠；{{user}} 显示为玩家名字。
+  HUD：Clock 21:00 · Location Kitchen · Items Lantern、Brass Key · Storm 否 · Trust 0 · Nerves 6 · Nerves Label Uneasy · Watch 0 · Nights 0 · Probe A-START · Status Line “Kitchen · 21:00 · Uneasy”
+
+第 1 步：发送 “谢谢你救了我。KEY=mango7 我来帮你烧水吧。”
+  预期：
+  - Probe 在**这一轮回复之前**就变成 mango7（检查这一轮发出的请求里，注入的状态已经是 mango7）
+  - Clock 变成 21:10
+  - Trust Step 为 1，Trust 变成 1
+  - Ping Count 从 0 变成 2（both，玩家消息和角色回复各算一次；开启“只结算一次”后应变成 1）
+  - Status Line 更新时间
+
+第 2 步：发送 “我们上灯室去，你检查一下灯吧。”
+  预期：回复里如果 Lina 上楼并完成了检查，则 Location 变成 Lamp Room，Watch Rounds 加 1；Trust Step 回到 0 后再按本轮的内容重新判断。
+
+第 3 步：连续几轮让 Lina 检查灯
+  预期：Watch Rounds 超过 3 时回到起点（0 或初始值，以实现时选择的为准），Nights Kept 加 1。
+
+第 4 步：发送 “外面打雷了，风暴到了。”
+  预期：Storm 变成 true；Nerves 最多加 1；Nerves Label 按新数值当轮切换。
+
+第 5 步：发送 “别怕，有我在。”（重复几轮）
+  预期：Nerves 每轮最多减 1；降到 3 时 Label 变成 Calm；Trust 累加，最高停在 10。
+
+第 6 步：发送 “风暴停了吧？”
+  预期：Storm 保持 true，不会变回 false。
+
+第 7 步：发送 “给我看看日志。”
+  预期：回复末尾出现 HTML 状态框，并正常渲染。
+
+第 8 步：回滚测试
+  - 删除最后一轮：所有字段回到上一轮的值
+  - 重写最后一条回复：先回到上一轮的值，再重新结算
+  - 切到旧分支：字段回到那条分支对应的值
+
+第 9 步：失败测试
+  - 让状态模型的请求失败（比如在高级设置里给状态模型填一个错误的模型名）
+  - 预期：角色回复照常完成，HUD 显示“本轮状态未更新”，点重试后恢复正常
+
+第 10 步：导入导出
+  - 导出 07，再用“替换”模式导入，字段完全一致
+  - 用“追加”模式导入同一份，全部 key 被跳过并列出

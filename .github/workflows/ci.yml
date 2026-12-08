@@ -1,0 +1,31 @@
+name: Open source checks
+on: [push, pull_request]
+permissions:
+  contents: read
+jobs:
+  verify:
+    runs-on: ubuntu-latest
+    env:
+      PYTHONDONTWRITEBYTECODE: '1'
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - name: Scan tracked files with generic rules
+        run: |
+          mkdir "$RUNNER_TEMP/scan"
+          git archive HEAD | tar -x -C "$RUNNER_TEMP/scan"
+          python tools/scan_open.py "$RUNNER_TEMP/scan" --generic-only
+      - run: python tools/assemble.py --profile public
+      - run: python tools/assemble.py --profile local
+      - run: python tools/verify_source.py
+      - run: python tools/test_open_verify.py
+      - run: python tools/test_refresh_manifest.py
+      - run: python tools/test_scan_open.py
+      - run: python tools/test_open_package.py
+      - run: python dev/regression/run-open.py --profile public --suite node
+      - run: python dev/regression/run-open.py --profile local --suite node

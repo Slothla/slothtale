@@ -1,0 +1,56 @@
+{
+  "spec": "chara_card_v2",
+  "spec_version": "2.0",
+  "data": {
+    "name": "Lina · 消息前端（合成）",
+    "description": "Lina is a fictional adult, age 26. All facts and dialogue in this test fixture are synthetic. The opening message contains an interactive offline HTML frontend. It uses await with helper APIs.",
+    "personality": "Calm, curious, observant.",
+    "scenario": "A quiet afternoon walk beside a fictional riverside station.",
+    "first_mes": "```html\n<!doctype html><html lang=\"zh-CN\"><head><meta charset=\"utf-8\"><style>\n:root { color-scheme: light; font-family: system-ui, -apple-system, \"Segoe UI\", sans-serif; color: #183a32; background: #f0f7f3; }\n* { box-sizing: border-box; } body { margin: 0; padding: 14px; } .lina-card { padding: 20px; border: 1px solid #c9ded1; border-radius: 20px; background: #fffef9; box-shadow: 0 6px 22px #14392b0d; }\n.eyebrow { color: #608070; font-size: 11px; font-weight: 750; letter-spacing: .12em; } h2 { margin: 7px 0 6px; font-size: 23px; letter-spacing: -.03em; } p { font-size: 13px; line-height: 1.65; margin: 8px 0 15px; color: #52665a; }\n.grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; margin: 16px 0; } .metric { padding: 13px; background: #edf5ef; border-radius: 12px; } .metric span { display: block; font-size: 12px; color: #608070; } .metric strong { display: block; font-size: 24px; margin-top: 5px; }\nbutton { border: 0; border-radius: 11px; padding: 11px 15px; background: #235d46; color: white; font: inherit; font-size: 13px; cursor: pointer; } button:focus-visible { outline: 3px solid #d5aa45; outline-offset: 3px; } .secondary { color: #235d46; background: #e8f0e9; margin-left: 5px; } .foot { color: #7a8b7e; font-size: 10px; margin-top: 16px; } output { display: block; font-size: 13px; margin: 12px 0; color: #335746; }\n</style></head><body><main class=\"lina-card\" data-fixture=\"lina-frontend\"><div class=\"eyebrow\">LINA / A SMALL INTERACTIVE SCENE</div><h2>站台边的两条路</h2><p>“天还早。”Lina 把地图转向你。选一条散步路线，选择会保存在当前对话变量里。</p><div class=\"grid\"><div class=\"metric\"><span>这条消息的楼层</span><strong id=\"lina-message-id\">—</strong></div><div class=\"metric\"><span>已经选择</span><strong id=\"lina-choice-count\">—</strong></div></div><button id=\"lina-river\" type=\"button\">沿河走走</button><button id=\"lina-station\" class=\"secondary\" type=\"button\">留在站台</button><output id=\"lina-route\" aria-live=\"polite\">正在展开地图…</output><div class=\"foot\">全部为合成数据 · 消息内前端 · 没有外部资源</div></main><script>\n$(async function () {\n  try {\n    await TavernHelper.ready;\n    const messageId = await getCurrentMessageId();\n    $('#lina-message-id').text(messageId);\n    await insertVariables({ lina_frontend: { count: 0, route: '尚未选择' } }, { type: 'chat' });\n    async function render() {\n      const variables = await getVariables({ type: 'message', message_id: messageId });\n      $('#lina-choice-count').text(_.get(variables, 'lina_frontend.count', 0));\n      $('#lina-route').text('当前路线：' + _.get(variables, 'lina_frontend.route', '尚未选择'));\n    }\n    function choose(route) { return errorCatched(async function () {\n      await updateVariablesWith(function (variables) {\n        _.set(variables, 'lina_frontend.route', route);\n        _.set(variables, 'lina_frontend.count', Number(_.get(variables, 'lina_frontend.count', 0)) + 1);\n        return variables;\n      }, { type: 'chat' });\n      await render();\n    }); }\n    $('#lina-river').on('click', choose('沿河小径'));\n    $('#lina-station').on('click', choose('安静站台'));\n    eventOn(mizuki_events.VARIABLES_CHANGED, render);\n    await render();\n    await Mizuki.setHeight(390);\n  } catch (error) { console.error('Lina frontend fixture: ' + error.message); }\n});\n</script></body></html>\n```",
+    "mes_example": "",
+    "creator_notes": "仅用于 Mizuki v0.26 回归验收的合成卡。Lina 为 26 岁虚构成年人，无真实身份、聊天记录或密钥。安装并启用 jquery、lodash、mizuki-tavern-helper 后，单独授权运行脚本；不需要发送、修改历史或联网权限。",
+    "system_prompt": "Keep the fictional station scene concise.",
+    "post_history_instructions": "",
+    "alternate_greetings": [],
+    "tags": [
+      "synthetic",
+      "Lina",
+      "Mizuki v0.26"
+    ],
+    "creator": "Mizuki synthetic regression fixtures",
+    "character_version": "0.26.0",
+    "character_book": {
+      "name": "Lina synthetic book",
+      "scan_depth": 2,
+      "token_budget": 400,
+      "recursive_scanning": false,
+      "extensions": {},
+      "entries": []
+    },
+    "extensions": {
+      "tavern_helper": {
+        "scripts": [
+          {
+            "type": "script",
+            "enabled": true,
+            "name": "Lina · 前端依赖声明",
+            "id": "lina-frontend-helper",
+            "content": "console.info('Lina synthetic message frontend uses the installed TavernHelper compatibility plugin.');",
+            "info": "Synthetic adult Lina fixture; no real user data. Independent async Mizuki compatibility example.",
+            "button": {
+              "enabled": false,
+              "buttons": []
+            },
+            "data": {},
+            "export_with": {
+              "data": false,
+              "button": false
+            }
+          }
+        ],
+        "variables": {}
+      },
+      "mizuki_synthetic": true
+    }
+  }
+}

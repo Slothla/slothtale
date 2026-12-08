@@ -1,0 +1,279 @@
+{
+  "version": 3,
+  "enabled": true,
+  "setting": "Gullrock 灯塔、渡轮与海上无线电。近海气压正在下降。",
+  "state": {
+    "weather": {
+      "init": "阴",
+      "note": "天气"
+    },
+    "power": {
+      "init": "正常",
+      "note": "供电"
+    }
+  },
+  "items": [
+    {
+      "id": "weather",
+      "name": "天气",
+      "kind": "weighted",
+      "options": [
+        {
+          "value": "雨",
+          "weight": 45
+        },
+        {
+          "value": "阴",
+          "weight": 35
+        },
+        {
+          "value": "晴",
+          "weight": 20
+        }
+      ],
+      "meaning": "海上天气",
+      "trigger": {
+        "every": "turns",
+        "n": 6
+      },
+      "output": "inject",
+      "writeState": "weather",
+      "template": "天气变成了{result}。",
+      "conflict": "player",
+      "reads": [],
+      "enabled": true
+    },
+    {
+      "id": "visitor",
+      "name": "访客",
+      "kind": "chance",
+      "chance": 15,
+      "meaning": "一艘补给船抵达灯塔附近",
+      "trigger": {
+        "every": "turns",
+        "n": 1
+      },
+      "cooldown": 1,
+      "output": "model",
+      "conflict": "world",
+      "reads": [
+        "location",
+        "clock"
+      ],
+      "enabled": true
+    },
+    {
+      "id": "generator",
+      "name": "发电机",
+      "kind": "dice",
+      "expr": "1d20",
+      "resultWhen": {
+        "lte": 3
+      },
+      "stateValue": "故障",
+      "writeState": "power",
+      "output": "state",
+      "trigger": {
+        "every": "turns",
+        "n": 1
+      },
+      "conflict": "player",
+      "reads": [],
+      "enabled": true
+    },
+    {
+      "id": "classic",
+      "name": "经典世界事件",
+      "kind": "eventTable",
+      "table": {
+        "tiers": [
+          {
+            "id": "none",
+            "name": "无事",
+            "weight": 70
+          },
+          {
+            "id": "minor",
+            "name": "小事",
+            "weight": 20
+          },
+          {
+            "id": "mid",
+            "name": "中事",
+            "weight": 8
+          },
+          {
+            "id": "major",
+            "name": "大事",
+            "weight": 2,
+            "globalCooldown": 8
+          }
+        ],
+        "events": [
+          {
+            "id": "gull",
+            "tier": "minor",
+            "weight": 1,
+            "cooldown": 3,
+            "prompt": "海鸥叫声。"
+          },
+          {
+            "id": "radio",
+            "tier": "mid",
+            "weight": 1,
+            "cooldown": 4,
+            "prompt": "无线电持续杂音。"
+          },
+          {
+            "id": "storm",
+            "tier": "major",
+            "weight": 1,
+            "cooldown": 8,
+            "prompt": "风暴侵袭码头。"
+          }
+        ]
+      },
+      "trigger": {
+        "every": "turns",
+        "n": 1
+      },
+      "output": "model",
+      "conflict": "character",
+      "reads": [],
+      "enabled": true
+    },
+    {
+      "id": "manual_radio",
+      "name": "无线电",
+      "kind": "integer",
+      "min": 1,
+      "max": 3,
+      "trigger": {
+        "manual": true
+      },
+      "meaning": "无线电干扰等级",
+      "template": "无线电响起 {result} 级干扰。",
+      "output": "inject",
+      "conflict": "character",
+      "reads": [],
+      "enabled": true
+    }
+  ],
+  "entities": [
+    {
+      "id": "harbormaster",
+      "name": "港务长 Oren",
+      "kind": "npc",
+      "about": "五十多岁，嘴硬心软，管着补给船的排班",
+      "init": {
+        "status": "在港务室核对货单",
+        "location": "港口"
+      },
+      "tick": {
+        "every": "turns",
+        "n": 4,
+        "when": {
+          "state": {},
+          "fields": {}
+        }
+      },
+      "surface": {
+        "locationField": "location",
+        "manual": true
+      },
+      "conflict": "player",
+      "reads": [],
+      "enabled": true
+    },
+    {
+      "id": "smugglers",
+      "name": "走私船",
+      "kind": "faction",
+      "about": "近海走私船队，避开灯塔巡逻",
+      "init": {
+        "status": "在离岸海域等待信号",
+        "location": "近海"
+      },
+      "tick": {
+        "every": "turns",
+        "n": 6,
+        "when": {
+          "state": {},
+          "fields": {}
+        }
+      },
+      "surface": {
+        "locationField": "",
+        "manual": true
+      },
+      "conflict": "character",
+      "reads": [],
+      "enabled": true
+    }
+  ],
+  "clocks": [
+    {
+      "id": "storm_clock",
+      "name": "风暴逼近",
+      "segments": 6,
+      "init": 0,
+      "advance": [
+        {
+          "by": "turns",
+          "n": 5,
+          "step": 1
+        },
+        {
+          "by": "dice",
+          "item": "weather",
+          "when": [
+            "雨",
+            "雪"
+          ],
+          "step": 1
+        },
+        {
+          "by": "story",
+          "about": "回复中明确出现使风暴防备恶化的行为，例如没有关灯塔窗",
+          "max": 2
+        }
+      ],
+      "onFull": {
+        "inject": "风暴正式登陆，海浪越过了防波堤。",
+        "roll": null,
+        "surface": null,
+        "writeState": {
+          "weather": "暴风雨"
+        }
+      },
+      "afterFull": "reset",
+      "visible": true,
+      "conflict": "world",
+      "enabled": true
+    },
+    {
+      "id": "supply",
+      "name": "补给船到港",
+      "segments": 4,
+      "init": 0,
+      "advance": [
+        {
+          "by": "storyTime",
+          "n": 240,
+          "timeField": "clock",
+          "step": 1
+        }
+      ],
+      "onFull": {
+        "inject": "补给船靠上码头，港务长 Oren 带着货单赶来。",
+        "roll": null,
+        "surface": "harbormaster",
+        "writeState": {}
+      },
+      "afterFull": "reset",
+      "visible": false,
+      "conflict": "player",
+      "enabled": true
+    }
+  ]
+}

@@ -1,0 +1,7 @@
+build/
+dist/
+reports/
+__pycache__/
+*.pyc
+node_modules/
+tools/private_denylist.txt

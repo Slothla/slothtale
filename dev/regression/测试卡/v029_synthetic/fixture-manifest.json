@@ -1,0 +1,23 @@
+{
+  "synthetic": true,
+  "file": "Lina_v029_large_worldbook_synthetic.json",
+  "sha256": "55c8e8c1d50665dbcf5821438ae8ff869f18a4e60d4f45e4ba2f7d7897faf16c",
+  "core_characters": 50000,
+  "worldbook_entries": 132,
+  "constant_entries": 20,
+  "ordinary_background_entries": 105,
+  "stable_trigger_entries": 15,
+  "stable_trigger_characters": 74000,
+  "depth_entries": 2,
+  "conditional_entries": 1,
+  "group_entries": 2,
+  "probability_entries": 1,
+  "sticky_cooldown_entries": 1,
+  "stable_keyword": "灯塔场景",
+  "condition_keyword": "停止测试",
+  "seed_turns": [
+    "检查灯塔场景。",
+    "继续灯塔场景。",
+    "核对灯塔场景。"
+  ]
+}

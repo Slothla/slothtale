@@ -1,0 +1,45 @@
+{
+  "spec": "slothtale_personal_card",
+  "schema_version": 1,
+  "payload": {
+    "intent": {
+      "mode": "companion"
+    },
+    "card": {
+      "spec": "chara_card_v2",
+      "spec_version": "2.0",
+      "data": {
+        "name": "合成 Lina",
+        "description": "合成测试用角色。<!-- 合成隐藏段落 -->",
+        "personality": "",
+        "scenario": "",
+        "first_mes": "合成开场",
+        "mes_example": "",
+        "creator_notes": "合成测试夹具",
+        "system_prompt": "",
+        "post_history_instructions": "",
+        "alternate_greetings": [],
+        "tags": [],
+        "creator": "合成 Lina",
+        "character_version": "1",
+        "extensions": {
+          "slothtale_workshop_v1": {
+            "schemaVersion": 1,
+            "photoAppearance": {
+              "description": "合成外貌"
+            },
+            "voiceSamples": [
+              "合成语气"
+            ]
+          },
+          "slothtale_private_v1": {
+            "schemaVersion": 1,
+            "companionSettings": {
+              "met": "2026-01-02"
+            }
+          }
+        }
+      }
+    }
+  }
+}

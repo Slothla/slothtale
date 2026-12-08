@@ -1,0 +1,10 @@
+<style>
+#openingNotice{min-height:100dvh;display:grid;place-items:center;padding:1.5rem;text-align:center}
+#openingNotice h1{font-size:clamp(1.3rem,4vw,2rem);margin:0 0 .75rem}
+#openingNotice p{margin:0;color:var(--muted)}
+#app[hidden],#openingNotice[hidden],body[data-opening] dialog,body[data-opening] #toast{display:none!important}
+.persona-compare-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:1rem}
+.persona-compare-grid section{border:1px solid var(--line);border-radius:.7rem;padding:.8rem}
+.persona-compare-grid pre{white-space:pre-wrap;overflow-wrap:anywhere;max-height:34vh;overflow:auto}
+@media(max-width:600px){.persona-compare-grid{grid-template-columns:minmax(0,1fr)}}
+</style>

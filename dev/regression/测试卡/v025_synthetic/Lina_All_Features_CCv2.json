@@ -1,0 +1,259 @@
+{
+  "spec": "chara_card_v2",
+  "spec_version": "2.0",
+  "data": {
+    "name": "Lina Hart",
+    "description": "SYNTHETIC TEST CARD. Lina Hart is a fictional 28-year-old adult station guide. {{char}} greets {{user}}. Badge {{random::amber::blue::violet}}; desk {{pick::north::south}}; practice roll {{roll:1d20}}.",
+    "personality": "Calm, attentive, and concise. {{noop}}{{// synthetic comment}}",
+    "scenario": "A synthetic test station at night. Nothing here describes a real person or event.",
+    "first_mes": "Welcome to the test station, {{user}}. The clock reads {{time}}. {{setvar::hp::10}}<status>HP: 10</status>",
+    "mes_example": "<START>\n{{user}}: Where is the platform?\n{{char}}: Beyond the blue sign.",
+    "creator_notes": "Synthetic Lina-only acceptance fixture for Mizuki v0.25.0. Not a real imported community card.",
+    "system_prompt": "SYNTHETIC SYSTEM. Character {{char}}, user {{user}}. Current time {{time}}. Current HP {{getvar::hp}}. Frozen coin {{random::heads::tails}}. Respond as the adult character.",
+    "post_history_instructions": "SYNTHETIC PHI. Current weekday {{weekday}}.",
+    "alternate_greetings": [
+      "The test clock reads {{isotime}}, {{user}}. {{setvar::hp::12}}<status>HP: 12</status>"
+    ],
+    "tags": [
+      "synthetic",
+      "Lina",
+      "v025-test"
+    ],
+    "creator": "Mizuki regression tests",
+    "character_version": "0.25.0-synthetic",
+    "character_book": {
+      "name": "Lina Synthetic Rules",
+      "scan_depth": 2,
+      "recursive_scanning": true,
+      "extensions": {},
+      "entries": [
+        {
+          "id": "constant",
+          "keys": [],
+          "content": "SYNTHETIC PERMANENT: {{char}} works at the test station. Frozen badge: {{pick::blue::silver}}. [world-test]",
+          "name": "常驻站点资料",
+          "enabled": true,
+          "constant": true,
+          "selective": false,
+          "insertion_order": 10,
+          "position": "before_char",
+          "extensions": {}
+        },
+        {
+          "id": "station",
+          "keys": [
+            "station",
+            "车站"
+          ],
+          "secondary_keys": [
+            "night",
+            "夜晚"
+          ],
+          "content": "SYNTHETIC STATION: The platform gate is open. Current time: {{time}}. HP {{getvar::hp}}.",
+          "name": "车站与夜晚",
+          "enabled": true,
+          "constant": false,
+          "selective": true,
+          "insertion_order": 20,
+          "position": "after_char",
+          "extensions": {
+            "selectiveLogic": 0,
+            "probability": 100,
+            "scan_depth": 2
+          }
+        },
+        {
+          "id": "platform",
+          "keys": [
+            "platform"
+          ],
+          "content": "SYNTHETIC RECURSION: A sign points to the practice platform.",
+          "name": "站台递归资料",
+          "enabled": true,
+          "constant": false,
+          "selective": false,
+          "insertion_order": 30,
+          "position": "after_char",
+          "extensions": {
+            "delay_until_recursion": true,
+            "prevent_recursion": true
+          }
+        },
+        {
+          "id": "depth",
+          "keys": [
+            "station",
+            "车站"
+          ],
+          "content": "SYNTHETIC DEPTH 2: Keep Lina close to the test station entrance.",
+          "name": "倒数第二条注入",
+          "enabled": true,
+          "constant": false,
+          "selective": false,
+          "insertion_order": 40,
+          "position": "after_char",
+          "extensions": {
+            "position": 4,
+            "depth": 2,
+            "role": 0
+          }
+        },
+        {
+          "id": "ticket",
+          "keys": [
+            "ticket",
+            "车票"
+          ],
+          "content": "SYNTHETIC TIMED: Lina holds a practice ticket.",
+          "name": "有持续与冷却的车票",
+          "enabled": true,
+          "constant": false,
+          "selective": false,
+          "insertion_order": 50,
+          "position": "after_char",
+          "extensions": {
+            "probability": 75,
+            "useProbability": true,
+            "sticky": 3,
+            "cooldown": 2,
+            "delay": 1,
+            "group": "journey",
+            "group_weight": 100
+          }
+        },
+        {
+          "id": "closed",
+          "keys": [
+            "station"
+          ],
+          "content": "SYNTHETIC DISABLED: this must not be sent.",
+          "name": "禁用条目",
+          "enabled": false,
+          "constant": false,
+          "selective": false,
+          "insertion_order": 99,
+          "position": "after_char",
+          "extensions": {}
+        }
+      ]
+    },
+    "extensions": {
+      "regex_scripts": [
+        {
+          "id": "lina-archive",
+          "scriptName": "Lina · 入档替换",
+          "findRegex": "/\\[archive\\]/g",
+          "replaceString": "[saved]",
+          "trimStrings": [],
+          "placement": [
+            1,
+            2
+          ],
+          "disabled": false,
+          "markdownOnly": false,
+          "promptOnly": false,
+          "runOnEdit": true,
+          "substituteRegex": 0,
+          "minDepth": null,
+          "maxDepth": null
+        },
+        {
+          "id": "lina-prompt-depth",
+          "scriptName": "Lina · 裁剪时更新状态栏深度",
+          "findRegex": "/<status>[^<]*<\\/status>/g",
+          "replaceString": "",
+          "trimStrings": [],
+          "placement": [
+            2
+          ],
+          "disabled": false,
+          "markdownOnly": false,
+          "promptOnly": true,
+          "runOnEdit": true,
+          "substituteRegex": 0,
+          "minDepth": 3,
+          "maxDepth": null
+        },
+        {
+          "id": "lina-display",
+          "scriptName": "Lina · 只显示状态面板",
+          "findRegex": "/<status>HP: ([0-9]+)<\\/status>/g",
+          "replaceString": "<style>.lina-panel{border:2px solid #7996cf;border-radius:12px;padding:12px;color:#213e68;background:#edf3ff}.lina-value{font-size:24px;font-weight:bold} p{margin:0}</style><div class=\"lina-panel\"><p>Lina · 状态</p><span class=\"lina-value\">生命 $1</span></div>",
+          "trimStrings": [],
+          "placement": [
+            2
+          ],
+          "disabled": false,
+          "markdownOnly": true,
+          "promptOnly": false,
+          "runOnEdit": true,
+          "substituteRegex": 0,
+          "minDepth": null,
+          "maxDepth": null
+        },
+        {
+          "id": "lina-world-info",
+          "scriptName": "Lina · 世界书文字替换",
+          "findRegex": "/\\[world-test\\]/g",
+          "replaceString": "[world-ready]",
+          "trimStrings": [],
+          "placement": [
+            5
+          ],
+          "disabled": false,
+          "markdownOnly": false,
+          "promptOnly": true,
+          "runOnEdit": false,
+          "substituteRegex": 0,
+          "minDepth": null,
+          "maxDepth": null
+        },
+        {
+          "id": "lina-reasoning",
+          "scriptName": "Lina · 推理显示处理",
+          "findRegex": "/REASON_TEST/g",
+          "replaceString": "思考片段",
+          "trimStrings": [],
+          "placement": [
+            6
+          ],
+          "disabled": false,
+          "markdownOnly": true,
+          "promptOnly": false,
+          "runOnEdit": false,
+          "substituteRegex": 0,
+          "minDepth": null,
+          "maxDepth": null
+        }
+      ],
+      "depth_prompt": {
+        "prompt": "SYNTHETIC CARD DEPTH 2. Maintain the station scene for {{char}}.",
+        "depth": 2,
+        "role": "system"
+      },
+      "tavern_helper": {
+        "scripts": [
+          {
+            "name": "DO NOT EXECUTE",
+            "content": "globalThis.__SYNTHETIC_CARD_SCRIPT_RAN__ = true;",
+            "enabled": true
+          }
+        ]
+      },
+      "mvu": {
+        "opaque": "retained-only",
+        "version": 1
+      },
+      "synthetic_unknown_plugin": {
+        "nested": {
+          "keep": "exact"
+        },
+        "array": [
+          1,
+          false,
+          "verbatim"
+        ]
+      }
+    }
+  }
+}

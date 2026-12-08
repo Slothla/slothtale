@@ -1,0 +1,4 @@
+# 本地浏览器回归套件的 Python 依赖（默认 CI 不运行浏览器套件）。
+# 安装后另需执行：python -m playwright install --with-deps chromium
+playwright
+Pillow

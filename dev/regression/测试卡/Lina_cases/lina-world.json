@@ -1,0 +1,22 @@
+{
+  "version": 1,
+  "enabled": true,
+  "setting": "风暴中的 Gullrock 灯塔。岛上的供电和无线电偶尔受到海风干扰。",
+  "tiers": [
+    {"id":"none","name":"无事","weight":70},
+    {"id":"minor","name":"小事","weight":20},
+    {"id":"mid","name":"中事","weight":8},
+    {"id":"major","name":"大事","weight":2,"globalCooldown":8}
+  ],
+  "state": {"weather":"阴","power":"正常"},
+  "visibleFields": ["location","clock"],
+  "events": [
+    {"id":"gull","tier":"minor","weight":3,"cooldown":4,"prompt":"海鸥扑上灯塔玻璃，振翅后飞向海面。","when":{"state":{"power":"正常"}},"tags":["海","动物"]},
+    {"id":"radio","tier":"minor","weight":3,"cooldown":3,"prompt":"无线电传出一阵杂音。"},
+    {"id":"storm","tier":"mid","weight":2,"cooldown":5,"prompt":"风暴加强，雨势明显变大。"},
+    {"id":"ferry","tier":"mid","weight":1,"cooldown":8,"prompt":"远处传来渡轮提前到港的汽笛声。"},
+    {"id":"generator","tier":"major","weight":2,"cooldown":12,"prompt":"发电机熄火，灯塔备用照明启动。"}
+  ],
+  "stateNote":"天气 {weather} · 供电 {power}",
+  "sceneExcerpt":{"enabled":false,"chars":400}
+}

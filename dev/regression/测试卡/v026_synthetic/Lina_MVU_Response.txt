@@ -1,0 +1,7 @@
+Lina 走过一段石板路，在长椅旁找到了信。
+
+<UpdateVariable>
+_.set('Lina.体力',80,75); // 走路消耗体力
+_.add('Lina.好感',2); // 一起找到信
+_.insert('背包','信'); // 收好信件
+</UpdateVariable>

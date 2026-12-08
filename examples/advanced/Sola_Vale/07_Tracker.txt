@@ -1,0 +1,47 @@
+{
+  "ourdreamTracker": 1,
+  "fields": [
+    {
+      "key": "capsules_1_4",
+      "label": "Time Capsules 1-4",
+      "type": "text",
+      "initial": "1: empty; 2: empty; 3: empty; 4: empty",
+      "maxLength": 400,
+      "guidance": "This field holds slots 1 to 4 of one eight-slot capsule bank, written as 1: ...; ... ; 4: ... . Each slot is either N: empty or N: MM-DD · gist (gist at most 10 words). 1) Seal: when the character reply contains a hidden line <!-- CAPSULE | seal N · MM-DD · gist --> and N is between 1 and 4, write that slot as N: MM-DD · gist, but only if slot N is currently N: empty. Never overwrite an occupied slot. 2) Open: when the reply contains <!-- CAPSULE | open N --> and N is between 1 and 4, set slot N to N: empty. If the same reply contains both open N and seal N for the same slot, apply only open N and leave that slot empty; reuse must wait for a later turn. Ignore CAPSULE lines naming slots outside 1 to 4. Never renumber, move, reorder, or automatically expire slots. Never add pre-incident postcards, letters, or emails. If none of the above applies, keep the value exactly.",
+      "evidence": "character",
+      "visible": true
+    },
+    {
+      "key": "capsules_5_8",
+      "label": "Time Capsules 5-8",
+      "type": "text",
+      "initial": "5: empty; 6: empty; 7: empty; 8: empty",
+      "maxLength": 400,
+      "guidance": "This field holds slots 5 to 8 of one eight-slot capsule bank, written as 5: ...; ... ; 8: ... . Each slot is either N: empty or N: MM-DD · gist (gist at most 10 words). 1) Seal: when the character reply contains a hidden line <!-- CAPSULE | seal N · MM-DD · gist --> and N is between 5 and 8, write that slot as N: MM-DD · gist, but only if slot N is currently N: empty. Never overwrite an occupied slot. 2) Open: when the reply contains <!-- CAPSULE | open N --> and N is between 5 and 8, set slot N to N: empty. If the same reply contains both open N and seal N for the same slot, apply only open N and leave that slot empty; reuse must wait for a later turn. Ignore CAPSULE lines naming slots outside 5 to 8. Never renumber, move, reorder, or automatically expire slots. Never add pre-incident postcards, letters, or emails. Never write an entry whose date and gist already appear in Time Capsules 1-4 this turn. If none of the above applies, keep the value exactly.",
+      "evidence": "character",
+      "visible": true
+    },
+    {
+      "key": "dice_a",
+      "label": "Dice A",
+      "type": "counter",
+      "initial": 0,
+      "max": 99999999,
+      "rollover": {},
+      "guidance": "Add exactly 1 for every user message, whatever it says. Never subtract, never skip, never set any other value.",
+      "evidence": "user"
+    },
+    {
+      "key": "dice_b",
+      "label": "Dice B",
+      "type": "counter",
+      "initial": 0,
+      "max": 99999999,
+      "rollover": {},
+      "guidance": "Add exactly 1 for every character reply, whatever it says. Never subtract, never skip, never set any other value.",
+      "evidence": "character"
+    }
+  ],
+  "instructions": "Time Capsules 1-4 must stay above Time Capsules 5-8. The chat model chooses slots through hidden CAPSULE lines; fields only execute them, write only into empty slots, and never expire capsules automatically. If a reply accidentally opens and seals the same slot, opening wins and reuse waits until a later turn. Never invent capsules. Dice A and Dice B are plain counters: add exactly 1 each time, nothing else.",
+  "userEditable": true
+}

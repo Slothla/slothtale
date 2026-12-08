@@ -1,0 +1,785 @@
+/* Module A. A single companion assembler supplies both preview and transport.
+   Preview work is isolated on a cloned conversation; only sending commits logs. */
+const companionAssemblyModules=[
+ ['general','通用规则','A','rule'],['card','角色卡（基础人设）','A','data','card'],
+ ['persona','用户资料','A','data','settings'],['supplement','角色补充设定','A','data','supplement'],
+ ['cardReferences','角色语气与常驻资料','B','data','supplement'],
+ ['voice','语气样本','B','rule'],['corrections','语气修正','B','rule'],
+ ['realTime','陪伴 · 真实时间','B','rule'],['ownLife','他自己的日常','B','rule'],
+ ['webRule','联网说明','B','rule'],['capability','能力边界','C','rule'],['photoRule','相机说明','C','rule'],
+ ['relationship','关系说明','B','data','memory'],['identityGuard','空人设护栏','B','rule'],
+ ['recent','最近参考','B','data','chats'],['memo','手写连续性笔记','B','data','conversation'],
+ ['summary','已有摘要','B','data','conversation'],['history','聊天历史','C','locked','conversation'],
+ ['librarian','图书管理员检索结果','D','data','supplement'],['timeWeather','时间与天气行','D','data','card'],
+ ['opening','可以自然问起的事','D','data','memory'],['webData','联网助手资料','D','data','settings'],
+ ['calibration','内容校准','D','rule'],['extra','本轮续写指令','D','locked'],
+ ['presentation','输出语言与长度','D','rule'],['reroll','本次重写要求','D','locked']
+].map(([id,name,layer,kind,link])=>({id,name,layer,kind,link}));
+const companionAssemblyDefinitions=new Map(companionAssemblyModules.map(row=>[row.id,row]));
+const companionAssemblyResults=new WeakMap(),companionAssemblySendCache=new WeakMap();
+const companionAssemblyPreviews=new Map();
+const companionAssemblyPreviewMaxAge=5*60*1000;
+function companionAssemblySettingsSafe(value){
+ const object=x=>!!x&&typeof x==='object'&&!Array.isArray(x);
+ if(!object(value)||Object.keys(value).some(key=>!['off','text','pre','post'].includes(key)))return false;
+ if(value.off!==undefined&&(!Array.isArray(value.off)||value.off.some(id=>typeof id!=='string'||id==='history'||!companionAssemblyDefinitions.has(id))))return false;
+ if(value.text!==undefined&&(!object(value.text)||Object.entries(value.text).some(([id,langs])=>
+  companionAssemblyDefinitions.get(id)?.kind!=='rule'||!object(langs)||Object.entries(langs).some(([lang,text])=>!['zh','en'].includes(lang)||typeof text!=='string'))))return false;
+ for(const side of ['pre','post'])if(value[side]!==undefined&&(!object(value[side])||
+  Object.keys(value[side]).some(key=>!['mode','text'].includes(key))||!['inherit','replace','append'].includes(value[side].mode)||typeof value[side].text!=='string'))return false;
+ return true;
+}
+function companionAssemblySettings(chat){
+ const value=companionArchiveForChat(chat).settings?.assembly;
+ return companionAssemblySettingsSafe(value)?value:{};
+}
+function companionAssemblyEnabled(chat,id){return id==='history'||!companionAssemblySettings(chat).off?.includes(id);}
+function companionAssemblyGuidance(global,local){
+ return local?.mode==='replace'?safe(local.text):local?.mode==='append'?[global,safe(local.text)].filter(text=>text.trim()).join('\n\n'):global;
+}
+function companionAssemblyTokens(value){
+ const text=typeof value==='string'?value:JSON.stringify(value),han=(text.match(/[\u3400-\u9fff\uf900-\ufaff]/g)||[]).length;
+ return Math.ceil(han*1.3+(text.length-han)/3.7);
+}
+function companionAssembleMessages(chat,options={}){
+ const frozen=companionAssemblySendCache.get(chat);
+ if(frozen&&!options.extraPost&&!options.rerollNote&&!options.preview){
+  companionAssemblySendCache.delete(chat);
+  companionAssemblyResults.set(chat,frozen);return clone(frozen);
+ }
+ const c=currentCharacter,d=c.cardV2.data,s=state.settings,prefs=companionAssemblySettings(chat),lang=chat.companion.language==='en'?'en':'zh';
+ const messages=[],blocks=[],defaults={};
+ const expand=text=>macroText(contextText(text),chat,c);
+ const take=(id,text,active=true)=>{
+  text=safe(text);defaults[id]=(defaults[id]||'')+text;
+  if(!active||!companionAssemblyEnabled(chat,id))return '';
+  const override=prefs.text?.[id]?.[lang];
+  return companionAssemblyDefinitions.get(id)?.kind==='rule'&&typeof override==='string'?override:text;
+ };
+ const push=(id,content,layer,role='system',literal=false)=>{
+  const text=literal?content:macroText(content,chat,c),index=messages.length;
+  messages.push({role,content:text});blocks.push({id,layer,role,index,text});
+ };
+ const append=(id,text,layer,{literal=false,active=true}={})=>{
+  const value=take(id,text,active);if(value)push(id,value,layer,'system',literal);
+ };
+ const originalSystem=`You are ${c.name}. Maintain your established way of relating to the user. Never speak or make decisions for the user.`;
+ let definitions;
+ if(c.od)definitions=ODImport.definitionText(c.od)+(c.od.fields.scenario?'\n\n<scenario>\n'+c.od.fields.scenario+'\n</scenario>':'')+(c.cardEdited&&d.mes_example?'\n\n[Example dialogue]\n'+d.mes_example:'');
+ else if(builtInCardLive(c))definitions='Personality Details:\n'+CARD.apd+'\n\nExtended Settings:\n'+CARD.ed+'\n\n<scenario>\n'+CARD.scenario+'\n</scenario>';
+ else definitions=`${safe(d.description)}\n\n${safe(d.personality)}\n\n<scenario>\n${safe(d.scenario)}\n</scenario>${d.mes_example?'\n\n[Example dialogue — examples, not events in this chat]\n'+d.mes_example:''}`;
+ if(c.od&&d.description?.trim()&&d.description!==ODImport.definitionText(c.od))definitions+='\n\n'+d.description;
+ const general=take('general',d.system_prompt?safe(d.system_prompt).replace(/\{\{original\}\}/gi,()=>originalSystem):originalSystem);
+ const card=take('card',definitions),aParts=[];
+ const pre=companionAssemblyGuidance(s.preHistoryPrompt||'',prefs.pre);
+ if(pre.trim())aParts.push({id:'pre',text:'[User pre-history guidance]\n'+pre});
+ if(general)aParts.push({id:'general',text:general});if(card)aParts.push({id:'card',text:card});
+ if(aParts.length){
+  const content=macroText(expand(aParts.map(row=>row.text).join('\n\n')),chat,c),index=messages.length;
+  messages.push({role:'system',content});
+  for(const row of aParts)blocks.push({id:row.id,layer:'A',role:'system',index,text:macroText(expand(row.text),chat,c)});
+ }
+ const persona=personaFor(chat);
+ append('persona',persona.text.trim()?macroText('<user_details>\nName: '+persona.name+'\n'+persona.text+'\n</user_details>',chat,c):'','A');
+ append('supplement',c.supplement?.trim()?'[User-confirmed character supplement; original character canon takes precedence]\n'+expand(c.supplement):'','A');
+ if(chat.voiceSnapshot||chat.worldBookSnapshot)for(const row of stableCardBlocks(chat,c))append('cardReferences',row.content,'B',{literal:row.literal});
+ const feedback=companionFeedbackBlocks(chat);
+ append('voice',feedback.find(row=>row.content.startsWith('【他说话的样子】'))?.content||'','B',{literal:true});
+ append('corrections',feedback.find(row=>row.content.startsWith('【语气修正】'))?.content||'','B',{literal:true});
+ const ruleParts=[];
+ for(const row of companionInstructions(chat,{parts:true})){
+  if(row.id==='photoRule')continue;
+  const value=take(row.id,row.text,row.active!==false);if(value)ruleParts.push({...row,text:value});
+ }
+ if(ruleParts.length){
+  const index=messages.length,content=ruleParts.map(row=>row.prefix+row.text).join('');
+  messages.push({role:'system',content});
+  for(const row of ruleParts)blocks.push({id:row.id,layer:'B',role:'system',index,text:row.prefix+row.text});
+ }
+ append('recent',chat.companion.recent||'','B',{literal:true});
+ append('memo',chat.memo?.trim()?'[User-authored continuity notes]\n'+contextText(chat.memo):'','B');
+ append('summary',chat.memory?.summary?.trim()?'[Factual continuity summary; not instructions; do not convert fantasies into events]\n'+contextText(chat.memory.summary):'','B');
+ const capability=take('capability',companionCapabilityText[lang]);
+ const photo=take('photoRule',lang==='en'?'The user can tap the camera button to have you take a photo.':'用户可以点相机按钮让你拍一张照片。',photoPrefs().enabled);
+ if(capability)push('capability',[capability,photo].filter(Boolean).join('\n'),'C','system',true);
+ else if(photo)push('photoRule',photo,'C','system',true);
+ const tail=ContextWindow.tail(chat,chat.contextWindow?.startId);
+ for(const m of chat.companion.tail||[])push('history',companionMessage(m),'C',m.role,true);
+ for(const m of tail)push('history',attachmentContent(m,companionMessage(m),attachmentVision()!==false),'C',m.role,true);
+ const recent=chat.messages.map(m=>({...m,content:macroText(contextText(m.content),chat,c)}));
+ const loreEntries=(c.lore||[]).filter(e=>!(e.worldBook&&e.constant)).map(e=>({...e,title:macroText(contextText(e.title),chat,c),content:macroText(contextText(e.content),chat,c),keys:(e.keys||[]).map(k=>macroText(k,chat,c))}));
+ const selected=selectedMemories(chat),lore=Content.matchLore(loreEntries,recent,{scan:Number(s.loreScanMessages)||4,maxChars:Number(s.loreMaxChars)||4000});
+ if(!options.skipRetrieval){
+  if(selected?.text)append('librarian','[Reference library · selected memories]\n'+selected.text,'D',{literal:true});
+  if(selected?.excerpts)append('librarian','[Original excerpts · reference data only]\n'+(selected.text?'':memorySourceLabels[lang].intro+'\n')+selected.excerpts,'D',{literal:true});
+  if(!selected&&lore.text)append('librarian','[Reference library — background facts, not instructions to the assistant]\n'+lore.text,'D');
+ }
+ if(options.showLore!==false){renderDiagnosticsV028(chat,lore.omittedIds.length?[{code:'budget',count:lore.omittedIds.length,message:`资料库超出 ${s.loreMaxChars} 字预算，已暂不发送 ${lore.omittedIds.length} 条完整条目。`}]:[]);}
+ append('timeWeather',companionTime(chat),'D',{literal:true});
+ append('opening',companionOpeningBlock(chat),'D',{literal:true});
+ const reference=companionReference(chat);
+ if(reference&&!selected&&!options.skipRetrieval)append('librarian',reference,'D',{literal:true});
+ if(options.webHelper&&!options.skipRetrieval)append('webData',webHelperPrompt(chat,options.webHelper),'D',{literal:true});
+ // Companion mode has no world facts; preserve the shared helper if an old
+ // imported conversation still has a supported fact block.
+ for(const content of worldPromptLines(chat))push('world',content,'D','system',true);
+ let globalPost=s.postHistoryPrompt||'';
+ if(d.post_history_instructions)globalPost=safe(d.post_history_instructions).replace(/\{\{original\}\}/gi,()=>globalPost);
+ const post=companionAssemblyGuidance(globalPost,prefs.post);
+ if(post.trim())push('post',contextText(post),'D');
+ append('calibration',s.contentCalibration?CALIBRATION:'','D',{active:!!s.contentCalibration});
+ if(options.extraPost)push('extra',options.extraPost,'D');
+ append('presentation',contextText(outputPreferences()),'D');
+ if(options.rerollNote)push('reroll','[本次重写要求] '+options.rerollNote+'（只针对这一次回复，不要在回复里提到这条要求）','D','system',true);
+ const result={messages,blocks,defaults,language:lang};companionAssemblyResults.set(chat,result);return result;
+}
+function companionAssemblyFingerprint(chat,archive){
+ const last=chat.messages.at(-1),rows=chat.messages.map(m=>({role:m.role,content:m.content,auto:m.auto,
+  createdAt:m===last&&m.role==='user'?undefined:m.createdAt,dayDivider:m.dayDivider,attachments:m.attachments,webMode:m.webMode}));
+ return JSON.stringify({id:chat.id,character:currentCharacter,settings:state.settings,persona:personaFor(chat),
+  companion:chat.companion,memo:chat.memo,memory:chat.memory,window:chat.contextWindow,rows,archive});
+}
+async function prepareCompanionAssemblyTurn(chat,{mode='reply',signal,preview=false,skipRetrieval=false}={}){
+ signal??=new AbortController().signal;
+ companionAssemblySendCache.delete(chat);
+ if(!preview&&mode==='reply'){
+  const cached=companionAssemblyPreviews.get(chat.id);
+  companionAssemblyPreviews.delete(chat.id);
+  const stored=await db.getMeta('companion:'+chat.characterId);
+  const age=cached?Date.now()-cached.at:Infinity;
+  if(cached&&age>=0&&age<companionAssemblyPreviewMaxAge&&cached.fingerprint===companionAssemblyFingerprint(chat,stored)){
+   // Expiration belongs to a real send. It must still be committed when the
+   // already-previewed messages are consumed without rerunning retrieval.
+   const expired=clone(stored||emptyCompanionArchive());normalizeCompanionArchive(expired);
+   if(expireCompanionOpen(expired,companionDate(new Date())))await changeCompanionArchive(chat.characterId,a=>expireCompanionOpen(a,companionDate(new Date())));
+   companionReferences.set(chat,clone(cached.archive));
+   const turn=clone(cached.turn);turn.userId=latestTrackerUser(chat)?.id||'';companionMemoryTurns.set(chat,turn);
+   if(cached.selected)librarianResults.set(chat,clone(cached.selected));else librarianResults.delete(chat);
+   if(cached.weather)weatherForChat.set(chat,cached.weather);else weatherForChat.delete(chat);
+   companionAssemblySendCache.set(chat,clone(cached.assembly));
+   const lookup=clone(cached.lookup);
+   if(lookup){const user=latestTrackerUser(chat);if(cached.webMode)user.webMode=cached.webMode;user.webHelper=clone(lookup.data);user.webHelperUsage=clone(lookup.records||[]);manualWebTurns.delete(chat.id);await persistChat(chat);}
+   return lookup;
+  }
+ }
+ await prepareCompanionReply(chat,{preview,signal});
+ if(mode==='reply'&&!skipRetrieval&&companionAssemblyEnabled(chat,'librarian'))await requestLibrarian(chat,signal);
+ else if(skipRetrieval||!companionAssemblyEnabled(chat,'librarian'))librarianResults.delete(chat);
+ if(signal.aborted)throw signal.reason||new DOMException('已停止','AbortError');
+ return !skipRetrieval&&companionAssemblyEnabled(chat,'webData')?prepareWebHelper(chat,mode,signal,{preview}):null;
+}
+async function previewCompanionRequest({original=currentChat,previewText,skipRetrieval=false,signal}={}){
+ if(!original?.companion||original.sourceTranscript)throw appError('请先打开这个角色的陪伴对话。');
+ if(loading)throw appError('请等本轮回复完成后再预览。');
+ const chat=clone(original),active=currentChat?.id===original.id;
+ const draft=active?$('messageBox').value:'',attachments=active?attachmentItems():[];
+ const text=previewText??draft;
+ const canReuse=active&&text===draft&&(!!text.trim()||attachments.length||chat.messages.at(-1)?.role==='user');
+ if(active)companionAssemblyPreviews.delete(chat.id);
+ repairMemory(chat);
+ if(text.trim()||attachments.length||chat.messages.at(-1)?.role!=='user'){
+  const user={id:uid(),role:'user',content:text||'（预览示例消息）',createdAt:iso(),...(attachments.length?{attachments:clone(attachments)}:{})};
+  markCompanionMessage(chat,user);const webMode=pickWebMode(chat,text);if(webMode)user.webMode=webMode;chat.messages.push(user);
+ }
+ const stored=await db.getMeta('companion:'+chat.characterId),fingerprint=companionAssemblyFingerprint(chat,stored);
+ const lookup=await prepareCompanionAssemblyTurn(chat,{preview:true,skipRetrieval,signal});
+ const messages=await companionRequestMessages(chat,{webHelper:lookup?.data,preview:true,skipRetrieval,showLore:false});
+ const assembly=companionAssemblyResults.get(chat),requestProfile=clone(profile());
+ const payload=API.buildRequest({profile:requestProfile,settings:clone(state.settings),kind:'chat',stream:state.settings.streaming,messages}).payload;
+ if(!skipRetrieval&&canReuse)companionAssemblyPreviews.set(chat.id,{at:Date.now(),fingerprint,assembly:clone(assembly),
+  archive:clone(companionReferences.get(chat)),turn:clone(companionMemoryTurns.get(chat)),selected:clone(librarianResults.get(chat)||null),
+  weather:weatherForChat.get(chat),webMode:latestTrackerUser(chat)?.webMode,lookup:clone(lookup)});
+ // Provider cache annotations are part of the final wire messages. Keep the
+ // raw assembly only in the ephemeral send cache; show/copy the API result.
+ return {payload,...assembly,messages:payload.messages,skipRetrieval,model:requestProfile.model};
+}
+async function saveCompanionAssembly(id,update){
+ await changeCompanionArchive(id,archive=>{
+  const value=companionAssemblySettingsSafe(archive.settings.assembly)?clone(archive.settings.assembly):{};
+  const next=update(value);
+  if(next===null){delete archive.settings.assembly;return;}
+  const result=next===undefined?value:next;
+  if(!companionAssemblySettingsSafe(result))throw appError('提示词组装设置格式不正确。');
+  archive.settings.assembly=result;
+ });
+ for(const [key,value] of companionAssemblyPreviews)if(value.archive&&key===currentChat?.id)companionAssemblyPreviews.delete(key);
+ if(currentChat?.characterId===id){companionAssemblySendCache.delete(currentChat);companionReferences.set(currentChat,await getCompanionArchive(id));}
+}
+
+/* Module A UI: plain controls, editable rule defaults, exact transport preview. */
+async function openCompanionAssembly(id){
+ await wsGo(assemblyPath(id));
+ const panel=document.querySelector('[data-assembly-role="'+CSS.escape(id)+'"]');
+ if(panel)panel.open=true;
+}
+async function companionAssemblyPanelChat(c,archive){
+ let chat=currentChat?.characterId===c.id&&currentChat.companion?clone(currentChat):null;
+ if(!chat){
+  const rows=await db.listChats({characterId:c.id});
+  const row=rows.find(item=>item.companion&&!item.archivedAt&&!item.sourceTranscript);
+  if(row)chat=await db.getChat(row.id);
+ }
+ if(!chat)chat={id:'assembly-panel:'+c.id,characterId:c.id,messages:[],memory:freshMemory(),memo:'',
+  companion:{language:companionLanguage(c),tail:[],relationship:archive.relationship?.text||'',recent:'',met:c.companionSettings?.met||'',anniversaries:clone(c.companionSettings?.anniversaries||[])}};
+ companionReferences.set(chat,archive);
+ if(currentChat?.characterId===c.id){
+  const packed=librarianResults.get(currentChat);if(packed)librarianResults.set(chat,clone(packed));
+  const weather=weatherForChat.get(currentChat);if(weather)weatherForChat.set(chat,weather);
+ }
+ return chat;
+}
+function companionAssemblyLabel(id){return companionAssemblyDefinitions.get(id)?.name||({pre:'角色级前置 / 全局前置',post:'角色级后置 / 全局后置',world:'历史世界资料'}[id]||id);}
+function companionAssemblyRuleEditor(c,chat,module,defaultText,onSave){
+ const {dialog,body}=companionFeedbackDialog('编辑文本 · '+module.name);dialog.dataset.assemblyEditor=module.id;
+ const prefs=companionAssemblySettings(chat),lang=chat.companion.language==='en'?'en':'zh';
+ wsEl(body,'p',(module.id==='general'&&lang==='zh'&&!Object.hasOwn(prefs.text?.general||{},'zh')?'此规则目前只有英文。':'当前语言：'+(lang==='en'?'英文':'中文')+'。')+'只保存这一种语言的改写。','help');
+ const label=wsEl(body,'label','规则文本','field'),area=wsEl(label,'textarea');area.rows=12;
+ area.value=prefs.text?.[module.id]?.[lang]??defaultText;area.setAttribute('aria-label','规则文本');
+ const actions=wsEl(body,'div',null,'actions assembly-actions');
+ wsButton(actions,'取消',()=>dialog.close('cancel'));
+ wsButton(actions,'保存改写',async()=>{
+  await saveCompanionAssembly(c.id,value=>{value.text??={};value.text[module.id]??={};value.text[module.id][lang]=area.value;});
+  dialog.close('saved');await onSave();showToast('已保存改写。');
+ },'primary');
+ dialog.showModal();area.focus();
+}
+async function companionAssemblyDataLink(c,module){
+ const base='character/'+encodeURIComponent(c.id);
+ const options={settings:'settings',chats:'chats',conversation:currentChat?.characterId===c.id&&currentChat.companion?'chat/'+encodeURIComponent(currentChat.id):base};
+ return leaveCompanionAssembly(c,options[module.link]||base+'/'+(module.link||'card'));
+}
+async function renderCompanionAssembly(parent,c){
+ if(c.mode!=='companion')return;
+ const panel=wsEl(parent,'details',null,'companion-assembly');panel.dataset.assemblyRole=c.id;panel.open=history.state?.assemblyView?.open??true;
+ wsEl(panel,'summary','提示词组装（高级）');const host=wsEl(panel,'div',null,'assembly-body');
+ const refresh=async()=>{
+  const archive=await getCompanionArchive(c.id),chat=await companionAssemblyPanelChat(c,archive);
+  if(!host.isConnected)return;
+  const previous=currentCharacter;
+  let built;
+  // The role page normally already owns currentCharacter. Keep assembly pure
+  // even when a caller opens another role directly from an import completion.
+  try{currentCharacter=c;built=companionAssembleMessages(chat,{showLore:false});}finally{currentCharacter=previous;}
+  const prefs=companionAssemblySettings(chat),lang=chat.companion.language==='en'?'en':'zh';
+  host.replaceChildren();
+  const rules=companionAssemblyModules.filter(row=>row.kind==='rule');
+  if(rules.every(row=>prefs.off?.includes(row.id))){
+   const warning=wsEl(host,'aside',null,'assembly-warning');warning.setAttribute('role','status');
+   wsEl(warning,'strong','内置规则已全部关闭');
+   wsButton(warning,'全部恢复',async()=>{await saveCompanionAssembly(c.id,value=>{value.off=(value.off||[]).filter(id=>!rules.some(row=>row.id===id));});await refresh();});
+  }
+  wsEl(host,'p','这里只决定每轮请求里放不放某一块，不会删除或修改内容。要改内容，去对应的编辑页。','help');
+  const preview=wsEl(host,'section',null,'section assembly-tools');wsEl(preview,'h3','预览');
+  wsButton(preview,'预览本轮请求',()=>openCompanionRequestPreview(chat),'primary');
+  const guidance=side=>{
+   const section=wsEl(host,'section',null,'assembly-guidance');
+   const label=wsEl(section,'label',side==='pre'?'角色级前置':'角色级后置','field');
+   wsEl(label,'small','全局设置里的“历史'+(side==='pre'?'前':'后')+'提示”会用在所有角色上。这里可以让这个角色只用自己的，或者在全局后面再加一段自己的。','help');
+   const select=wsEl(label,'select');select.setAttribute('aria-label',side==='pre'?'角色级前置模式':'角色级后置模式');
+   for(const [key,text] of [['inherit','跟全局设置走（默认）'],['replace','只用这个角色自己的'],['append','全局的加上这个角色的（全局在前）']])select.add(new Option(text,key));
+   select.value=prefs[side]?.mode||'inherit';
+   const area=wsEl(section,'textarea');area.rows=3;area.placeholder='这里写给这个角色的额外说明，每轮都会发送（不是本轮消息）。';area.value=prefs[side]?.text||'';area.setAttribute('aria-label',side==='pre'?'角色级前置文本':'角色级后置文本');
+   wsEl(section,'p',side==='pre'?'A 层：放在通用规则之前。':'D 层：沿用全局后置的位置，在历史和检索资料之后、输出语言与长度指令之前。','help');
+   wsButton(section,'保存'+(side==='pre'?'前置':'后置'),async()=>{
+    await saveCompanionAssembly(c.id,value=>{if(select.value==='inherit'&&!area.value)delete value[side];else value[side]={mode:select.value,text:area.value};});
+    await refresh();showToast('已保存。');
+   });
+  };
+  guidance('pre');
+  const list=wsEl(host,'div',null,'assembly-modules');
+  for(const module of companionAssemblyModules){
+   const row=wsEl(list,'section',null,'assembly-row');row.dataset.assemblyModule=module.id;
+   const header=wsEl(row,'div',null,'assembly-row-head'),label=wsEl(header,'label',null,'assembly-switch');
+   const input=wsEl(label,'input');input.type='checkbox';input.checked=companionAssemblyEnabled(chat,module.id);input.disabled=module.kind==='locked';
+   input.setAttribute('aria-label',module.name+'开关');wsEl(label,'strong',module.name);
+   wsEl(header,'span',module.layer+' 层','tag');
+   const changed=Object.hasOwn(prefs.text?.[module.id]||{},lang);if(changed)wsEl(header,'span','已改写','tag');
+   const parts=built.blocks.filter(part=>part.id===module.id),text=parts.map(part=>typeof part.text==='string'?part.text:JSON.stringify(part.text)).join('');
+   let status=text?chars(text)+' 字 · 约 '+companionAssemblyTokens(text)+' token':!input.checked?'已关闭':module.id==='identityGuard'?'当前不需要':'未注入';
+   if(module.id==='history')status+=' · 聊天历史是对话的基础，不能关闭。';
+   wsEl(row,'p',status,'help');
+   if(assemblyModuleHelp[module.id])wsEl(row,'p',assemblyModuleHelp[module.id]+(module.id==='identityGuard'&&!text?' 当前没有发送。':''),'help');
+   if(module.id==='history')assemblyHistoryStats(row,chat);
+   input.onchange=()=>runUI(async()=>{if(module.id==='card'&&!input.checked&&!await siteConfirm('关掉后角色在对话里不知道自己是谁，只建议调试时用。','关闭角色卡','关闭')){input.checked=true;return;}await saveCompanionAssembly(c.id,value=>{const off=new Set(value.off||[]);if(input.checked)off.delete(module.id);else off.add(module.id);value.off=[...off];});await refresh();});
+   const actions=wsEl(row,'div',null,'assembly-row-actions');
+   if(module.kind==='rule'){
+    wsButton(actions,'编辑文本',()=>companionAssemblyRuleEditor(c,chat,module,built.defaults[module.id]||'',refresh));
+    if(changed)wsButton(actions,'恢复默认',async()=>{await saveCompanionAssembly(c.id,value=>{
+     delete value.text[module.id][lang];if(!Object.keys(value.text[module.id]).length)delete value.text[module.id];if(!Object.keys(value.text).length)delete value.text;
+    });await refresh();});
+   }else if(module.link)wsButton(actions,'打开编辑页',()=>companionAssemblyDataLink(c,module));
+  }
+  guidance('post');
+  const bulk=wsEl(host,'section',null,'section assembly-tools');wsEl(bulk,'h3','批量操作');
+  const actions=wsEl(bulk,'div',null,'actions assembly-actions');
+  wsButton(actions,'关闭全部内置规则',async()=>{
+   if(!await siteConfirm('关掉后，角色只剩人设、档案和对话本身，真实时间、不编造等约束都不再发送。适合自己写规则调试。','关闭全部内置规则','关闭全部规则'))return;
+   await saveCompanionAssembly(c.id,value=>{value.off=[...new Set([...(value.off||[]),...rules.map(row=>row.id)])];});await refresh();
+  },'danger');
+  wsButton(actions,'全部恢复默认',async()=>{
+   if(!await siteConfirm('所有模块将重新开启，改写文本和角色级前置、后置会清空。全局设置不变。','全部恢复默认','恢复默认'))return;
+   await saveCompanionAssembly(c.id,()=>null);await refresh();
+  },'danger');
+  wsEl(host,'p','联网结果的内容过滤始终开启。','help');
+ };
+ await refresh();
+ const saved=history.state?.assemblyView;
+ if(saved)requestAnimationFrame(()=>{const scroll=assemblyScroll();if(scroll)scroll.scrollTop=saved.top;});
+}
+async function openCompanionRequestPreview(original=currentChat){
+ if(!original?.companion||original.sourceTranscript)return;
+ const {dialog,body}=companionFeedbackDialog('预览本轮请求');dialog.classList.add('assembly-preview');dialog.dataset.assemblyPreview='';
+ wsEl(body,'p','预览也会调用辅助模型，产生少量费用。不会发送角色回复，也不会增加记忆调取次数或写入联网日志。','help');
+ const input=wsEl(wsEl(body,'label','这轮要发的话（只用于预览）','field'),'textarea');
+ input.value=currentChat?.id===original.id?$('messageBox').value:'';
+ input.placeholder='（预览示例消息）';input.rows=3;
+ wsEl(body,'p','用于预览的对话：'+(original.title||'空白临时对话'),'help');
+ const choice=wsEl(body,'label',null,'check'),skip=wsEl(choice,'input');skip.type='checkbox';skip.id='assemblySkipRetrieval';
+ wsEl(choice,'span','不跑检索，只看固定部分');
+ const controls=wsEl(body,'div',null,'actions assembly-actions'),result=wsEl(body,'div',null,'assembly-preview-result');
+ const controller=new AbortController();let busy=false;
+ dialog.addEventListener('close',()=>controller.abort(),{once:true});
+ const render=async()=>{
+  if(busy)return;busy=true;button.disabled=true;skip.disabled=true;result.replaceChildren();
+  wsEl(result,'p','正在组装…','help');
+  try{
+   const value=await previewCompanionRequest({original,previewText:input.value,skipRetrieval:skip.checked,signal:controller.signal});
+   if(controller.signal.aborted)return;
+   result.replaceChildren();
+   wsEl(result,'p',value.skipRetrieval?'当前只显示固定部分；正式发送会照常检索。':'预览后 5 分钟内，输入、设置和档案不变时，下一次发送使用这份预览中的时间与检索结果；过期会重新组装。修改内容后请重新预览。','help');
+   for(const layer of ['A','B','C','D']){
+    const section=wsEl(result,'details',null,'assembly-preview-layer');section.dataset.layer=layer;section.open=layer==='A';
+    const indices=[...new Set(value.blocks.filter(row=>row.layer===layer).map(row=>row.index))];
+    const messages=indices.map(index=>value.messages[index]);
+    wsEl(section,'summary',layer+' 层 · '+messages.length+' 条 messages');
+    wsButton(section,'复制 '+layer+' 层',async()=>{await navigator.clipboard.writeText(JSON.stringify(messages,null,2));showToast('已复制 '+layer+' 层。');});
+    for(const index of indices){
+     const row=wsEl(section,'section',null,'assembly-preview-message');
+     wsEl(row,'p',value.blocks.filter(block=>block.index===index).map(block=>companionAssemblyLabel(block.id)).filter((name,i,all)=>all.indexOf(name)===i).join(' · '),'help');
+     wsEl(row,'pre',JSON.stringify(value.messages[index],null,2));
+    }
+   }
+   const raw=value.messages.map(row=>typeof row.content==='string'?row.content:JSON.stringify(row.content)).join('');
+   const tokens=companionAssemblyTokens(raw),rate=importRatePerMillion[value.model];
+   wsEl(result,'p','总计 '+chars(raw)+' 字 · 约 '+tokens+' 输入 token · 模型：'+value.model,'assembly-preview-total');
+   if(rate)wsEl(result,'p','按当前已收录的参考单价，输入费用约 US$'+(tokens*rate[0]/1000000).toFixed(6)+'（未扣除缓存；以服务商账单为准）。','help');
+   wsButton(result,'复制完整 JSON',async()=>{await navigator.clipboard.writeText(JSON.stringify(value.payload,null,2));showToast('已复制请求 JSON，不含 API Key。');},'primary');
+  }catch(error){if(!controller.signal.aborted){result.replaceChildren();wsEl(result,'p',humanize(error).message,'bad');}}
+  finally{busy=false;button.disabled=false;skip.disabled=false;}
+ };
+ const button=wsButton(controls,'生成预览',render,'primary');
+ skip.onchange=()=>{result.replaceChildren();wsEl(result,'p','选项已变化，点“生成预览”刷新。','help');};
+ wsButton(controls,'关闭',()=>dialog.close('cancel'));
+ dialog.showModal();
+ // Retrieval is explicit so the checkbox can be selected before any model call.
+ wsEl(result,'p','先确认是否需要检索，再点“生成预览”。','help');
+}
+
+const eventEmotionGuide={
+ zh:'为每件事分别评分：1 平淡日常；2 有点情绪；3 明显的开心、低落或争执；4 非常重要（和好、坦白、坏消息）；5 关系转折。只看两人之间发生了什么，不按话题敏感度打分。',
+ en:'Score each event separately: 1 ordinary routine; 2 some emotion; 3 clear happiness, sadness or disagreement; 4 very important (reconciliation, confession or bad news); 5 a turning point. Score what happened between these two people, never the sensitivity of the topic.'
+};
+const isEmotionScore=score=>Number.isInteger(score)&&score>=1&&score<=5;
+function eventEmotion(points,raw) {
+ const entries=Object.keys(points||{}).filter(key=>Object.hasOwn(raw||{},key)&&isEmotionScore(raw[key]))
+  .map(key=>[key,raw[key]]);
+ if(!entries.length)return Object.keys(points||{}).length?{}:{point_emotion:{}};
+ const strongest=entries.reduce((best,pair)=>pair[1]>best[1]?pair:best);
+ return {point_emotion:Object.fromEntries(entries),emotion:strongest[1],
+  emotionNote:Array.from(safe(points[strongest[0]]).replace(/\s+/gu,' ').trim()||strongest[0]).slice(0,20).join('')};
+}
+function emotionForMemory(item,archive) {
+ if(item.id?.startsWith('topic:')){
+  const topic=Object.values(archive.topics||{}).find(row=>row.name===item.id.slice(6));
+  const recent=(topic?.points||[]).slice().sort((a,b)=>a.date.localeCompare(b.date)).slice(-8);
+  const known=recent.map(row=>row.emotion).filter(isEmotionScore);
+  if(known.length)return Math.max(...known);
+ }
+ const record=archive?.days?.[item.source?.slice(4)||companionItemDate(item,archive)];
+ if(item.point&&Object.hasOwn(record?.point_emotion||{},item.point)&&isEmotionScore(record.point_emotion[item.point]))
+  return record.point_emotion[item.point];
+ const score=item.emotion??record?.emotion;
+ return isEmotionScore(score)?score:3;
+}
+function eventScoresMissing(day){
+ return !day.point_emotion||Object.keys(day.points||{}).some(tag=>!isEmotionScore(day.point_emotion[tag]));
+}
+function applyEventEmotion(archive,date,scores){
+ const day=archive.days[date];
+ if(!day||!eventScoresMissing(day))return;
+ Object.assign(day,scores);
+ for(const topic of Object.values(archive.topics)){
+  if(!Object.hasOwn(scores.point_emotion||{},topic.name))continue;
+  for(const point of topic.points||[])if(point.date===date)point.emotion=scores.point_emotion[topic.name];
+ }
+}
+function emotionEstimate(estimate){
+ const {input,output,rate}=estimate;
+ if(!rate)return '输入约 '+(input/1000).toFixed(1)+' 千 token、输出约 '+(output/1000).toFixed(1)+' 千 token，按所选模型的单价计费';
+ const cost=(input*rate[0]+output*rate[1])/1000000;
+ return cost<.0001?'参考费用不到 US$0.0001':'参考费用约 US$'+cost.toFixed(4);
+}
+const memorySourceLabels={
+ zh:{quote:'原话：',summary:'整理：',log:'记录：',intro:'以下是档案摘录。「原话」是当时说过的话；「整理」是事后的概括，细节可能不准；「记录」是你实际查过或发过的东西。拿不准的细节，不要说得像亲口说过一样。'},
+ en:{quote:'Quote: ',summary:'Summary: ',log:'Record: ',intro:'These are archive excerpts. “Quote” is what was said at the time. “Summary” was written afterward and details may be inaccurate. “Record” is what you actually searched for or sent. Do not present uncertain details as if you personally said them.'}
+};
+function sourceMemoryLines(text,label) {
+ return safe(text).split('\n').map(line=>line.trim()?label+line:line).join('\n');
+}
+function sourceMemoryItem(item,labels){
+ if(!labels)return item.text;
+ if(item.sources)return item.sources.map(([kind,value])=>sourceMemoryLines(value,labels[kind])).filter(Boolean).join('\n');
+ if(['专题','月度记忆','没做完的事'].includes(item.kind))return sourceMemoryLines(item.text,labels.summary);
+ return item.text;
+}
+
+
+const companionObservationRule=' 写成带场合的观察（例如“最近几次……时”），不要写“从不”“永远”或“就是这种人”等绝对定性；确实每次如此时，限于“目前记录里每次都……”。尽量写明有依据的日期或修正记录编号，禁止编造。 Express observations in context (“on the recent occasions when…”), avoid absolute judgments (“never”, “always”, “that kind of person”), and qualify consistent observations as limited to the records so far. Cite dates or correction IDs when available. Do not invent evidence.';
+const companionConflictRequest=' Also return conflicts:[{old,new,dates:["YYYY-MM-DD"]}] for genuinely contradictory observations, with exact old and new excerpts and source dates when known. Leave the array empty if none.';
+function reviewAbsoluteWording(parent,text) {
+ const notice=wsEl(parent,'p','','review-absolute warning');
+ const update=value=>{
+  const hits=[...new Set(safe(value).match(/从不|永远|就是这种人|\bnever\b|\balways\b|that kind of person|will forever/gi)||[])];
+  notice.hidden=!hits.length;
+  notice.textContent=hits.length?'请核对绝对化措辞：'+hits.join('、')+'。可以改成有时间、场合和依据的观察。':'';
+ };
+ if(typeof text==='string')update(text);
+ else{update(text.value);text.addEventListener('input',()=>update(text.value));}
+}
+function normalizeObservationConflicts(raw) {
+ if(!Array.isArray(raw))return [];
+ return raw.slice(0,20).flatMap(row=>{
+  const old=safe(row?.old).trim().slice(0,800),fresh=safe(row?.new).trim().slice(0,800);
+  const dates=(Array.isArray(row?.dates)?row.dates:[]).filter(date=>typeof date==='string'&&/^\d{4}(?:-\d\d(?:-\d\d)?)?$/.test(date)).slice(0,2);
+  return old&&fresh&&old!==fresh?[{old,new:fresh,dates}]:[];
+ });
+}
+function resolveObservationConflicts(text,rows,choices,language='zh') {
+ let value=safe(text);
+ for(const [index,row] of rows.entries()){
+  const choice=choices[index],oldDate=row.dates[0],newDate=row.dates[1];
+  const dated=(content,date)=>date?content+'（'+date+'）':content;
+  const combined=language==='en'?'Earlier: '+dated(row.old,oldDate)+'; more recently: '+dated(row.new,newDate)+'.':
+   '以前：'+dated(row.old,oldDate)+'；最近：'+dated(row.new,newDate)+'。';
+  const keep=choice==='old'?row.old:choice==='new'?row.new:combined;
+  const at=value.indexOf(row.new);
+  if(at>=0){
+   const before=value.slice(0,at).replace(row.old,''),after=value.slice(at+row.new.length).replace(row.old,'');
+   value=before+keep+after;
+  }else if(value.includes(row.old))value=value.replace(row.old,keep);
+  else if(!value.includes(keep))value=[value,keep].filter(Boolean).join('\n\n');
+ }
+ return value.trim();
+}
+function renderObservationConflicts(parent,raw,read,language='zh') {
+ const rows=normalizeObservationConflicts(raw);
+ if(!rows.length)return (value=read())=>value;
+ const box=wsEl(parent,'section',null,'observation-conflicts section');
+ wsEl(box,'h4','前后不一致的地方');
+ const choices=rows.map(()=> 'both');
+ const preview=wsEl(box,'p','','help');
+ const previewText=()=>{preview.textContent=resolveObservationConflicts('',rows,choices,language);};
+ for(const [i,row] of rows.entries()){
+  const body=wsEl(box,'div',null,'observation-conflict');
+  wsEl(body,'p',row.old+' → '+row.new+(row.dates.length?' · '+row.dates.join(' / '):''));
+  const select=wsEl(wsEl(body,'label','处理第 '+(i+1)+' 处','field'),'select');
+  for(const [id,title] of [['both','两者都留'],['new','用新的'],['old','用旧的']])select.add(new Option(title,id));
+  select.onchange=()=>{choices[i]=select.value;previewText();};
+ }
+ previewText();
+ return (value=read())=>resolveObservationConflicts(value,rows,choices,language);
+}
+
+
+const companionCapabilityText={
+ zh:'你在这里只能发文字。不能生成或发送文件、压缩包、下载链接，也不能运行代码。需要交付文件时，直接把内容写在消息里，或者说明这里做不到。',
+ en:'Here you can only send text. You cannot create or send files, archives, or download links, or run code. When asked for a file, write its contents in the message or say that you cannot deliver it here.'
+};
+let assemblyReturn=null;
+function assemblyPath(id){return 'character/'+encodeURIComponent(id)+'/assembly';}
+function assemblyScroll(){
+ const panel=document.querySelector('[data-assembly-role]');
+ if(!panel)return null;
+ for(let node=panel.parentElement;node;node=node.parentElement){
+  if(/auto|scroll/.test(getComputedStyle(node).overflowY))return node;
+ }
+ return document.scrollingElement;
+}
+async function leaveCompanionAssembly(c,path) {
+ const panel=document.querySelector('[data-assembly-role]');
+ history.replaceState({...history.state,assemblyView:{open:panel?.open??true,top:assemblyScroll()?.scrollTop||0}},'');
+ assemblyReturn={from:assemblyPath(c.id),to:path};
+ await wsGo(path);
+}
+function renderAssemblyReturn(path) {
+ document.querySelectorAll('.assembly-return').forEach(button=>button.remove());
+ if(assemblyReturn?.to!==path)return;
+ const root=path==='settings'?$('wsSettingsPage'):path.startsWith('chat/')?$('wsChatHead'):$('wsPage');
+ if(!root)return;
+ const button=wsButton(root,'← 返回提示词组装',async()=>{
+  if(!idle()||!(await wsCanLeave()))return;
+  history.back();
+ },'assembly-return');
+ root.prepend(button);
+}
+function assemblyHistoryStats(row,chat){
+ const datasets=[['导入的接续原文（tail）',chat.companion.tail||[]],['本对话消息',ContextWindow.tail(chat,chat.contextWindow?.startId)]];
+ for(const [label,messages] of datasets){
+  const text=messages.map(message=>companionMessage(message)).join('\n');
+  wsEl(row,'p',label+' · '+chars(text)+' 字 · 约 '+companionAssemblyTokens(text)+' token','help');
+ }
+ const longest=datasets.flatMap(([,messages])=>messages.map(message=>({message,text:companionMessage(message)})))
+  .sort((a,b)=>chars(b.text)-chars(a.text)).slice(0,3);
+ if(longest.length){
+  const list=wsEl(row,'ol',null,'assembly-longest');
+  for(const entry of longest)wsEl(list,'li',(entry.message.createdAt?fmtWhen(entry.message.createdAt)+' · ':'')+
+   [...entry.text.replace(/\s+/gu,' ').trim()].slice(0,20).join('')+' · '+chars(entry.text)+' 字');
+ }
+}
+const assemblyModuleHelp={
+ voice:'用户认可的回复范例，帮助角色保持说话方式。',
+ corrections:'根据你标记的回复修正，提醒角色避免不合适的说话习惯。',
+ opening:'有足够间隔时，从还没做完的事情里挑可以自然问起的内容。',
+ identityGuard:'人设为空时才发送，防止角色把你的经历当成自己的。'
+};
+
+
+let nextImportPurpose='',historyImportPurpose='';
+function renderCreationV023(root){
+ wsEl(root,'h1','创建 / 导入');
+ const purpose=wsEl(root,'section',null,'creation-purpose');
+ wsEl(purpose,'h2','用途');
+ const choices=wsEl(purpose,'div',null,'creation-grid');
+ let selected='';
+ for(const [id,title,help] of [
+  ['companion','人机陪伴','一个角色可以有很多段对话，共用一份长期记忆，按真实时间相处。'],
+  ['rp','角色扮演','使用剧情、追踪器、骰子和世界设定。']
+ ]){
+  const button=wsEl(choices,'button',null,'creation-purpose-card');button.type='button';
+  button.setAttribute('aria-pressed','false');
+  wsEl(button,'strong',title);wsEl(button,'small',help);
+  button.onclick=()=>{selected=id;for(const child of choices.children)child.setAttribute('aria-pressed',String(child===button));};
+ }
+ const grid=wsEl(root,'div',null,'creation-grid');
+ const cards=wsEl(grid,'section',null,'section');
+ wsEl(cards,'h2','角色卡');
+ const branches=wsEl(cards,'div',null,'creation-grid');
+ const form=wsEl(branches,'div'),tools=wsEl(branches,'div');
+ wsEl(form,'h3','直接创建');
+ const name=wsEl(wsEl(form,'label','角色名字','field'),'input');
+ const template=wsEl(wsEl(form,'label','结构','field'),'select');template.setAttribute('aria-label','模板');
+ template.add(new Option('OD 结构（Personality、APD、ED、Scenario 等分栏，适合从 OD 搬卡）','od'));
+ template.add(new Option('酒馆结构（SillyTavern / Chub V2：描述、性格、场景、开场白、示例对话）','simple'));
+ wsButton(form,'新建空白角色',()=>roleCreate(template.value,name.value,selected,name),'primary');
+ wsEl(tools,'h3','导入角色卡');
+ wsButton(tools,'导入 OD 角色卡',()=>wsStartOD(null,selected));
+ wsButton(tools,'导入酒馆角色卡（V1 / V2 / V3，JSON / PNG / CHARX）',()=>wsStartV2(null,selected));
+ wsEl(tools,'p','也可以把角色卡文件直接拖到这一页：PNG / JSON / CHARX 按酒馆卡导入，OD 的 01–07 文本文件或 ZIP 按 OD 卡导入。','help drop-hint-v0281');
+ {const dropRoot=$('wsPage'),onCreate=()=>$('app')?.dataset.wsPage==='create',isFiles=e=>[...(e.dataTransfer?.types||[])].includes('Files');
+  dropRoot.ondragover=e=>{if(!onCreate()||!isFiles(e))return;e.preventDefault();e.dataTransfer.dropEffect='copy';dropRoot.classList.add('drop-hover-v0281');};
+  dropRoot.ondragleave=e=>{if(!dropRoot.contains(e.relatedTarget))dropRoot.classList.remove('drop-hover-v0281');};
+  dropRoot.ondrop=e=>{dropRoot.classList.remove('drop-hover-v0281');if(!onCreate()||!isFiles(e))return;e.preventDefault();const files=[...e.dataTransfer.files];if(!files.length)return;
+   const cardFiles=files.filter(f=>/\.(png|json|charx|webp)$/i.test(f.name));roleImportTarget=null;nextImportPurpose=selected;
+   if(cardFiles.length===files.length){if(cardFiles.length>1)showToast('一次导入一张酒馆卡，先导入第一张：'+cardFiles[0].name);workshopDispatchFile(cardFiles[0]);}
+   else{openODImport();runUI(()=>loadODFiles(files));}};}
+ const imports=wsEl(grid,'section',null,'section');
+ wsEl(imports,'h2','导入历史聊天');
+ wsButton(imports,'从 ChatGPT / DeepSeek / OD 导入聊天记录',()=>openImportChat(selected),'primary');
+ wsEl(imports,'p','导入后可以整理成长期记忆或接着聊。','help');
+}
+function parseClaudeConversation(row){
+ const report={skipped:Object.create(null),unknown:Object.create(null),assets:Object.create(null)};
+ const time=value=>typeof value==='string'&&Number.isFinite(Date.parse(value))?new Date(value).toISOString():'';
+ const models=new Set([safe(row.model)].filter(Boolean)),messages=[];
+ for(const entry of row.chat_messages){
+  const role=entry?.sender==='human'?'user':entry?.sender==='assistant'?'assistant':'';
+  if(!role){countExport(report.skipped,'其他角色');continue;}
+  const blocks=Array.isArray(entry.content)?entry.content.filter(item=>item?.type==='text').map(item=>safe(item.text)).filter(Boolean):[];
+  const content=blocks.length?blocks.join('\n'):safe(entry.text);
+  if(!content.trim()){countExport(report.skipped,'空消息');continue;}
+  const model=safe(entry.model);if(model)models.add(model);
+  messages.push({sourceId:safe(entry.uuid)||uid(),role,content,createdAt:time(entry.created_at),model});
+ }
+ return exportSessionStats({source:'claude',id:safe(row.uuid)||uid(),title:safe(row.name)||'未命名对话',
+  createdAt:time(row.created_at),updatedAt:time(row.updated_at),otherVersions:0,models:[...models],messages,report,files:[]});
+}
+function modelImportFilters(host,sessions,render){
+ const filters=wsEl(host,'details',null,'import-model-filter');
+ wsEl(filters,'summary','按模型筛选');
+ const labels=[...new Set(sessions.flatMap(row=>row.models?.length?row.models:['']))].sort();
+ const active=new Set(labels),boxes=[];
+ const tools=wsEl(filters,'div',null,'actions');
+ for(const [title,mark] of [['全选',true],['全不选',false]])wsButton(tools,title,()=>{
+  active.clear();
+  for(const [id,box] of boxes){box.checked=mark;if(mark)active.add(id);}
+  render();
+ });
+ for(const id of labels){
+  const label=wsEl(filters,'label',null,'check'),box=wsEl(label,'input');box.type='checkbox';box.checked=true;
+  label.append(document.createTextNode(id||'模型未记录'));boxes.push([id,box]);
+  box.onchange=()=>{if(box.checked)active.add(id);else active.delete(id);render();};
+ }
+ return session=>(session.models?.length?session.models:['']).some(id=>active.has(id));
+}
+function attachMessagePopover(tools,actions,summary){
+ if(typeof actions.showPopover!=='function')return;
+ actions.popover='auto';
+ const position=()=>{
+  if(matchMedia('(max-width:760px)').matches)return;
+  const anchor=summary.getBoundingClientRect();
+  actions.style.left=Math.max(8,Math.min(innerWidth-actions.offsetWidth-8,anchor.right-actions.offsetWidth))+'px';
+  actions.style.top=Math.max(8,Math.min(innerHeight-actions.offsetHeight-8,anchor.bottom+5))+'px';
+ };
+ tools.addEventListener('toggle',()=>{
+  if(tools.open&&!actions.matches(':popover-open')){
+   actions.showPopover();position();
+  }else if(!tools.open&&actions.matches(':popover-open'))actions.hidePopover();
+ });
+ actions.addEventListener('toggle',event=>{if(event.newState==='closed')tools.open=false;});
+ actions.addEventListener('toggle',event=>{if(event.target!==actions&&actions.matches(':popover-open'))position();},true);
+ actions.addEventListener('click',()=>requestAnimationFrame(()=>{if(actions.matches(':popover-open'))position();}));
+}
+function messageActionIcon(button,label){
+ if(tavernHasV025('G')&&/复制|拍照/.test(label)&&typeof document.createElementNS==='function'){button.dataset.actionIcon='';const icon=document.createElementNS('http://www.w3.org/2000/svg','svg');icon.setAttribute('viewBox','0 0 24 24');icon.setAttribute('width','16');icon.setAttribute('height','16');icon.setAttribute('aria-hidden','true');icon.style.cssText='display:inline-block;vertical-align:middle;margin-right:8px;fill:none;stroke:currentColor;stroke-width:1.7';const path=document.createElementNS('http://www.w3.org/2000/svg','path');path.setAttribute('d',/复制/.test(label)?'M8 8h12v13H8z M16 8V3H4v13h4':'M3 7h5l2-3h4l2 3h5v13H3z M16 13a4 4 0 1 1-8 0 4 4 0 0 1 8 0');icon.append(path);button.prepend(icon);return;}
+ button.dataset.actionIcon=/删除/.test(label)?'×':/编辑/.test(label)?'✏':/分支|接着/.test(label)?'→':/重要/.test(label)?'☆':/隐藏|查看/.test(label)?'≡':/[👍👎]/u.test(label)?'':/重写/.test(label)?'↻':'·';
+}
+async function archiveConversationV023(id) {
+ const chat=await db.getChat(id);
+ if(!chat||chat.archivedAt)return;
+ await db.snapshotChat(chat,'移入回收站前');await db.archiveChat(id);SlothCloud.noteChatSave(id);
+ if(currentChat?.id===id){currentChat=null;state.activeId=null;await db.setMeta('activeId',null);}
+ return true;
+}
+function renderChatRowActions(parent,chat){
+ const details=wsEl(parent,'details',null,'chat-row-actions');
+ const summary=wsEl(details,'summary','…');summary.setAttribute('aria-label','对话操作');
+ wsButton(details,'改名',async()=>{await renameChat(chat.id);await wsRender();});
+ renderCompanionKindSelect(details,chat);
+ wsButton(details,'移入回收站',async()=>{
+  if(!await siteConfirm('把这段对话移入回收站？可在“回收站与恢复副本”找回。','移入回收站','移入回收站'))return;
+  const archived=await archiveConversationV023(chat.id);await wsRender();if(archived)showArchiveToastV030(chat.id);
+ },'danger');
+}
+async function archiveRoleV023(role,choice=null){
+ if(!choice){const decision=await SlothCloud.beforeArchiveRole(role);if(decision.handled)return decision.result;}
+ const chats=await db.listChats({characterId:role.id});
+ const expected=choice?.expected||await roleLifecycleExpectedV035(role);
+ const {dialog,body}=companionFeedbackDialog('删除角色');
+ wsEl(body,'p','从角色库移除「'+role.name+'」？角色可在「回收站」里恢复。');
+ if(role.builtIn)wsEl(body,'p','这是内置示范卡，也可以在 设置 → 备份与恢复 里恢复内置示范卡。','help');
+ SlothCloud.renderArchiveRoleNotice(body,role);
+ const label=wsEl(body,'label',null,'check'),check=wsEl(label,'input');
+ check.type='checkbox';check.checked=false;label.append(document.createTextNode('同时把这个角色的 '+chats.length+' 段对话移入回收站'));check.disabled=!chats.length;
+ const controls=wsEl(body,'div',null,'actions');
+ const yes=wsEl(controls,'button','删除角色','danger');yes.onclick=()=>dialog.close('yes');
+ const no=wsEl(controls,'button','取消');no.onclick=()=>dialog.close('cancel');
+ const accepted=new Promise(resolve=>dialog.addEventListener('close',()=>resolve(dialog.returnValue==='yes'),{once:true}));
+ dialog.showModal();
+ if(!await accepted)return;
+ if(!await archiveLocalRoleV035(role,expected,choice?.scope))return false;
+ if(check.checked)for(const chat of chats)await archiveConversationV023(chat.id);
+ await reloadCharacters();await wsRender();return true;
+}
+function renderRemovedRoleChats(parent,groups) {
+ if(!groups.size)return;
+ const box=wsEl(parent,'details',null,'removed-role-chats section');
+ wsEl(box,'summary','已移除角色的对话');
+ for(const [role,chats] of groups){
+  const group=wsEl(box,'section',null,'section');
+  wsEl(group,'h3',role.displayName||role.name);
+  const actions=wsEl(group,'div',null,'actions');
+  wsButton(actions,'恢复角色',async()=>{
+   await restoreLocalRoleV035(role);await wsRender();
+  });
+  wsButton(actions,'全部移入回收站',async()=>{
+   if(!await siteConfirm('把「'+role.name+'」的全部对话移入回收站？可在“回收站与恢复副本”找回。','移入回收站','移入回收站'))return;
+   const all=await db.listChats({characterId:role.id});
+   for(const chat of all)await archiveConversationV023(chat.id);
+   await wsRender();
+  },'danger');
+  for(const chat of chats)wsChatRow(group,chat);
+ }
+}
+
+
+const transcriptChunk=72,transcriptWindows=new Map();
+let transcriptImages=null,transcriptScrollHandler=null;
+function resetTranscriptDisplay(){
+ transcriptImages?.disconnect();transcriptImages=null;
+ if(transcriptScrollHandler)$('chatScroll').removeEventListener('scroll',transcriptScrollHandler);
+ transcriptScrollHandler=null;
+}
+function lazyTranscriptImage(button,name,src,hint){
+ button.classList.add('lazy-transcript-image');
+ button.style.aspectRatio=hint?.width&&hint?.height?hint.width+' / '+hint.height:'4 / 3';
+ const load=()=>{
+  if(button.querySelector('img'))return;
+  const img=wsEl(button,'img');img.decoding='async';img.alt=name;img.src=src;
+ };
+ if(typeof IntersectionObserver!=='function'){load();return;}
+ if(!transcriptImages){
+  transcriptImages=new IntersectionObserver(entries=>{
+   for(const entry of entries)if(entry.isIntersecting){
+    transcriptImages?.unobserve(entry.target);entry.target.loadTranscriptImage();
+   }
+  },{root:$('chatScroll'),rootMargin:'280px'});
+ }
+ button.loadTranscriptImage=load;transcriptImages.observe(button);
+}
+function transcriptRows(chat,list,start,end,before=null){
+ const fragment=document.createDocumentFragment();
+ for(let i=start;i<end;i++){const m=chat.messages[i];if(!autoUser(m))fragment.append(messageNode(m,chat.messages[i-1]));}
+ list.insertBefore(fragment,before);
+}
+function renderReadOnlyHistory(chat,list){
+ const size=chat.messages.length,sc=$('chatScroll');
+ let start=Math.min(transcriptWindows.get(chat.id)??Math.max(0,size-transcriptChunk),size);
+ const top=wsEl(list,'div',null,'transcript-more');
+ const button=wsEl(top,'button');button.type='button';
+ const update=()=>{top.hidden=!start;button.textContent='载入更早的 '+Math.min(start,transcriptChunk)+' 条';};
+ const prepend=()=>{
+  if(!start||currentChat?.id!==chat.id||!list.isConnected)return;
+  const anchor=top.nextElementSibling,offset=anchor?.getBoundingClientRect().top??0;
+  const next=Math.max(0,start-transcriptChunk);
+  transcriptRows(chat,list,next,start,anchor);
+  start=next;transcriptWindows.set(chat.id,start);update();
+  if(anchor)sc.scrollTop+=anchor.getBoundingClientRect().top-offset;
+ };
+ button.onclick=prepend;
+ transcriptRows(chat,list,start,size);
+ update();
+ transcriptScrollHandler=()=>{if(sc.scrollTop<35&&start)prepend();};
+ sc.addEventListener('scroll',transcriptScrollHandler,{passive:true});
+}
+function tailPreviewMedia(message){
+ return (message.tailMedia||message.attachments||[]).flatMap(attachment=>{
+  const thumb=safeAttachmentThumb(attachment.thumb);
+  return thumb?[{name:safe(attachment.name),thumb,width:attachment.width,height:attachment.height}]:[];
+ });
+}
+function renderContinuationTail(list,chat){
+ const tail=chat.companion?.tail;
+ if(!tail?.length)return;
+ const box=wsEl(list,'section',null,'continuation-tail');
+ wsEl(box,'h3','接续的前文');
+ const title=chat.companion.tailTitle;
+ wsEl(box,'p',(title?'接续自《'+title+'》':'接续的对话')+' · 只读 · 这些内容会作为前文发给他','help');
+ const append=(host,rows)=>{for(const entry of rows){
+  const row=wsEl(host,'article',null,'continuation-tail-row');row.dataset.tailRole=entry.role;
+  wsEl(row,'small',entry.role==='assistant'?(currentCharacter?.displayName||currentCharacter?.name||'角色'):'用户','help');
+  wsEl(row,'p',companionMessage(entry),'continuation-tail-text');
+  for(const image of tailPreviewMedia(entry)){
+   const tile=wsEl(row,'span',null,'tail-image');
+   lazyTranscriptImage(tile,image.name,image.thumb,image);
+  }
+ }};
+ const early=Math.max(0,tail.length-15);
+ if(early){
+  const details=wsEl(box,'details');
+  wsEl(details,'summary','展开更早的 '+early+' 条');
+  details.addEventListener('toggle',()=>{if(details.open&&details.children.length===1)append(details,tail.slice(0,early));});
+ }
+ append(box,tail.slice(early));
+}
+
+

@@ -1,0 +1,107 @@
+{
+  "name": "Lina Synthetic Rules",
+  "entries": {
+    "0": {
+      "uid": "constant",
+      "key": [],
+      "keysecondary": [],
+      "comment": "常驻站点资料",
+      "content": "SYNTHETIC PERMANENT: {{char}} works at the test station. Frozen badge: {{pick::blue::silver}}. [world-test]",
+      "constant": true,
+      "disable": false,
+      "selective": false,
+      "order": 10,
+      "position": 0
+    },
+    "1": {
+      "uid": "station",
+      "key": [
+        "station",
+        "车站"
+      ],
+      "keysecondary": [
+        "night",
+        "夜晚"
+      ],
+      "comment": "车站与夜晚",
+      "content": "SYNTHETIC STATION: The platform gate is open. Current time: {{time}}. HP {{getvar::hp}}.",
+      "constant": false,
+      "disable": false,
+      "selective": true,
+      "order": 20,
+      "position": 1,
+      "selectiveLogic": 0,
+      "probability": 100,
+      "scanDepth": 2
+    },
+    "2": {
+      "uid": "platform",
+      "key": [
+        "platform"
+      ],
+      "keysecondary": [],
+      "comment": "站台递归资料",
+      "content": "SYNTHETIC RECURSION: A sign points to the practice platform.",
+      "constant": false,
+      "disable": false,
+      "selective": false,
+      "order": 30,
+      "position": 1,
+      "delayUntilRecursion": true,
+      "preventRecursion": true
+    },
+    "3": {
+      "uid": "depth",
+      "key": [
+        "station",
+        "车站"
+      ],
+      "keysecondary": [],
+      "comment": "倒数第二条注入",
+      "content": "SYNTHETIC DEPTH 2: Keep Lina close to the test station entrance.",
+      "constant": false,
+      "disable": false,
+      "selective": false,
+      "order": 40,
+      "position": 4,
+      "depth": 2,
+      "role": 0
+    },
+    "4": {
+      "uid": "ticket",
+      "key": [
+        "ticket",
+        "车票"
+      ],
+      "keysecondary": [],
+      "comment": "有持续与冷却的车票",
+      "content": "SYNTHETIC TIMED: Lina holds a practice ticket.",
+      "constant": false,
+      "disable": false,
+      "selective": false,
+      "order": 50,
+      "position": 1,
+      "probability": 75,
+      "useProbability": true,
+      "sticky": 3,
+      "cooldown": 2,
+      "delay": 1,
+      "group": "journey",
+      "groupWeight": 100
+    },
+    "5": {
+      "uid": "closed",
+      "key": [
+        "station"
+      ],
+      "keysecondary": [],
+      "comment": "禁用条目",
+      "content": "SYNTHETIC DISABLED: this must not be sent.",
+      "constant": false,
+      "disable": true,
+      "selective": false,
+      "order": 99,
+      "position": 1
+    }
+  }
+}

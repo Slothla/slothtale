@@ -1,0 +1,40 @@
+<!doctype html>
+<html><head><meta charset="utf-8">
+<!-- MIZUKI_SANDBOX_LOADER_V026. This fixed trusted SAME-ORIGIN asset requires an HTTP response
+     Connection-Allowlist: () header. The host verifies the header AND real
+     enforcement before supplying any plugin or card code to its OPAQUE child.
+     No card/plugin code is ever inserted into this loader document. -->
+<meta http-equiv="Content-Security-Policy" content="frame-src 'none'; object-src 'none'; base-uri 'none'">
+<meta name="referrer" content="no-referrer">
+<style>html,body{margin:0;width:100%;height:100%;overflow:hidden}iframe{display:block;width:100%;height:100%;border:0}</style>
+</head><body><script>
+(()=>{'use strict';
+  const token=location.hash.slice(1),host=parent;
+  if(!/^[a-f0-9]{64}$/.test(token)||host===window)return;
+  let child=null,sentinel=null;
+  const pulse=setInterval(()=>host.postMessage({channel:'mizuki-sandbox-v1',token,kind:'loader-pulse'},'*'),10);
+  addEventListener('message',e=>{
+    const d=e.data;
+    if(e.source!==host||!d||d.channel!=='mizuki-sandbox-v1'||d.token!==token)return;
+    const keys=d.kind==='load'?['channel','token','kind','srcdoc']:d.kind==='isolation-complete'?['channel','token','kind']:[];
+    if(!keys.length||Object.keys(d).some(k=>!keys.includes(k)))return;
+    if(d.kind==='isolation-complete'){clearInterval(pulse);sentinel?.remove();sentinel=null;return;}
+    if(d.kind!=='load'||child)return;
+    if(typeof d.srcdoc!=='string'||d.srcdoc.length>100000)return;
+    child=document.createElement('iframe');
+    child.setAttribute('sandbox','allow-scripts');
+    child.setAttribute('referrerpolicy','no-referrer');
+    child.setAttribute('allow',"camera 'none'; microphone 'none'; geolocation 'none'; clipboard-read 'none'; clipboard-write 'none'; payment 'none'; usb 'none'; serial 'none'; fullscreen 'none'");
+    child.srcdoc=d.srcdoc;
+    document.body.appendChild(child);
+    // A second trusted srcdoc must keep running while the actual child is busy.
+    // This detects origin/site process grouping that would make detach unable to
+    // stop one infinite loop while another sandbox keeps the renderer alive.
+    sentinel=document.createElement('iframe');sentinel.sandbox='allow-scripts';sentinel.style.display='none';
+    sentinel.srcdoc='<script>setInterval(()=>parent.parent.postMessage({channel:"mizuki-sandbox-v1",token:'+JSON.stringify(token)+',kind:"sentinel-pulse"},"*"),10);<'+ '/script>';
+    document.body.appendChild(sentinel);
+    host.postMessage({channel:'mizuki-sandbox-v1',token,kind:'child-created'},'*');
+  });
+  host.postMessage({channel:'mizuki-sandbox-v1',token,kind:'loader-ready'},'*');
+})();
+</script></body></html>

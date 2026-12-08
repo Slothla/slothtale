@@ -1,0 +1,17 @@
+<style>
+.toast-actions-v030{display:flex;flex-wrap:wrap;gap:8px;margin-top:8px}
+.recovery-chat-v030>div{min-width:0;overflow-wrap:anywhere}
+.recovery-chat-v030>button{flex:none}
+#platformSettingsV028 #tavernHubV027{margin-inline-start:1rem;font-size:.92em}
+#platformSettingsV028 #tavernHubV027>summary{font-size:1em}
+#platformSettingsV028 #tavernHubV027>:not(summary){margin-inline-start:1em}
+@media(max-width:760px){
+ #messageBox[placeholder$="让剧情继续"]:placeholder-shown{min-height:calc(2lh + 8px)}
+ #app[data-ws-page=chat]:has(>#scriptPanelV026:not([hidden]):not([open])) #chatScroll{
+  border-block-start:calc(20px + 20px * var(--fs,1)) solid var(--bg);
+ }
+ #app[data-ws-page=chat] #scriptPanelV026:not([open]){
+  right:12px;top:calc(var(--script-top-v0281,62px) + 4px);bottom:auto;opacity:1;
+ }
+}
+</style>

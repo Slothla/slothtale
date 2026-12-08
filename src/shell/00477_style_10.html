@@ -1,0 +1,17 @@
+/* v0.22 reply versions and model chooser */
+#rerollDialog select,#rerollDialog input{max-width:100%;min-width:0}
+#rerollDialog .actions{display:flex;flex-direction:row;flex-wrap:nowrap;gap:8px}
+#rerollDialog .actions>button{flex:1;min-width:0;white-space:nowrap}
+#rerollFailure{padding:10px;border:1px solid var(--danger,#b54232);border-radius:8px;margin:10px 0;overflow-wrap:anywhere}
+.reply-model{max-width:100%;overflow-wrap:anywhere;cursor:pointer}
+.reply-versions{margin-top:8px}.reply-versions>button{display:block;max-width:100%;text-align:left;overflow-wrap:anywhere;margin:5px 0}
+</style><style>
+/* Two-button confirmations remain side by side even in a 390px mobile viewport. */
+#mzChoice{max-width:min(620px,calc(100vw - 24px));box-sizing:border-box}
+#mzChoice .dialog-body{min-width:0;overflow-wrap:anywhere}
+#mzChoiceActions{display:flex;flex-direction:row;flex-wrap:nowrap;align-items:stretch;gap:8px;min-width:0}
+#mzChoiceActions>button{flex:1 1 0;min-width:0;white-space:normal;overflow-wrap:anywhere;margin:0}
+#mzChoiceInput{box-sizing:border-box;min-width:0;width:100%;resize:vertical}
+#mzChoiceInput[data-multiline="false"]{resize:none;min-height:44px}
+
+</style>

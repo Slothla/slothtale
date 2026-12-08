@@ -1,0 +1,63 @@
+{
+  "version": 2,
+  "name": "Lina Synthetic Quick Replies",
+  "disableSend": false,
+  "injectInput": false,
+  "placeBeforeInput": false,
+  "qrList": [
+    {
+      "id": 1,
+      "icon": "",
+      "label": "夜晚车站",
+      "title": "发送合成场景，触发世界书",
+      "message": "At the station at night, {{char}}. [archive]",
+      "isHidden": false,
+      "executeOnStartup": false,
+      "executeOnUser": false,
+      "executeOnAi": false
+    },
+    {
+      "id": 2,
+      "icon": "",
+      "label": "掷骰并发言",
+      "title": "测试管道",
+      "message": "/roll 1d20 | /send My practice result is {{pipe}}.",
+      "isHidden": false
+    },
+    {
+      "id": 3,
+      "icon": "",
+      "label": "变量练习",
+      "title": "写入和读取同一个变量",
+      "message": "/setvar key=hp 10\n/incvar hp\n/getvar hp | /echo HP={{pipe}}",
+      "isHidden": false
+    },
+    {
+      "id": 4,
+      "icon": "",
+      "label": "不可转换脚本",
+      "title": "应禁用并说明 STscript 未实现",
+      "message": "/if left={{getvar::hp}} rule=gt right=0 {: /echo Advanced closure :}",
+      "isHidden": false
+    },
+    {
+      "id": 5,
+      "icon": "",
+      "label": "自动执行不兼容",
+      "title": "应报告自动触发未实现，不自动执行",
+      "message": "/echo This must never run automatically.",
+      "isHidden": false,
+      "executeOnStartup": true,
+      "executeOnUser": true,
+      "executeOnAi": true
+    },
+    {
+      "id": 6,
+      "icon": "",
+      "label": "隐藏按钮",
+      "title": "保留隐藏状态",
+      "message": "/echo Hidden example.",
+      "isHidden": true
+    }
+  ]
+}

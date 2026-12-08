@@ -1,0 +1,18 @@
+# Third-party notices / 第三方声明
+
+| 组件 | 快照里的版本 | 用途 | 许可与原文 |
+|---|---|---|---|
+| Acorn | 8.15.0 | 沙箱 JavaScript 解析 | MIT · licenses/Acorn-LICENSE.txt |
+| Zod | 4.1.13 | 沙箱输入结构校验 | MIT · licenses/Zod-LICENSE.txt |
+| PDF.js | 6.5.438 | 附件 PDF 阅读和文本提取 | Apache-2.0 · licenses/PDFjs-LICENSE.txt；页面内保留嵌入声明 |
+| Lucide | 快照未记录发行版本 | 界面图标 | ISC · licenses/Lucide-Feather.txt |
+| Feather | 快照未记录发行版本 | Lucide 中的衍生图标 | MIT · licenses/Lucide-Feather.txt |
+| jQuery | 3.7.1 | 独立插件兼容环境 | MIT · licenses/jquery.txt |
+| Lodash | 4.18.1 | 独立插件工具库 | MIT · licenses/lodash.txt |
+| jose | 6.2.18（站点锁文件） | 自部署 Worker 身份令牌验证，由 npm ci 安装 | MIT · licenses/jose.txt（取自 npm 包 jose@6.2.18 的 LICENSE.md） |
+| Wrangler | 4.168.0 | 自部署 CLI，由 npm ci 安装 | MIT OR Apache-2.0 · 版本和许可声明见 site-template/package-lock.json（下载站点包为 package-lock.json）；依赖包自带原文 |
+| Open-Meteo | 在线服务，无捆绑版本 | 可选天气数据 | CC BY 4.0 · https://open-meteo.com/ · 在线服务，按 CC BY 4.0 署名，许可正文见链接 https://creativecommons.org/licenses/by/4.0/ ，不随包附带 |
+
+随包分发的第三方组件，许可证完整原文都在 `licenses/` 目录。有两项不随包分发，所以 `licenses/` 里没有对应正文：Wrangler 由使用者自己用 npm 安装，许可原文在它的依赖包里；Open-Meteo 是在线数据服务，本项目不分发它的任何代码或数据，只按 CC BY 4.0 的要求署名并给出许可链接。
+
+独立编写的 TavernHelper 兼容代码保留插件目录内的 LICENSE.txt 与 THIRD_PARTY_NOTICES.txt。

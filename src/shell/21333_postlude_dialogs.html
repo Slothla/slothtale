@@ -1,0 +1,23 @@
+<dialog id="photoDialog" class="sheet">
+ <div class="dialog-head"><h2 id="photoDialogTitle">让角色拍张照</h2><button data-close="photoDialog" aria-label="关闭拍照面板">×</button></div>
+ <div class="dialog-body">
+  <label class="field">想看什么（可选）<input id="photoWish" maxlength="1000" placeholder="例如 窗外的雪"></label>
+  <label id="photoAppearanceEdit" class="field" hidden>外观提示词（仅本次拍照）<textarea id="photoAppearanceInput" rows="3"></textarea></label>
+  <fieldset id="photoReferencePick"></fieldset>
+  <p class="help" id="photoModelLine"></p><p class="help" id="photoNoAppearance">填了外貌设定，照片会更像他。</p>
+  <label class="check"><input id="photoReview" type="checkbox">生成前让我看一眼提示词</label>
+  <button class="primary" id="photoStart" type="button">拍</button>
+ </div>
+</dialog>
+<dialog id="photoPromptDialog" class="sheet">
+ <div class="dialog-head"><h2>确认提示词</h2><button data-close="photoPromptDialog" aria-label="取消提示词确认">×</button></div>
+ <div class="dialog-body"><label class="field">英文提示词<textarea id="photoPromptText" rows="8"></textarea></label>
+  <p class="help">取消后不会提交生图。已完成的辅助模型提示词请求仍按服务商用量计费。</p>
+  <div class="actions"><button class="primary" id="photoPromptConfirm">拍</button><button data-close="photoPromptDialog">取消</button></div>
+ </div>
+</dialog>
+<dialog id="photoVersions" class="sheet">
+ <div class="dialog-head"><h2>照片版本</h2><button data-close="photoVersions" aria-label="关闭照片版本">×</button></div>
+ <div class="dialog-body" id="photoVersionsBody"></div>
+</dialog>
+</body></html>

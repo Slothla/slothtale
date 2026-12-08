@@ -1,0 +1,88 @@
+[
+  {
+    "id": "lina-archive",
+    "scriptName": "Lina · 入档替换",
+    "findRegex": "/\\[archive\\]/g",
+    "replaceString": "[saved]",
+    "trimStrings": [],
+    "placement": [
+      1,
+      2
+    ],
+    "disabled": false,
+    "markdownOnly": false,
+    "promptOnly": false,
+    "runOnEdit": true,
+    "substituteRegex": 0,
+    "minDepth": null,
+    "maxDepth": null
+  },
+  {
+    "id": "lina-prompt-depth",
+    "scriptName": "Lina · 裁剪时更新状态栏深度",
+    "findRegex": "/<status>[^<]*<\\/status>/g",
+    "replaceString": "",
+    "trimStrings": [],
+    "placement": [
+      2
+    ],
+    "disabled": false,
+    "markdownOnly": false,
+    "promptOnly": true,
+    "runOnEdit": true,
+    "substituteRegex": 0,
+    "minDepth": 3,
+    "maxDepth": null
+  },
+  {
+    "id": "lina-display",
+    "scriptName": "Lina · 只显示状态面板",
+    "findRegex": "/<status>HP: ([0-9]+)<\\/status>/g",
+    "replaceString": "<style>.lina-panel{border:2px solid #7996cf;border-radius:12px;padding:12px;color:#213e68;background:#edf3ff}.lina-value{font-size:24px;font-weight:bold} p{margin:0}</style><div class=\"lina-panel\"><p>Lina · 状态</p><span class=\"lina-value\">生命 $1</span></div>",
+    "trimStrings": [],
+    "placement": [
+      2
+    ],
+    "disabled": false,
+    "markdownOnly": true,
+    "promptOnly": false,
+    "runOnEdit": true,
+    "substituteRegex": 0,
+    "minDepth": null,
+    "maxDepth": null
+  },
+  {
+    "id": "lina-world-info",
+    "scriptName": "Lina · 世界书文字替换",
+    "findRegex": "/\\[world-test\\]/g",
+    "replaceString": "[world-ready]",
+    "trimStrings": [],
+    "placement": [
+      5
+    ],
+    "disabled": false,
+    "markdownOnly": false,
+    "promptOnly": true,
+    "runOnEdit": false,
+    "substituteRegex": 0,
+    "minDepth": null,
+    "maxDepth": null
+  },
+  {
+    "id": "lina-reasoning",
+    "scriptName": "Lina · 推理显示处理",
+    "findRegex": "/REASON_TEST/g",
+    "replaceString": "思考片段",
+    "trimStrings": [],
+    "placement": [
+      6
+    ],
+    "disabled": false,
+    "markdownOnly": true,
+    "promptOnly": false,
+    "runOnEdit": false,
+    "substituteRegex": 0,
+    "minDepth": null,
+    "maxDepth": null
+  }
+]

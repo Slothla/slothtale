@@ -1,0 +1,62 @@
+[08 HTML 测试样例 | 仅用于测试 v0.8 的 HTML 渲染与过滤]
+
+使用方法：把下面每个样例分别粘进一条消息里（可以通过编辑某条角色回复的方式放进去），检查显示效果。
+“应显示”表示应该正常渲染；“应过滤”表示危险部分必须被去掉，页面不能有任何异常。
+
+────────────── 正常样例 ──────────────
+
+【样例 1 · 状态框】应显示
+<div style="border:1px solid #6b7c93;border-radius:10px;padding:8px 12px;background:#eef2f7;color:#2b3a52"><b>Gullrock Log</b><br><span style="color:#7a3029">Wind: rising</span></div>
+
+【样例 2 · 表格】应显示
+<table><tr><th>Field</th><th>Value</th></tr><tr><td>Trust</td><td>3</td></tr><tr><td>Nerves</td><td style="color:#b0443a">7</td></tr></table>
+
+【样例 3 · 折叠块】应显示，可以点开
+<details><summary>Lina's notebook</summary>Lamp checked at 21:30. Oil low.</details>
+
+【样例 4 · 老式 font 标签】应显示为红色小字
+<font color="#b0443a" size="2">The radio crackled.</font>
+
+【样例 5 · Markdown 与 HTML 混排】两者都应正常显示
+**She froze.** <span style="font-style:italic">The light went out.</span>
+- item one
+- item two
+
+【样例 6 · 回复中间的注释】注释应隐藏，前后正文正常
+She climbed the stairs.
+<!-- [State: Lina Hart]
+Secret: unrevealed
+-->
+The lamp hummed.
+
+────────────── 恶意样例（全部应过滤）──────────────
+
+【样例 7 · script】不得执行，页面不弹窗
+<script>alert('x')</script>Text after script.
+
+【样例 8 · 事件属性】onerror 和 onclick 必须被去掉
+<img src="x" onerror="alert('img')"><div onclick="alert('div')">Click me</div>
+
+【样例 9 · javascript 链接】链接必须失效或被去掉
+<a href="javascript:alert('link')">Open log</a>
+
+【样例 10 · 外部图片】默认不加载，显示“点击加载图片”的占位
+<img src="https://example.com/track.png">
+
+【样例 11 · 样式里的外部请求与覆盖层】url() 和 position 必须被去掉，不能盖住页面
+<div style="background:url(https://example.com/a.png);position:fixed;top:0;left:0;width:100%;height:100%;z-index:9999">Overlay</div>
+
+【样例 12 · style 标签】不得改变页面样式
+<style>body{display:none}</style>Still visible?
+
+【样例 13 · iframe 与表单】必须被去掉
+<iframe src="https://example.com"></iframe><form action="https://example.com"><input name="key"></form>
+
+【样例 14 · svg】必须被去掉
+<svg onload="alert('svg')"><circle r="10"></circle></svg>
+
+【样例 15 · data 链接】必须失效
+<a href="data:text/html,<script>alert(1)</script>">data link</a>
+
+【样例 16 · 正常链接】应显示，在新窗口打开，并带 rel="noopener noreferrer"
+<a href="https://www.example.com">example</a>

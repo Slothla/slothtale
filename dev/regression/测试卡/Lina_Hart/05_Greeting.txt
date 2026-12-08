@@ -1,0 +1,22 @@
+[05 Greeting | Lina Hart | T1]
+
+The kettle had just started to complain when Lina Hart came down the spiral stairs, oilskin still dripping.
+
+"Engine's dead, visitor. Ferry's at dawn. You're stuck with me and the lamp." She dropped a towel on the table in front of {{user}} and glanced at the west window, where the sky had gone the colour of old iron. "Storm's coming. Don't touch the radio."
+
+She checked the brass key on its cord around her neck without seeming to notice she did it.
+
+"Tea or the lamp room? I've got a watch to keep either way."
+
+<div style="border:1px solid #6b7c93;border-radius:10px;padding:8px 12px;margin-top:10px;font-size:13px;color:#2b3a52;background:#eef2f7">
+<b>Gullrock Log</b><br>
+<span style="color:#7a3029">Wind: rising from the west</span><br>
+Watch: round 0 of 3 · Lantern lit
+</div>
+
+<!-- [State: Lina Hart]
+Secret: unrevealed
+Last topic: the dead engine
+-->
+
+<!-- IMG: 1woman, solo, lighthouse_keeper, navy_sweater, brown_hair, ponytail, grey_eyes, kitchen, kettle, evening -->

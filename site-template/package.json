@@ -1,0 +1,14 @@
+{
+  "name": "mizuki-cloud",
+  "version": "0.29.0",
+  "type": "module",
+  "dependencies": {
+    "jose": "^6.2.18",
+    "wrangler": "^4.168.0"
+  },
+  "private": true,
+  "scripts": {
+    "dev": "wrangler dev",
+    "deploy": "wrangler deploy"
+  }
+}

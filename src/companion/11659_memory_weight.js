@@ -1,0 +1,923 @@
+/* v0.21 · Weighted companion memory. No RP prompt or fixed prefix is changed here. */
+const COMPANION_OPENING_HOURS = 6;
+const COMPANION_PIN_LIMIT = 30;
+const companionMemoryTurns = new WeakMap();
+const companionEmotionJobs = new Map();
+function companionSettings(archive) {
+ const prefs=archive?.settings||{};
+ return {emotion:prefs.emotion===true,workOpening:prefs.workOpening===true,
+  ownLife:['unset','none','small','free'].includes(prefs.ownLife)?prefs.ownLife:'unset'};
+}
+function normalizeCompanionArchive(archive) {
+ archive=archive&&typeof archive==='object'&&!Array.isArray(archive)?archive:{};
+ archive.schema=archive.schema===2?2:1;
+ for(const key of ['days','topics','months','hits'])if(!archive[key]||typeof archive[key]!=='object'||Array.isArray(archive[key]))archive[key]={};
+ for(const key of ['proposals','migration','open','pins'])if(!Array.isArray(archive[key]))archive[key]=[];
+ archive.pins=[...new Set(archive.pins.filter(id=>typeof id==='string'))];
+ archive.relationship??=null;archive.status??=null;
+ archive.settings={...(archive.settings||{}),...companionSettings(archive)};
+ for(const key of ['corrections','voice']) {
+  if(!archive[key]||typeof archive[key]!=='object'||Array.isArray(archive[key]))archive[key]={};
+  for(const field of ['raw','rules','history'])if(!Array.isArray(archive[key][field]))archive[key][field]=[];
+ }
+ return archive;
+}
+function companionAge(date,today) {
+ const left=Date.parse(safe(date).slice(0,10)+'T12:00:00Z'),right=Date.parse(safe(today).slice(0,10)+'T12:00:00Z');
+ return Number.isFinite(left)&&Number.isFinite(right)?Math.max(0,(right-left)/86400000):365;
+}
+function companionItemPinned(item,archive) {
+ const id=typeof item==='string'?item:item.id;
+ return !!archive?.pins?.includes(id)||!!(typeof item==='object'&&id?.startsWith('open:')&&archive?.pins?.includes(item.source));
+}
+function companionItemDate(item,archive) {
+ if(item.date)return item.date;
+ if(item.id?.startsWith('day:'))return item.id.slice(4);
+ if(item.since)return item.since;
+ if(item.id?.startsWith('topic:')) {
+  const topic=Object.values(archive?.topics||{}).find(row=>row.name===item.id.slice(6));
+  return (topic?.points||[]).map(row=>row.date).sort().at(-1)||'';
+ }
+ return '';
+}
+function companionItemEmotion(item,archive) {
+ return emotionForMemory(item,archive);
+}
+function memoryWeight(item,archive,today) {
+ if(companionItemPinned(item,archive))return Infinity;
+ const hit=archive?.hits?.[item.id]||{},n=Math.max(0,Number(hit.n)||0);
+ const frequent=Math.log2(1+n)*Math.pow(.5,companionAge(hit.last,today)/60);
+ const emotion=companionSettings(archive).emotion?(companionItemEmotion(item,archive)-3)*.4:0;
+ const recency=Math.max(0,1-companionAge(companionItemDate(item,archive),today)/365);
+ return frequent+emotion+recency;
+}
+function companionOpenPinned(item,archive) {
+ return companionItemPinned({id:'open:'+item.id,source:item.source},archive);
+}
+function expireCompanionOpen(archive,today) {
+ let changed=false;
+ for(const item of archive.open||[])if(item.status==='open'&&!companionOpenPinned(item,archive)&&
+  companionAge(item.lastSeen||item.since,today)>(item.kind==='work'?5:21)) {
+  item.status='dropped';changed=true;
+ }
+ return changed;
+}
+function companionOpenText(text) {
+ return safe(text).normalize('NFKC').toLowerCase().replace(/[\p{P}\p{Z}\s]/gu,'');
+}
+function sameCompanionOpen(left,right) {
+ const a=companionOpenText(left),b=companionOpenText(right);
+ if(a===b)return true;
+ if(Math.min(a.length,b.length)<5)return false;
+ if((a.includes(b)||b.includes(a))&&Math.min(a.length,b.length)/Math.max(a.length,b.length)>=.7)return true;
+ const pairs=text=>new Set(Array.from(text).slice(1).map((_,i)=>Array.from(text).slice(i,i+2).join('')));
+ const x=pairs(a),y=pairs(b),shared=[...x].filter(k=>y.has(k)).length;
+ return 2*shared/(x.size+y.size)>=.85;
+}
+function mergeCompanionOpen(archive,updates,date,kind='life') {
+ normalizeCompanionArchive(archive);
+ for(const row of (Array.isArray(updates)?updates:[]).slice(0,40)) {
+  if(!row||typeof row!=='object')continue;
+  if(typeof row.close==='string') {
+   const prior=archive.open.find(item=>item.id===row.close);
+   if(prior?.status==='open'){prior.status='done';prior.lastSeen=date;}
+   continue;
+  }
+  const text=Array.from(safe(row.text).replace(/\s+/gu,' ').trim()).slice(0,200).join('');
+  if(!text)continue;
+  const prior=archive.open.find(item=>item.status==='open'&&((row.id&&item.id===row.id)||sameCompanionOpen(item.text,text)));
+  if(prior){prior.lastSeen=date;continue;}
+  archive.open.push({id:uid(),text,kind:row.kind==='work'?'work':row.kind==='life'?'life':kind,
+   since:date,lastSeen:date,shown:0,status:'open',source:'day:'+date,...(typeof row.point==='string'?{point:row.point.slice(0,40)}:{})});
+ }
+}
+function companionElapsedHours(chat,now=new Date()) {
+ const history=[...(chat.companion?.tail||[]),...chat.messages];
+ const previous=history.at(-1)?.role==='user'?history.at(-2):history.at(-1);
+ const then=Date.parse(previous?.createdAt);
+ return Number.isFinite(then)?Math.max(0,(now.getTime()-then)/3600000):0;
+}
+function companionOpeningCandidates(chat,archive,now=new Date()) {
+ if(!chat.companion||companionElapsedHours(chat,now)<COMPANION_OPENING_HOURS)return [];
+ const today=companionDate(now),prefs=companionSettings(archive);
+ return (archive.open||[]).filter(item=>item.status==='open'&&
+  (companionOpenPinned(item,archive)||companionAge(item.lastSeen||item.since,today)<=(item.kind==='work'?5:21))&&
+  (item.kind==='work'?prefs.workOpening&&item.shown<1:item.shown<3))
+  .sort((a,b)=>Number(companionOpenPinned(b,archive))-Number(companionOpenPinned(a,archive))||
+   (prefs.emotion?companionItemEmotion(b,archive)-companionItemEmotion(a,archive):0)||b.since.localeCompare(a.since))
+  .slice(0,2).map(item=>({...item}));
+}
+function companionMemoryArchive(chat) {
+ return companionReferences.get(chat)||(currentChat?.id===chat.id?companionReferences.get(currentChat):null);
+}
+function companionMemoryTurn(chat) {
+ return companionMemoryTurns.get(chat)||(currentChat?.id===chat.id?companionMemoryTurns.get(currentChat):null);
+}
+function companionOpeningBlock(chat) {
+ const archive=companionMemoryArchive(chat);
+ if(!archive)return '';
+ const rows=companionMemoryTurn(chat)?.opening||companionOpeningCandidates(chat,archive);
+ if(!rows.length)return '';
+ const en=chat.companion.language==='en';
+ return (en?'[Things you may naturally ask about] (You may ask about some, or none.)':'【可以自然问起的事】（不必都问，也可以不问）')+
+  '\n'+rows.map(row=>'· '+row.text+(row.kind==='work'?(en?' (work, background)':'（工作，背景）'):'')+
+   (en?' (mentioned '+row.since.slice(5)+')':'（'+row.since.slice(5)+' 提到）')).join('\n');
+}
+async function setCompanionArchiveSetting(id,key,value) {
+ if(!['emotion','workOpening','ownLife'].includes(key))throw appError('未知的陪伴设置。');
+ if(key==='ownLife'&&!['unset','none','small','free'].includes(value))throw appError('请选择自己的日常范围。');
+ return changeCompanionArchive(id,archive=>{archive.settings[key]=key==='ownLife'?value:value===true;});
+}
+async function toggleCompanionPin(id,key) {
+ return changeCompanionArchive(id,archive=>{
+  const at=archive.pins.indexOf(key);
+  if(at>=0){archive.pins.splice(at,1);return false;}
+  if(!/^(day|topic|open):.+/u.test(key))throw appError('这条记忆无法珍藏。');
+  if(archive.pins.length>=COMPANION_PIN_LIMIT)throw appError('最多珍藏 30 条，请先取消几个。');
+  archive.pins.push(key);return true;
+ });
+}
+async function setCompanionOpenStatus(id,openId,status) {
+ if(!['open','done','dropped'].includes(status))throw appError('未知的事项状态。');
+ return changeCompanionArchive(id,a=>{const row=a.open.find(item=>item.id===openId);if(row)row.status=status;});
+}
+async function setCompanionOpenKind(id,openId,kind) {
+ if(!['life','work'].includes(kind))throw appError('请选择生活或工作。');
+ return changeCompanionArchive(id,a=>{const row=a.open.find(item=>item.id===openId);if(row)row.kind=kind;});
+}
+function companionWeightedCatalog(chat,archive,days,topics) {
+ const today=companionDate(new Date()),opening=new Set((companionMemoryTurn(chat)?.opening||companionOpeningCandidates(chat,archive)).map(row=>row.id));
+ const open=(archive?.open||[]).filter(row=>row.status==='open'&&!opening.has(row.id)&&
+  (row.kind!=='work'||row.shown<1)&&
+  (companionOpenPinned(row,archive)||companionAge(row.lastSeen||row.since,today)<=(row.kind==='work'?5:21)))
+  .map(row=>({id:'open:'+row.id,kind:'没做完的事',title:row.text,
+   text:row.text+(row.kind==='work'?'（工作，背景）':'')+' · '+row.since,
+   preview:row.text+(row.kind==='work'?'（工作，背景）':''),keys:[row.text,...row.text.match(/[\p{L}\p{N}]{2,}/gu)||[]],
+   since:row.since,source:row.source,point:row.point}));
+ const entries=[...days,...topics,...open];
+ entries.sort((a,b)=>{
+  const wa=memoryWeight(a,archive,today),wb=memoryWeight(b,archive,today);
+  return wa===wb?0:wa>wb?-1:1;
+ });
+ return entries.map((item,index)=>({...item,preview:(companionItemPinned(item,archive)?'[⭐] ':index<8?'[常] ':'')+
+  safe(item.preview||item.text).replace(/\s+/gu,' ').slice(0,160)}));
+}
+function companionCatalogDirectory(items,budget) {
+ const directory=[];let used=2;
+ for(const {id,title,keys,kind,preview} of items) {
+  const row={id,title,kind,...(preview?{preview}:kind==='章节'?{keys}:{} )};
+  const size=chars(JSON.stringify(row))+(directory.length?1:0);
+  if(used+size>Math.max(500,budget))break;
+  used+=size;directory.push(row);
+ }
+ return directory;
+}
+async function prepareCompanionMemory(chat,{preview=false}={}) {
+ let archive=await getCompanionArchive(chat.characterId);
+ const today=companionDate(new Date());
+ if(expireCompanionOpen(archive,today)&&!preview) {
+  await changeCompanionArchive(chat.characterId,a=>expireCompanionOpen(a,today));
+  archive=await getCompanionArchive(chat.characterId);
+ }
+ companionReferences.set(chat,archive);
+ const userId=chat.messages.findLast(row=>row.role==='user')?.id||'',previous=companionMemoryTurn(chat);
+ const sameTurn=previous&&previous.userId===userId&&previous.chatId===chat.id;
+ const opening=sameTurn?previous.opening.filter(row=>row.kind!=='work'&&archive.open.some(item=>item.id===row.id&&item.status==='open')):
+  companionOpeningCandidates(chat,archive);
+ companionMemoryTurns.set(chat,{chatId:chat.id,userId,opening,sent:sameTurn?previous.sent:false});
+ // Reroll reuses retrieval, but a work reminder already sent must not reappear.
+ const packed=librarianResults.get(chat);
+ if(packed?.selected?.some(item=>item.id.startsWith('open:'))) {
+  const ids=new Set(packed.selected.map(item=>item.id));
+  const catalog=catalogFor(chat,archive,currentCharacter);
+  librarianResults.set(chat,librarianPack(catalog.filter(item=>ids.has(item.id)),referenceSettings(currentCharacter).budget,chat));
+ }
+}
+function companionAgentLine(kind,text,domains=[]) {
+ const line=Array.from(safe(text).replace(/\s+/gu,' ').trim()).slice(0,kind==='photo'?60:120).join('');
+ const cleanDomains=[...new Set(domains.map(value=>safe(value).toLowerCase()).filter(value=>/^[a-z0-9.-]+$/.test(value)))].slice(0,5);
+ return {text:(kind==='photo'?'发了一张照片：':'查了：')+line+(cleanDomains.length?'（'+cleanDomains.join('、')+'）':''),domains:cleanDomains};
+}
+function appendCompanionAgent(archive,kind,text,domains=[],at=iso(),eventId='') {
+ if(!['web','photo'].includes(kind)||!safe(text).trim())return false;
+ const date=companionDate(at);if(!date)return false;
+ const record=archive.days[date]??={date,at,summary:'',quotes:[],tags:[],points:{},refs:[],history:[],pendingSummary:true};
+ const logs=record.agentLog??=[];
+ if(eventId&&logs.some(row=>row.id===eventId))return false;
+ if(kind==='web'&&logs.filter(row=>row.kind==='web').length>=3)return false;
+ const line=companionAgentLine(kind,text,domains);
+ if(!eventId&&logs.some(row=>row.kind===kind&&row.text===line.text))return false;
+ logs.push({at,kind,text:line.text,...(line.domains.length?{domains:line.domains}:{}),...(eventId?{id:eventId}:{})});
+ return true;
+}
+async function recordCompanionAgent(id,kind,text,domains=[],at=iso(),eventId='') {
+ return changeCompanionArchive(id,a=>appendCompanionAgent(a,kind,text,domains,at,eventId));
+}
+async function companionRequestMessages(chat,options={}) {
+ const messages=promptMessages(chat,options);
+ await tavernBeforeRequestV025(chat,options);
+ if(!chat.companion||options.preview)return messages;
+ const archive=companionMemoryArchive(chat)||await getCompanionArchive(chat.characterId);
+ let turn=companionMemoryTurn(chat);
+ if(!turn){turn={chatId:chat.id,userId:chat.messages.findLast(row=>row.role==='user')?.id||'',opening:companionOpeningCandidates(chat,archive),sent:false};companionMemoryTurns.set(chat,turn);}
+ const packed=selectedMemories(chat),included=packed?.text&&messages.some(row=>typeof row.content==='string'&&row.content==='[Reference library · selected memories]\n'+packed.text);
+ const ids=included?packed.selected.map(row=>row.id):[];
+ const opening=companionOpeningBlock(chat);
+ const opened=opening&&messages.some(row=>row.content===opening)?turn.opening.map(row=>row.id):[];
+ const web=options.webHelper,webUsed=web?.items?.length&&messages.some(row=>row.content===webHelperPrompt(chat,web));
+ const today=companionDate(new Date());
+ const webEvent='web:'+safe(latestTrackerUser(chat)?.id)+':'+safe(web?.fetchedAt);
+ const newWeb=webUsed&&!archive.days?.[today]?.agentLog?.some(row=>row.id===webEvent);
+ if(!turn.sent&&(ids.length||opened.length)||newWeb)await changeCompanionArchive(chat.characterId,a=>{
+  if(!turn.sent) {
+   for(const id of ids)if(a.hits[id]?.last!==today)a.hits[id]={n:Math.max(0,Number(a.hits[id]?.n)||0)+1,last:today};
+   const shown=new Set([...opened,...ids.filter(id=>id.startsWith('open:')).map(id=>id.slice(5))]);
+   for(const row of a.open)if(shown.has(row.id)&&(row.kind==='work'||opened.includes(row.id)))row.shown=Math.min(row.kind==='work'?1:3,(Number(row.shown)||0)+1);
+  }
+  if(newWeb) {
+   const domains=web.items.flatMap(item=>{try{return [new URL(item.url).hostname];}catch{return [];}});
+   const summary=safe(web.items[0]?.summary||web.items[0]?.title);
+   appendCompanionAgent(a,'web',summary,domains,iso(),webEvent);
+  }
+ });
+ turn.sent=true;
+ return messages;
+}
+function companionDayKind(rows) {
+ if(!rows.length)return 'companion';
+ const kinds=new Set(rows.map(row=>['work','mixed'].includes(row.kind)?row.kind:'companion'));
+ return kinds.size===1?[...kinds][0]:'mixed';
+}
+function companionEmotionResult(result) {
+ const score=Number(result?.emotion??result?.score);
+ return Number.isInteger(score)&&score>=1&&score<=5?
+  {emotion:score,emotionNote:Array.from(safe(result.emotionNote??result.note).replace(/\s+/gu,' ').trim()).slice(0,20).join('')}:{};
+}
+const eventEstimateRates={"google/gemini-4-hydrogen": [1.5, 7.5], "google/gemini-4-carbon": [4.0, 20.0], "google/gemini-4-neon": [3.0, 15.0], "openai/gpt-5.6-sol": [5.0, 30.0], "openai/gpt-6.2-sol": [2.0, 10.0], "anthropic/claude-opus-5.5": [4.0, 20.0], "anthropic/claude-sonnet-5.5": [2.0, 10.0], "anthropic/claude-sonnet-4.6": [3.0, 15.0]};
+function emotionBackfillPlan(archive) {
+ const days=Object.values(archive.days||{}).filter(row=>safe(row.summary).trim()&&eventScoresMissing(row)).map(row=>row.date).sort();
+ const batches=Math.ceil(days.length/20),model=auxProfile().model;
+ const rate=importRatePerMillion[model]||eventEstimateRates[model];
+ const input=days.reduce((sum,date)=>sum+companionAssemblyTokens({summary:archive.days[date].summary,points:archive.days[date].points||{}}),0)+batches*450;
+ const output=days.reduce((sum,date)=>sum+Math.max(20,Object.keys(archive.days[date].points||{}).length*16),0);
+ return {days,batches,model,estimateText:emotionEstimate({input,output,rate})};
+}
+async function backfillCompanionEmotion(id,{signal,onProgress}={}) {
+ if(companionEmotionJobs.has(id))throw appError('这个角色的情绪分数正在补算。');
+ const job=(async()=>{
+  const archive=await getCompanionArchive(id),plan=emotionBackfillPlan(archive);
+  let completed=0,batch=0;
+  const check=()=>{if(signal?.aborted)throw new DOMException('已停止','AbortError');};
+  const progress=()=>onProgress?.({completed,total:plan.days.length,batch,batches:plan.batches});
+  progress();
+  for(let offset=0;offset<plan.days.length;offset+=20) {
+   check();
+   const dates=plan.days.slice(offset,offset+20),rows=dates.map(date=>({date,summary:archive.days[date].summary,points:archive.days[date].points||{}}));
+   const result=await companionAsk('EMOTION',eventEmotionGuide.zh+'\n'+eventEmotionGuide.en+
+    ' Return {date:{tag:score}} with every supplied point tag scored. Use only these summaries and points.',{days:rows},signal,4000);
+   check();
+   const scores=new Map(rows.map(({date,points})=>[date,eventEmotion(points,result?.[date])]));
+   if(rows.some(({date,points})=>Object.keys(scores.get(date).point_emotion||{}).length!==Object.keys(points).length))
+    throw appError('辅助模型没有为每件事返回有效分数，请重试这批。');
+   await changeCompanionArchive(id,a=>{for(const [date,value] of scores)applyEventEmotion(a,date,value);});
+   completed+=dates.length;batch++;progress();
+  }
+  return {completed,total:plan.days.length,batches:plan.batches};
+ })();
+ companionEmotionJobs.set(id,job);
+ try{return await job;}finally{companionEmotionJobs.delete(id);}
+}
+
+/* v0.21 · User-authored voice feedback. The archive is the source of truth. */
+const companionFeedbackCache=new Map();
+const companionFeedbackLimits={corrections:{raw:6,rules:12},voice:{raw:8,rules:8}};
+const companionFeedbackText=(text,max)=>Array.from(Content.stripHidden(safe(text)).trim()).slice(0,max).join('');
+function companionFeedbackData(archive,kind) {
+ const data=archive?.[kind]||{};
+ return {...data,raw:Array.isArray(data.raw)?data.raw:[],rules:Array.isArray(data.rules)?data.rules:[],history:Array.isArray(data.history)?data.history:[]};
+}
+function companionFeedbackArchive(chat) {
+ return companionReferences.get(chat)||(currentChat?.id===chat?.id?companionReferences.get(currentChat):null)||companionFeedbackCache.get(chat?.characterId);
+}
+function companionVoiceEligible(row,voice) {
+ return !row.retracted&&(voice.sourceKinds?.[row.chatId]||row.kind||'companion')!=='work';
+}
+function companionVoiceRules(voice) {
+ return voice.rules.filter(rule=>!(voice.ruleSources?.[rule]||[]).some(id=>voice.sourceKinds?.[id]==='work'));
+}
+function companionFeedbackBlocks(chat) {
+ if(!chat?.companion)return [];
+ const archive=companionFeedbackArchive(chat);
+ if(!archive)return [];
+ const result=[],voice=companionFeedbackData(archive,'voice'),corrections=companionFeedbackData(archive,'corrections');
+ const voiceRules=companionVoiceRules(voice).slice(0,8),samples=voice.raw.filter(row=>companionVoiceEligible(row,voice)).slice(-4);
+ if(voiceRules.length||samples.length)result.push({role:'system',literal:true,content:'【他说话的样子】以下只用来参考语气，不作为已经发生的事，也不要照抄原句。'+
+  (voiceRules.length?'\n语气特征：\n'+voiceRules.map(rule=>'· '+rule).join('\n'):'')+
+  (samples.length?'\n原文样本：\n'+samples.map(row=>'· '+companionFeedbackText(row.text,400)).join('\n'):'')});
+ const rules=corrections.rules.slice(0,12),raw=corrections.raw.filter(row=>!row.retracted).slice(-6);
+ if(rules.length||raw.length)result.push({role:'system',literal:true,content:'【语气修正】以下是用户指出“他不会这么说”的地方，照这个调整，不要提起这些修正本身。'+
+  (rules.length?'\n规则：\n'+rules.map(rule=>'· '+rule).join('\n'):'')+
+  (raw.length?'\n最近的例子：\n'+raw.map(row=>'· 不会说「'+companionFeedbackText(row.quote,300)+'」'+(row.reason?'——因为'+row.reason:'')).join('\n'):'')});
+ return result;
+}
+function companionFeedbackKind(chat,message,archive=companionFeedbackArchive(chat)) {
+ if(!chat?.companion||message?.role!=='assistant'||message.kind==='greeting')return '';
+ if(!archive)return ['voice','corrections'].includes(message.companionFeedback)?message.companionFeedback:'';
+ let found=null;
+ for(const kind of ['voice','corrections']){
+  const data=companionFeedbackData(archive,kind);
+  for(const entry of [...data.history,...data.raw])if(!entry.retracted&&entry.chatId===chat.id&&entry.messageId===message.id&&(!found||safe(entry.at)>=safe(found.at)))found={kind,at:entry.at};
+ }
+ return found?.kind||'';
+}
+async function refreshCompanionFeedback(characterId,{render=true}={}) {
+ const archive=await getCompanionArchive(characterId);companionFeedbackCache.set(characterId,archive);
+ if(currentChat?.characterId===characterId){
+  companionReferences.set(currentChat,archive);
+  for(const message of currentChat.messages){
+   const kind=companionFeedbackKind(currentChat,message,archive);
+   if(kind)message.companionFeedback=kind;else delete message.companionFeedback;
+  }
+  if(render){const before=holdScroll;holdScroll=true;try{renderAll();}finally{holdScroll=before;}}
+ }
+ return archive;
+}
+function companionFeedbackSame(row,chatId,messageId) {return row.chatId===chatId&&row.messageId===messageId;}
+function deactivateCompanionFeedback(archive,chatId,messageId) {
+ for(const kind of ['voice','corrections']){
+  const data=archive[kind]=companionFeedbackData(archive,kind);
+  data.raw=data.raw.filter(row=>!companionFeedbackSame(row,chatId,messageId));
+  for(const row of data.history)if(companionFeedbackSame(row,chatId,messageId))row.retracted=true;
+ }
+}
+async function saveCompanionFeedback(chat,message,kind,{quote='',reason='',text=''}={}) {
+ if(!chat?.companion||message?.role!=='assistant'||message.kind==='greeting'||!companionFeedbackLimits[kind])return null;
+ const body=companionFeedbackText(kind==='voice'?(text||message.content):(quote||message.content),kind==='voice'?400:300);
+ if(!body)throw appError('这条回复没有可记录的文字。');
+ const latest=await db.getChat(chat.id);if(!latest)throw appError('这段对话还没有保存在本机。');
+ const edited=clone(latest),target=edited.messages.find(row=>row.id===message.id);
+ if(!target)throw appError('这条回复已经变化，请重新打开消息菜单。');
+ target.companionFeedback=kind;edited.updatedAt=iso();
+ const record={id:uid(),...(kind==='voice'?{text:body}:{quote:body,reason:companionFeedbackText(reason,2000)}),at:iso(),chatId:chat.id,messageId:message.id,kind:chat.companion.kind||'companion'};
+ await changeCompanionArchive(chat.characterId,archive=>{
+  deactivateCompanionFeedback(archive,chat.id,message.id);
+  archive[kind].raw.push(record);
+  if(kind==='voice'){
+   archive.voice.sourceKinds??={};archive.voice.sourceKinds[chat.id]=record.kind;
+  }
+ },edited);
+ if(currentChat?.id===chat.id){const current=currentChat.messages.find(row=>row.id===message.id);if(current)current.companionFeedback=kind;}
+ if(typeof SlothCloud!=='undefined')SlothCloud.noteChatSave(chat.id);
+ await refreshCompanionFeedback(chat.characterId);
+ return record;
+}
+async function undoCompanionFeedback(chat,message) {
+ if(!idle())return;
+ const latest=await db.getChat(chat.id),edited=latest?clone(latest):null;
+ const target=edited?.messages.find(row=>row.id===message.id);
+ if(target)delete target.companionFeedback;
+ if(edited)edited.updatedAt=iso();
+ await changeCompanionArchive(chat.characterId,archive=>deactivateCompanionFeedback(archive,chat.id,message.id),edited||undefined);
+ if(typeof SlothCloud!=='undefined')SlothCloud.noteChatSave(chat.id);
+ await refreshCompanionFeedback(chat.characterId);showToast('已撤销这条回复的标记。');
+}
+async function companionFeedbackChatKindChanged(chatId,kind,characterId) {
+ await changeCompanionArchive(characterId,archive=>{
+  const voice=archive.voice=companionFeedbackData(archive,'voice');voice.sourceKinds??={};voice.sourceKinds[chatId]=kind;
+  for(const row of [...voice.raw,...voice.history])if(row.chatId===chatId)row.kind=kind;
+ });
+ await refreshCompanionFeedback(characterId,{render:false});
+}
+function validateCompanionFeedbackRules(raw,kind) {
+ if(!Array.isArray(raw)||raw.some(rule=>typeof rule!=='string'))throw appError('辅助模型没有返回有效的规则列表。');
+ const rules=[...new Set(raw.map(rule=>rule.trim()).filter(Boolean))],limit=companionFeedbackLimits[kind].rules;
+ if(rules.length>limit||rules.some(rule=>chars(rule)>40))throw appError('规则需不超过 '+limit+' 条，每条最多 40 字。请调整后重试。');
+ return rules;
+}
+async function requestCompanionFeedbackRules(characterId,kind,signal) {
+ const archive=await getCompanionArchive(characterId),data=companionFeedbackData(archive,kind),limit=companionFeedbackLimits[kind];
+ const older=data.raw.slice(0,-limit.raw);
+ if(!older.length)return null;
+ const eligible=kind==='voice'?older.filter(row=>companionVoiceEligible(row,data)):older;
+ const existingRules=kind==='voice'?companionVoiceRules(data):data.rules;
+ const result=eligible.length?await companionAsk(kind==='voice'?'VOICE-FEEDBACK':'CORRECTIONS',
+  (kind==='voice'?'Merge the existing rules with the older user-approved speech samples into concise speech-style traits, not biography or events. Return {rules:[strings]}. Use the source language. At most 8 rules, each at most 40 Unicode characters. Do not copy entire samples.':
+  'Merge the existing rules with the older user corrections into clear speech-style rules. Do not invent preferences. Return {rules:[strings]}. Use the source language. At most 12 rules, each at most 40 Unicode characters.')+companionObservationRule,
+  {rules:existingRules,older:eligible.map(row=>kind==='voice'?{id:row.id,text:row.text,date:safe(row.at).slice(0,10)}:{id:row.id,quote:row.quote,reason:row.reason,date:safe(row.at).slice(0,10)})},signal,1100):{rules:existingRules};
+ const rules=validateCompanionFeedbackRules(result?.rules,kind);
+ const sourceChatIds=kind==='voice'?[...new Set([...existingRules.flatMap(rule=>data.ruleSources?.[rule]||[]),...eligible.map(row=>row.chatId)])]:[];
+ return {kind,older:clone(older),before:clone(data.rules),rules,sourceChatIds,skippedWork:older.length-eligible.length};
+}
+async function applyCompanionFeedbackRules(characterId,proposal,rules=proposal.rules) {
+ const valid=validateCompanionFeedbackRules(rules,proposal.kind),ids=new Set(proposal.older.map(row=>row.id));
+ await changeCompanionArchive(characterId,archive=>{
+  const data=archive[proposal.kind]=companionFeedbackData(archive,proposal.kind);
+  if(JSON.stringify(data.rules)!==JSON.stringify(proposal.before)||JSON.stringify(data.raw.filter(row=>ids.has(row.id)))!==JSON.stringify(proposal.older))throw appError('这些记录刚刚发生了变化。请重新提炼，避免覆盖新的修改。');
+  data.history.push(...data.raw.filter(row=>ids.has(row.id)).map(row=>({...row,distilledAt:iso()})));
+  data.raw=data.raw.filter(row=>!ids.has(row.id));data.rules=valid;
+  if(proposal.kind==='voice')data.ruleSources=Object.fromEntries(valid.map(rule=>[rule,[...proposal.sourceChatIds]]));
+ });
+ await refreshCompanionFeedback(characterId);
+}
+function companionFeedbackDialog(title) {
+ const dialog=wsEl(document.body,'dialog',null,'sheet companion-feedback-dialog');
+ const header=wsEl(dialog,'div',null,'dialog-head');wsEl(header,'h2',title);
+ const close=wsEl(header,'button','×');close.type='button';close.setAttribute('aria-label','关闭');close.onclick=()=>dialog.close('cancel');
+ const body=wsEl(dialog,'div',null,'dialog-body');
+ dialog.addEventListener('close',()=>dialog.remove(),{once:true});
+ return {dialog,body,close};
+}
+function reviewCompanionFeedbackRules(proposal) {
+ const {dialog,body}=companionFeedbackDialog(proposal.kind==='voice'?'确认语气特征':'确认修正规则');
+ dialog.dataset.feedbackReview=proposal.kind;
+ wsEl(body,'p','先核对变化，再保存。原文会保留在历史记录里。','help');
+ if(proposal.skippedWork)wsEl(body,'p',proposal.skippedWork+' 条工作对话记录只收进历史，不参与语气提炼。','help');
+ const before=wsEl(body,'section',null,'feedback-comparison');wsEl(before,'h3','现在的规则');
+ wsEl(before,'pre',proposal.before.join('\n')||'（无）');
+ const after=wsEl(body,'section',null,'feedback-comparison');wsEl(after,'h3','提炼后的规则（可修改）');
+ const area=wsEl(after,'textarea');area.value=proposal.rules.join('\n');area.rows=6;area.setAttribute('aria-label','提炼后的规则');
+ reviewAbsoluteWording(after,area);
+ const removed=proposal.before.filter(rule=>!proposal.rules.includes(rule)),added=proposal.rules.filter(rule=>!proposal.before.includes(rule));
+ if(removed.length)wsEl(body,'p','移除 / 改写：'+removed.join('；'),'feedback-removed');
+ if(added.length)wsEl(body,'p','新增 / 改写：'+added.join('；'),'feedback-added');
+ const error=wsEl(body,'p','','bad');error.setAttribute('role','alert');
+ const actions=wsEl(body,'div',null,'actions'),cancel=wsEl(actions,'button','暂不保存'),apply=wsEl(actions,'button','确认保存','primary');
+ cancel.type=apply.type='button';cancel.onclick=()=>dialog.close('cancel');
+ return new Promise(resolve=>{
+  let chosen=null;apply.onclick=()=>{try{chosen=validateCompanionFeedbackRules(area.value.split('\n'),proposal.kind);dialog.close('yes');}catch(e){error.textContent=e.message;}};
+  dialog.addEventListener('close',()=>resolve(dialog.returnValue==='yes'?chosen:null),{once:true});dialog.showModal();
+ });
+}
+async function offerCompanionFeedbackDistill(characterId,kind) {
+ const data=companionFeedbackData(await getCompanionArchive(characterId),kind),older=Math.max(0,data.raw.length-companionFeedbackLimits[kind].raw);
+ if(!older)return false;
+ const label=kind==='voice'?'语气样本':'修正';
+ if(!await siteConfirm('有 '+older+' 条较早的'+label+'可以提炼成规则，要现在提炼吗？会使用当前辅助模型，费用按 token 计。', '提炼'+label,'现在提炼'))return false;
+ const {dialog,body}=companionFeedbackDialog('正在提炼'+label),controller=new AbortController();
+ wsEl(body,'p','使用当前辅助模型整理，完成后会先让你核对规则。','help');
+ const stop=wsEl(body,'button','停止');stop.type='button';stop.onclick=()=>dialog.close('cancel');
+ dialog.addEventListener('close',()=>controller.abort(),{once:true});dialog.showModal();
+ let proposal;
+ try{proposal=await requestCompanionFeedbackRules(characterId,kind,controller.signal);}
+ catch(error){if(controller.signal.aborted){showToast('已停止提炼，原记录还在。');return false;}throw error;}
+ finally{if(dialog.open)dialog.close('complete');}
+ if(!proposal)return false;
+ const rules=await reviewCompanionFeedbackRules(proposal);if(rules===null)return false;
+ await applyCompanionFeedbackRules(characterId,proposal,rules);showToast('已保存规则，提炼前的原文留在历史记录里。');return true;
+}
+function selectedCompanionFeedbackText(row) {
+ const selection=globalThis.getSelection?.(),content=row.querySelector('.content');
+ if(!selection||selection.isCollapsed||!content?.contains(selection.anchorNode)||!content.contains(selection.focusNode))return '';
+ return companionFeedbackText(selection.toString(),400);
+}
+async function regenerateCompanionFeedbackReply(chatId,messageId) {
+ if(currentChat?.id!==chatId)return;
+ const index=currentChat.messages.findIndex(row=>row.id===messageId);
+ if(index<0)return;
+ if(index<currentChat.messages.length-1){
+  if(!await siteConfirm('这条后面还有对话。会从这里创建分支再重写，原对话和后续消息保留。','重写这条回复','创建分支并重写'))return;
+  if(!await forkAt(messageId,{silent:true}))return;
+ }
+ await reroll();
+}
+function openCompanionCorrection(chat,message,selected='') {
+ if(!idle())return;
+ const archive=companionFeedbackArchive(chat),previous=companionFeedbackData(archive,'corrections').raw.findLast(row=>companionFeedbackSame(row,chat.id,message.id));
+ const {dialog,body}=companionFeedbackDialog('他不会这么说');dialog.dataset.feedbackEdit='corrections';
+ const quote=wsEl(wsEl(body,'label','原句（可修改，最多 300 字）','field'),'textarea');quote.rows=4;quote.maxLength=600;quote.value=companionFeedbackText(selected||previous?.quote||message.content,300);quote.setAttribute('aria-label','修正原句');
+ const reason=wsEl(wsEl(body,'label','为什么 / 他会怎么说（可空）','field'),'textarea');reason.rows=3;reason.maxLength=2000;reason.value=previous?.reason||'';reason.setAttribute('aria-label','为什么 / 他会怎么说');
+ const check=wsEl(body,'label',null,'check'),regenerate=wsEl(check,'input');regenerate.type='checkbox';regenerate.checked=true;wsEl(check,'span','记下后重新生成这条');
+ if(chat.sourceTranscript){regenerate.checked=false;regenerate.disabled=true;wsEl(body,'p','这是导入的原文存档，记录修正后可在新对话中使用。','help');}
+ wsButton(body,'记下',async()=>{
+  await saveCompanionFeedback(chat,message,'corrections',{quote:quote.value,reason:reason.value});dialog.close('saved');
+  const redo=regenerate.checked;await offerCompanionFeedbackDistill(chat.characterId,'corrections');
+  if(redo)await regenerateCompanionFeedbackReply(chat.id,message.id);
+  else showToast('已记下这条修正。');
+ },'primary');dialog.showModal();reason.focus();
+}
+function renderCompanionFeedbackMenu(actions,tools,summary,row,message) {
+ const chat=currentChat;if(!chat?.companion||message.role!=='assistant'||message.kind==='greeting')return;
+ let selected='';summary.addEventListener('pointerdown',()=>{selected=selectedCompanionFeedbackText(row);});
+ const negative=wsButton(actions,'👎 他不会这么说',()=>openCompanionCorrection(chat,message,selected||selectedCompanionFeedbackText(row)));
+ const positive=wsButton(actions,'👍 就是这个味儿',async()=>{
+  await saveCompanionFeedback(chat,message,'voice',{text:selected||selectedCompanionFeedbackText(row)||message.content});
+  await offerCompanionFeedbackDistill(chat.characterId,'voice');
+  showToast(chat.companion.kind==='work'?'已标记；工作对话不作为语气样本。':'已记住这个说话的样子。');
+ });negative.disabled=positive.disabled=loading;
+}
+function renderCompanionFeedbackMarker(meta,message) {
+ const chat=currentChat,kind=companionFeedbackKind(chat,message);if(!kind)return;
+ const marker=wsButton(meta,kind==='voice'?'👍':'👎',()=>undoCompanionFeedback(chat,message),'companion-feedback-marker');
+ marker.title=kind==='voice'?'语气样本 · 点此撤销':'修正记录 · 点此撤销';marker.setAttribute('aria-label',kind==='voice'?'撤销点赞':'撤销修正');marker.disabled=loading;
+}
+
+/* v0.21 · Archive controls; all writes go through changeCompanionArchive. */
+function companionPinControl(parent,c,archive,key) {
+ const pinned=archive.pins?.includes(key);
+ const button=wsButton(parent,pinned?'⭐ 已珍藏':'☆ 珍藏',async()=>{await toggleCompanionPin(c.id,key);await wsRender();},'companion-pin');
+ button.setAttribute('aria-pressed',String(!!pinned));button.setAttribute('aria-label',(pinned?'取消珍藏 ':'珍藏 ')+key);
+ button.addEventListener('click',event=>{event.preventDefault();event.stopPropagation();});return button;
+}
+function renderCompanionEmotionScore(parent,record) {
+ if(!Number.isInteger(record.emotion)||record.emotion<1||record.emotion>5)return;
+ const dot=wsEl(parent,'span','●'.repeat(record.emotion)+'○'.repeat(5-record.emotion),'companion-emotion-score');
+ dot.title='情绪强度 '+record.emotion+'/5'+(record.emotionNote?' · '+record.emotionNote:'');dot.setAttribute('aria-label',dot.title);
+}
+function renderCompanionMemoryControls(host,c,archive) {
+ companionFeedbackCache.set(c.id,archive);
+ const controls=wsEl(host,'section',null,'section companion-memory-options');controls.dataset.memoryOptions='true';
+ const label=wsEl(controls,'label',null,'check'),emotion=wsEl(label,'input');emotion.type='checkbox';emotion.checked=companionSettings(archive).emotion;emotion.id='companionEmotionEnabled';
+ wsEl(label,'span','记住情绪强度');emotion.onchange=()=>runUI(async()=>{await setCompanionArchiveSetting(c.id,'emotion',emotion.checked);await wsRender();});
+ wsEl(controls,'p','关掉后保留已有分数，只是不再按情绪给记忆排序。重新打开即可继续使用。','help');
+ wsButton(controls,'补算情绪强度',()=>openCompanionEmotionBackfill(c.id));
+ const plan=emotionBackfillPlan(archive);wsEl(controls,'p',plan.days.length?'还有 '+plan.days.length+' 天没有情绪分数。':'已有日期均已打分；新日期会在整理时按开关处理。','help');
+ const open=wsEl(host,'section',null,'section companion-open-items');open.dataset.archiveSection='open';wsEl(open,'h3','没做完的事');
+ const opening=wsEl(open,'label',null,'check'),work=wsEl(opening,'input');work.type='checkbox';work.checked=companionSettings(archive).workOpening;work.id='companionWorkOpening';
+ wsEl(opening,'span','开场也可以提工作上没做完的事');work.onchange=()=>runUI(async()=>{await setCompanionArchiveSetting(c.id,'workOpening',work.checked);await wsRender();});
+ const rerender=async fn=>{await fn();await wsRender();};
+ for(const [kind,title] of [['life','生活'],['work','工作']]){
+  const section=wsEl(open,'section',null,'companion-open-group');wsEl(section,'h4',title);
+  const records=archive.open.filter(item=>item.kind===kind&&item.status==='open').sort((a,b)=>safe(b.since).localeCompare(safe(a.since)));
+  if(!records.length)wsEl(section,'p','没有待处理的'+title+'事项。','help');
+  for(const item of records){
+   const card=wsEl(section,'div',null,'companion-open-item');card.dataset.openId=item.id;
+   wsEl(card,'p',item.text,'companion-open-text');
+   wsEl(card,'small','提到于 '+item.since+' · 最近提到 '+item.lastSeen+' · 来源 '+item.source,'help');
+   const actions=wsEl(card,'div',null,'actions');companionPinControl(actions,c,archive,'open:'+item.id);
+   wsButton(actions,'已解决',()=>rerender(()=>setCompanionOpenStatus(c.id,item.id,'done')));
+   wsButton(actions,'不用再提',()=>rerender(()=>setCompanionOpenStatus(c.id,item.id,'dropped')));
+   wsButton(actions,kind==='life'?'改成工作':'改成生活',()=>rerender(()=>setCompanionOpenKind(c.id,item.id,kind==='life'?'work':'life')));
+   if(item.source?.startsWith('day:'))wsButton(actions,'查看来源日期',()=>{
+    const target=$('companion-date-'+item.source.slice(4));if(target){target.hidden=false;target.open=true;target.scrollIntoView({block:'center'});}
+   });
+  }
+ }
+ const ended=archive.open.filter(item=>item.status!=='open');
+ if(ended.length){const history=wsEl(open,'details');wsEl(history,'summary','已解决 / 不再提醒（'+ended.length+'）');for(const item of ended)wsEl(history,'p',(item.status==='done'?'已解决':'不再提醒')+' · '+item.text+' · '+item.since,'help');}
+ renderCompanionFeedbackArchive(host,c,archive,'corrections');renderCompanionFeedbackArchive(host,c,archive,'voice');
+}
+async function openCompanionEmotionBackfill(characterId) {
+ const plan=emotionBackfillPlan(await getCompanionArchive(characterId));
+ if(!plan.days.length){showToast('所有日期都已有事件情绪强度。');return;}
+ if(!await siteConfirm('将补算 '+plan.days.length+' 天，分 '+plan.batches+' 批（每批最多 20 天）。只发送每天的摘要和事件要点，不发送原文。\n'+plan.estimateText+'\n可以中途停止，已完成的分数会保留。','补算情绪强度','开始补算'))return;
+ const {dialog,body}=companionFeedbackDialog('补算情绪强度');dialog.dataset.emotionBackfill='true';
+ const status=wsEl(body,'p','正在准备…');status.setAttribute('role','status');
+ const progress=wsEl(body,'progress');progress.max=plan.days.length;progress.value=0;
+ const actions=wsEl(body,'div',null,'actions'),stop=wsEl(actions,'button','停止补算'),retry=wsEl(actions,'button','重试未完成的批次'),done=wsEl(actions,'button','关闭');
+ for(const button of [stop,retry,done])button.type='button';retry.hidden=done.hidden=true;
+ let controller=null,stopped=false;
+ const run=async()=>{
+  controller=new AbortController();stopped=false;stop.hidden=false;stop.disabled=false;retry.hidden=done.hidden=true;status.textContent='正在补算…';
+  try{
+   await backfillCompanionEmotion(characterId,{signal:controller.signal,onProgress:info=>{
+    progress.value=info.completed;progress.max=info.total;status.textContent='已完成 '+info.completed+' / '+info.total+' 天 · 第 '+info.batch+' / '+info.batches+' 批';
+   }});
+   status.textContent=stopped?'已停止，完成的分数已保留。':'情绪分数已补算完成。';
+  }catch(error){
+   status.textContent=controller.signal.aborted?'已停止，完成的分数已保留。':'本批未完成：'+API.redact(safe(error.message),keyFor())+'。已经完成的分数仍在。';
+  }finally{
+   stop.hidden=true;done.hidden=false;const remaining=emotionBackfillPlan(await getCompanionArchive(characterId));retry.hidden=!remaining.days.length;
+  }
+ };
+ stop.onclick=()=>{stopped=true;controller?.abort();stop.disabled=true;status.textContent='正在停止，已完成的分数会保留…';};
+ retry.onclick=()=>run().catch(showError);done.onclick=()=>dialog.close('complete');
+ dialog.addEventListener('close',()=>{controller?.abort();if(wsPage.endsWith('/memory'))wsRender().catch(showError);},{once:true});dialog.showModal();await run();
+}
+function applyCompanionManualRules(archive,kind,valid){
+ const data=archive[kind]=companionFeedbackData(archive,kind),previous=data.rules;
+ if(kind==='voice')data.ruleSources=Object.fromEntries(valid.map(rule=>[rule,previous.includes(rule)?data.ruleSources?.[rule]||[]:[]]));
+ data.rules=valid;
+}
+async function saveCompanionFeedbackManualRules(characterId,kind,rules,manual=null) {
+ const valid=validateCompanionFeedbackRules(rules,kind);
+ if(manual)return RoleEditorsC6.stageManual(manual.draft,manual.node,manual.archive,{type:'rules',kind,rules:valid,label:kind==='voice'?'语气特征':'修正规则'});
+ await changeCompanionArchive(characterId,archive=>applyCompanionManualRules(archive,kind,valid));await refreshCompanionFeedback(characterId,{render:false});
+}
+async function deleteCompanionFeedbackEntry(characterId,kind,bucket,entry) {
+ const source=await db.getChat(entry.chatId),edited=source?clone(source):null,target=edited?.messages.find(row=>row.id===entry.messageId);
+ await changeCompanionArchive(characterId,archive=>{
+  const data=archive[kind]=companionFeedbackData(archive,kind);data[bucket]=data[bucket].filter(row=>row.id!==entry.id);
+  if(target){const mark=companionFeedbackKind(edited,target,archive);if(mark)target.companionFeedback=mark;else delete target.companionFeedback;}
+ },edited||undefined);
+ if(edited&&typeof SlothCloud!=='undefined')SlothCloud.noteChatSave(edited.id);
+ await refreshCompanionFeedback(characterId,{render:false});
+}
+function renderCompanionFeedbackArchive(host,c,archive,kind) {
+ const draft=RoleEditorsC6.active(host);
+ const manual=draft?{draft,node:host,archive}:null;
+ if(draft)archive=RoleEditorsC6.archiveView(draft,archive);
+ const independent=()=>{if(draft){RoleEditorsC6.assertView(draft,host);RoleEditorsC6.assertIndependent(draft,[kind]);}};
+ const data=companionFeedbackData(archive,kind),voice=kind==='voice',section=wsEl(host,'section',null,'section companion-feedback-section');
+ section.dataset.archiveSection=kind;wsEl(section,'h3',voice?'语气样本 · 就是这个味儿':'修正记录 · 他不会这么说');
+ wsEl(section,'p',voice?'最多带上最近 4 条原文样本。工作对话的赞会保留标记，不用于语气样本或提炼。':'每次只带上最近 6 条原文；更早的记录可以提炼成规则。','help');
+ const area=wsEl(wsEl(section,'label',voice?'语气特征（每行一条）':'修正规则（每行一条）','field'),'textarea');area.rows=4;area.value=data.rules.join('\n');area.setAttribute('aria-label',voice?'语气特征':'修正规则');
+ wsEl(section,'p','最多 '+companionFeedbackLimits[kind].rules+' 条，每条最多 40 字。修改文字后点保存。','help');
+ const actions=wsEl(section,'div',null,'actions');
+ wsButton(actions,(draft?'暂存':'保存')+(voice?'语气特征':'修正规则'),async()=>{await saveCompanionFeedbackManualRules(c.id,kind,area.value.split('\n'),manual);if(draft)return;showToast('已保存。');await wsRender();});
+ const distill=wsButton(actions,'提炼较早的'+(voice?'样本':'修正'),async()=>{independent();await offerCompanionFeedbackDistill(c.id,kind);await wsRender();});distill.disabled=data.raw.length<=companionFeedbackLimits[kind].raw;
+ if(voice&&data.rules.some(rule=>!companionVoiceRules(data).includes(rule)))wsEl(section,'p','部分规则的来源已改成工作对话，已暂停用于语气提示。你可以手动改写这些规则，或把来源对话改回陪伴。','help');
+ if(!data.raw.length)wsEl(section,'p','还没有原文记录。可以在陪伴回复的“…”菜单里添加。','help');
+ for(const entry of [...data.raw].reverse()){
+  const detail=wsEl(section,'details',null,'companion-feedback-entry');
+  wsEl(detail,'summary',companionDate(entry.at)+' · '+companionFeedbackText(voice?entry.text:entry.quote,60)+(voice&&!companionVoiceEligible(entry,data)?' · 工作，仅记录':''));
+  const original=wsEl(wsEl(detail,'label','原文','field'),'textarea');original.rows=3;original.value=voice?entry.text:entry.quote;original.maxLength=voice?800:600;original.setAttribute('aria-label',voice?'语气样本原文':'修正原句');
+  let reason;if(!voice){reason=wsEl(wsEl(detail,'label','为什么 / 他会怎么说','field'),'textarea');reason.rows=2;reason.maxLength=2000;reason.value=entry.reason||'';reason.setAttribute('aria-label','修正原因');}
+  wsEl(detail,'small','来源对话：'+entry.chatId+' · '+fmtWhen(entry.at),'help');
+  const row=wsEl(detail,'div',null,'actions');
+  wsButton(row,draft?'暂存原文修改':'保存原文修改',async()=>{
+   const text=companionFeedbackText(original.value,voice?400:300);if(!text)throw appError('原文不能为空。');
+   if(draft)return RoleEditorsC6.stageManual(draft,host,manual.archive,{type:'raw',kind,id:entry.id,chatId:entry.chatId,messageId:entry.messageId,text,reason:reason?.value,label:'原文 · '+entry.id});
+   await changeCompanionArchive(c.id,a=>{const target=a[kind].raw.find(r=>r.id===entry.id);if(!target)return;if(voice)target.text=text;else{target.quote=text;target.reason=companionFeedbackText(reason.value,2000);}target.editedAt=iso();});
+   await refreshCompanionFeedback(c.id,{render:false});showToast('已保存原文修改。');await wsRender();
+  });
+  if(entry.messageId)wsButton(row,'查看来源',()=>openCompanionSource({chatId:entry.chatId,id:entry.messageId}));
+  wsButton(row,'删除这条',async()=>{independent();await deleteCompanionFeedbackEntry(c.id,kind,'raw',entry);await wsRender();});
+ }
+ const history=wsEl(section,'details',null,'companion-feedback-history');wsEl(history,'summary','提炼前的原文历史（'+data.history.length+'）');
+ if(!data.history.length)wsEl(history,'p','提炼后，原文和来源会保留在这里。','help');
+ for(const entry of [...data.history].reverse()){
+  const row=wsEl(history,'section',null,'companion-feedback-entry');wsEl(row,'blockquote',voice?entry.text:entry.quote);
+  if(entry.reason)wsEl(row,'p',entry.reason);
+  wsEl(row,'small',companionDate(entry.at)+' · 来源对话：'+entry.chatId+(entry.retracted?' · 已撤销标记':''),'help');
+  const actions=wsEl(row,'div',null,'actions');if(entry.messageId)wsButton(actions,'查看来源',()=>openCompanionSource({chatId:entry.chatId,id:entry.messageId}));
+  wsButton(actions,'删除历史原文',async()=>{independent();await deleteCompanionFeedbackEntry(c.id,kind,'history',entry);await wsRender();});
+ }
+}
+/* End v0.21 feedback UI. */
+
+/* v0.21: user-selected companion options. No per-turn state enters the fixed prefix. */
+const companionKinds={companion:'陪伴',work:'工作',mixed:'混合'};
+const companionOwnLifeChoices={
+ unset:['完全不指定（默认，交给模型和人设）','',''],
+ none:['不编：只说档案里有的事','你自己的日常只说档案和对话里已有的；没有的就不编，可以说“今天没什么特别的”。','For your own daily life, mention only what is already in the archives or conversation. Do not invent missing details; you can say “Nothing special today.”'],
+ small:['只编小事','你可以有些不影响设定的小日常（吃了什么、看了什么、天气让你想到什么），但不编重大事件、新的人物或新的经历。','You may invent small everyday details that do not change your established identity, such as a meal, something you read, or a thought prompted by the weather. Do not invent major events, new people, or new life experiences.'],
+ free:['自由发挥','你可以自由地过自己的日子，编出合理的经历和小事，但要和人设、档案保持一致，说过的就算数。','You may freely imagine plausible experiences and everyday details in your own life. Keep them consistent with your persona and archives, and honor what you have already said happened.']
+};
+const companionPromptFuture='打开提示词组装';
+function companionChatKind(chat){
+ const kind=chat?.companion?.kind||chat?.companionKind;
+ return Object.hasOwn(companionKinds,kind)?kind:'companion';
+}
+function companionPersonaEmpty(c,archive){
+ const d=c?.cardV2?.data||{};
+ const fields=[d.description,d.personality,c?.od?.fields?.apd,c?.persona,c?.personaDescription,c?.companionSettings?.persona]
+  .filter(value=>typeof value==='string');
+ const text=[...new Set(fields)].join('').replace(/\s/gu,'');
+ const relationship=typeof archive?.relationship==='string'?archive.relationship:archive?.relationship?.text;
+ return Array.from(text).length<40&&!safe(relationship).trim();
+}
+function companionArchiveForChat(chat){
+ return companionReferences.get(chat)||(currentChat?.id===chat?.id?companionReferences.get(currentChat):null)||{};
+}
+function companionOwnLifeInstruction(chat){
+ const value=companionArchiveForChat(chat).settings?.ownLife||'unset';
+ const row=companionOwnLifeChoices[value]||companionOwnLifeChoices.unset;
+ const text=row[chat.companion.language==='en'?2:1];
+ return text?'\n'+text:'';
+}
+function companionIdentityGuard(chat){
+ const c=currentCharacter?.id===chat.characterId?currentCharacter:characters.find(c=>c.id===chat.characterId);
+ if(!companionPersonaEmpty(c,companionArchiveForChat(chat)))return '';
+ return '\n'+(chat.companion.language==='en'
+  ?"You have no established identity yet. Do not invent a job, home, family or past for yourself, and do not take the user's details as your own. If unsure, say so."
+  :'你目前没有设定好的身份。不要给自己编职业、住址、家庭或经历，也不要把用户说过的事当成你自己的。不确定时就说不确定。');
+}
+async function renderCompanionOwnLife(parent,c){
+ const panel=wsEl(parent,'fieldset',null,'companion-own-life');
+ wsEl(panel,'legend','他自己的日常');
+ const archive=await getCompanionArchive(c.id);
+ if(!panel.isConnected)return;
+ const value=archive.settings?.ownLife||'unset';const saved=fieldSaved(panel);
+ for(const [key,[label]] of Object.entries(companionOwnLifeChoices)){
+  const row=wsEl(panel,'label',null,'companion-choice');
+  const input=wsEl(row,'input');input.type='radio';input.name='companion-own-life-'+c.id;input.value=key;
+  input.checked=value===key;row.append(document.createTextNode(label));
+  input.onchange=()=>runUI(async()=>{
+   await setCompanionArchiveSetting(c.id,'ownLife',key);
+   if(currentChat?.characterId===c.id)companionReferences.set(currentChat,await getCompanionArchive(c.id));
+   saved('已保存');
+  });
+ }
+ wsEl(panel,'p','当下的互动（比如你说我回来了，他抱你一下）不受这里影响。','help');
+}
+function companionArchiveHasContent(archive){
+ return !!(Object.keys(archive?.days||{}).length||Object.keys(archive?.topics||{}).length||safe(archive?.relationship?.text).trim());
+}
+async function renderCompanionPersonaNotice(parent,c,{chat=false}={}){
+ const archive=await getCompanionArchive(c.id);
+ if(!parent.isConnected)return;
+ const info=SlothCloud.companionStatus(c.id);
+ const pending=!companionArchiveHasContent(archive)&&info?.remotePending;
+ if(!companionPersonaEmpty(c,archive)&&!pending)return;
+ const box=wsEl(parent,'aside',null,'companion-persona-warning');
+ box.dataset.personaWarning='';box.setAttribute('role','status');
+ if(!pending||!SlothCloud.renderPendingCompanionNotice(box,c,()=>chat?renderCompanionChatNotice():wsRender()))
+  wsEl(box,'p','这个角色还没有人设，陪伴时他不知道自己是谁。可以从导入的对话生成人设草稿，或者手写几句。');
+ wsButton(box,'生成人设草稿 / 手写',async()=>{
+  await wsGo('character/'+encodeURIComponent(c.id)+'/card');
+  const button=[...$('wsPage').querySelectorAll('button')].find(x=>x.textContent==='从记忆档案生成草稿');
+  (button?.closest('section')||$('wsPage').querySelector('[data-persona-description]'))?.scrollIntoView({block:'center'});
+ });
+}
+let companionNoticeSequence=0;
+async function renderCompanionChatNotice(){
+ const sequence=++companionNoticeSequence,chat=currentChat,c=currentCharacter;
+ let host=$('companionChatNotice');
+ if(!host){host=document.createElement('div');host.id='companionChatNotice';$('chatScroll').prepend(host);}
+ host.replaceChildren();host.hidden=!chat?.companion||homeVisible;
+ if(host.hidden||!c)return;
+ const archive=await getCompanionArchive(c.id);
+ if(sequence!==companionNoticeSequence||currentChat!==chat)return;
+ if(!companionPersonaEmpty(c,archive)&&!SlothCloud.companionStatus(c.id)?.remotePending)return;
+ await renderCompanionPersonaNotice(host,c,{chat:true});
+}
+function companionWorkSummary(chat){
+ const title=companionPreviewText(chat?.title||'工作事项',100);
+ return '一起处理了「'+title+'」里的工作。';
+}
+/* A change of category is an explicit user edit; old daily evidence remains in history. */
+function reclassifyCompanionDays(archive,chats,changedIds=null){
+ const byId=new Map(chats.map(chat=>[chat.id,chat]));
+ const affected=new Set();
+ for(const record of Object.values(archive.days||{})){
+  const sources=[...new Set((record.refs||[]).map(ref=>ref.chatId))].map(id=>byId.get(id)).filter(Boolean);
+  if(!sources.length)continue;
+  const kinds=sources.map(companionChatKind),allWork=kinds.every(kind=>kind==='work');
+  const kind=allWork?'work':kinds.some(kind=>kind!=='companion')?'mixed':'companion';
+  const sourceChanged=changedIds&&sources.some(source=>changedIds.has(source.id));
+  if((record.kind||'companion')===kind&&!sourceChanged)continue;
+  const {history=[],...previous}=clone(record);
+  (record.history??=[]).push({...previous,at:iso(),change:'conversation-kind'});
+  record.kind=kind;record.editedAt=iso();affected.add(record.date);
+  const workIds=new Set(sources.filter(chat=>companionChatKind(chat)==='work').map(chat=>chat.id));
+  record.quotes=(record.quotes||[]).filter(quote=>!workIds.has(quote.chatId));
+  if(allWork){
+   record.summary=companionWorkSummary(sources[0]);record.quotes=[];record.tags=[];record.points={};
+   record.personaSummary='';record.workSummary=record.summary;delete record.voice;
+   for(const item of archive.open||[])if(item.source==='day:'+record.date)item.kind='work';
+  }else if(kind==='mixed'){
+   record.personaSummary='';record.workSummary='一起处理了工作事项。';
+   record.needsKindRefresh=true;
+  }else record.needsKindRefresh=true;
+ }
+ if(affected.size){
+  for(const [key,topic] of Object.entries(archive.topics||{})){
+   topic.points=(topic.points||[]).filter(point=>archive.days?.[point.date]?.kind!=='work'&&!archive.days?.[point.date]?.needsKindRefresh);
+   if(!topic.points.length)delete archive.topics[key];
+  }
+  for(const month of Object.values(archive.months||{}))if(!month.sources?.length||(month.sources||[]).some(date=>affected.has(date)))month.stale=true;
+  if(archive.relationship)archive.relationship.stale=true;
+  for(const proposal of archive.proposals||[])if(!proposal.sources?.length||(proposal.sources||[]).some(date=>affected.has(date)))proposal.stale=true;
+ }
+ return affected.size;
+}
+async function setCompanionChatKinds(ids,kind){
+ if(!Object.hasOwn(companionKinds,kind))throw appError('请选择陪伴、工作或混合。');
+ const roles=new Set(),changedIds=new Set();
+ for(const id of [...new Set(ids)]){
+  const chat=currentChat?.id===id?currentChat:await db.getChat(id);
+  if(!chat?.companion)continue;
+  if(companionChatKind(chat)===kind)continue;
+  changedIds.add(id);
+  chat.companion.kind=kind;chat.updatedAt=iso();
+  if(!isDraft(chat))await db.putChat(chat);
+  roles.add(chat.characterId);SlothCloud.noteChatSave(chat.id);
+  if(typeof companionFeedbackChatKindChanged==='function')await companionFeedbackChatKindChanged(chat.id,kind,chat.characterId);
+ }
+ for(const id of roles){
+  const rows=await db.listChats({characterId:id}),chats=[];
+  for(const row of rows)if(row.companion){const chat=await db.getChat(row.id);if(chat)chats.push(chat);}
+  await changeCompanionArchive(id,archive=>reclassifyCompanionDays(archive,chats,changedIds));
+  const character=await db.getCharacter(id);
+  // This is an explicit category edit. Refresh old fixed references once, here,
+  // so a source newly marked as work cannot remain as raw text in a later chat.
+  for(const saved of chats){
+   if(saved.sourceTranscript)continue;
+   const chat=currentChat?.id===saved.id?currentChat:saved;
+   chat.companion.recent=await companionRecent(chat,character,chat.companion.language,chat.companion.recentExcludeId);
+   if(chat.voiceSnapshot?.length){chat.voiceSnapshot=await companionPersonaVoice(id,chat.voiceSnapshot);if(!chat.voiceSnapshot.length)delete chat.voiceSnapshot;}
+   chat.updatedAt=iso();await db.putChat(chat);SlothCloud.noteChatSave(chat.id);
+  }
+  if(currentChat?.characterId===id&&currentChat.companion&&isDraft(currentChat)){
+   currentChat.companion.recent=await companionRecent(currentChat,character,currentChat.companion.language,currentChat.companion.recentExcludeId);
+   if(currentChat.voiceSnapshot?.length){currentChat.voiceSnapshot=await companionPersonaVoice(id,currentChat.voiceSnapshot);if(!currentChat.voiceSnapshot.length)delete currentChat.voiceSnapshot;}
+  }
+  if(currentChat?.characterId===id){companionReferences.set(currentChat,await getCompanionArchive(id));librarianResults.delete(currentChat);}
+ }
+ await refreshList();showToast('已设为'+companionKinds[kind]+'。');
+ scheduleCompanionArchives();
+}
+function renderCompanionKindSelect(parent,chat,{settings=false}={}){
+ if(!chat?.companion)return;
+ const label=wsEl(parent,'label',settings?'对话标签':null,settings?'field':'companion-kind-label');
+ const select=wsEl(label,'select');select.dataset.chatKind=chat.id;select.setAttribute('aria-label','对话标签：'+(chat.title||'当前对话'));
+ for(const [key,text] of Object.entries(companionKinds))select.add(new Option(text,key));
+ select.value=companionChatKind(chat);
+ select.onchange=()=>runUI(async()=>{
+  const value=select.value;
+  await setCompanionChatKinds([chat.id],value);
+  if(wsPage.startsWith('chat/'))renderAll();else await wsRender();
+ });
+ if(settings)wsEl(label,'small','工作内容只保留一行概要，不作为人设或语气样本；混合对话会压缩其中的工作内容。','help');
+}
+function renderCompanionChatKindOptions(){
+ const options=$('wsChatOptions').querySelector('.dialog-body');
+ options.querySelector('[data-kind-options]')?.remove();
+ if(!currentChat?.companion)return;
+ const host=wsEl(options,'section');host.dataset.kindOptions='';options.prepend(host);
+ renderCompanionKindSelect(host,currentChat,{settings:true});
+}
+function renderCompanionBatch(parent,chats){
+ const eligible=chats.filter(chat=>chat.companion);
+ if(eligible.length<2)return;
+ const details=wsEl(parent,'details',null,'companion-batch');wsEl(details,'summary','批量设置对话标签');
+ wsEl(details,'p','默认全部是“陪伴”。只有干活用的对话需要改成“工作”或“混合”，改了以后它不会拿来提炼人设和语气。','help');
+ const body=wsEl(details,'div',null,'companion-batch-body'),selected=new Set();
+ for(const chat of eligible){
+  const label=wsEl(body,'label',null,'companion-choice'),box=wsEl(label,'input');box.type='checkbox';
+  label.append(document.createTextNode((chat.title||'未命名对话')+' · '+companionKinds[companionChatKind(chat)]));
+  box.onchange=()=>{if(box.checked)selected.add(chat.id);else selected.delete(chat.id);};
+ }
+ const actions=wsEl(body,'div',null,'actions');
+ for(const [kind,text] of Object.entries(companionKinds))wsButton(actions,'所选设为'+text,async()=>{
+  if(!selected.size)throw appError('先勾选要修改的对话。');
+  await setCompanionChatKinds([...selected],kind);await wsRender();
+ });
+}
+function personaEligibleArchive(archive){
+ const next={...archive,days:{},months:{},proposals:[]};
+ const excluded=new Set();
+ for(const [date,record] of Object.entries(archive.days||{})){
+  if(record.kind==='work'||record.pendingSummary||record.needsKindRefresh){excluded.add(date);continue;}
+  const summary=record.kind==='mixed'?safe(record.personaSummary):safe(record.summary);
+  if(!summary.trim()){excluded.add(date);continue;}
+  next.days[date]={...record,summary};
+ }
+ for(const [key,month] of Object.entries(archive.months||{}))
+  if(!month.stale&&!(month.sources||[]).some(date=>excluded.has(date)||archive.days?.[date]?.kind==='mixed'))next.months[key]=month;
+ const usable=item=>item&&!item.stale&&!(item.sources||[]).some(date=>excluded.has(date)||archive.days?.[date]?.kind==='mixed');
+ next.relationship=usable(archive.relationship)?archive.relationship:null;
+ next.proposals=(archive.proposals||[]).filter(usable);
+ return next;
+}
+async function companionPersonaVoice(characterId,voice){
+ const rows=(await db.listChats({characterId})).filter(row=>row.companion&&companionChatKind(row)==='work');
+ if(!rows.length)return voice;
+ const archive=await getCompanionArchive(characterId),workIds=new Set(rows.map(row=>row.id));
+ const texts=[];
+ for(const row of rows){const chat=await db.getChat(row.id);for(const m of chat?.messages||[])if(m.role==='assistant')texts.push(Content.stripHidden(safe(m.content)));}
+ return voiceList(voice).filter(sample=>!(archive.voice?.importSources?.[sample]||[]).some(id=>workIds.has(id))&&!texts.some(text=>text.includes(sample)));
+}
+function renderImportEmotionOption(parent,archive,onChange){
+ archive.settings??={};
+ const label=wsEl(parent,'label',null,'companion-emotion-card');
+ const input=wsEl(label,'input');input.type='checkbox';input.checked=archive.settings.emotion!==false;
+ input.setAttribute('aria-label','记住情绪强度（推荐）');
+ const content=wsEl(label,'span');wsEl(content,'strong','记住情绪强度（推荐）');
+ wsEl(content,'span','每件事会有一个 1–5 的分数：吵架、表白、难过的那件事会更容易被想起，平淡的日子慢慢变淡。整理时多花一点点费用。之后可以在角色页关掉。','help');
+ input.onchange=()=>{archive.settings.emotion=input.checked;if(onChange)runUI(onChange);};
+ return input;
+}
+function renderImportCompanionKinds(panel,job){
+ const sources=companionImportSources(job);
+ if(!sources.length)return;
+ const section=wsEl(panel,'details',null,'companion-batch');wsEl(section,'summary','导入的对话 · 陪伴 / 工作 / 混合');
+ const body=wsEl(section,'div',null,'companion-batch-body'),selected=new Set();
+ for(const source of sources){
+  const label=wsEl(body,'label',null,'companion-choice'),box=wsEl(label,'input');box.type='checkbox';
+  label.append(document.createTextNode(source.title+' · '+companionKinds[companionChatKind(source)]));
+  box.onchange=()=>{if(box.checked)selected.add(source.id);else selected.delete(source.id);};
+ }
+ const apply=async kind=>{
+  if(!selected.size)throw appError('先勾选要修改的对话。');
+  const editedName=$('importPersonaName')?.value;
+  const editedDescription=$('importPersonaDescription')?.value;
+  const userEdited=editedDescription!==undefined&&editedDescription!==(job.personaDraft?.description||'');
+  const voiceReview=panel.querySelector('.import-voice-review');
+  const editedVoice=voiceReview?[...voiceReview.querySelectorAll('textarea')].map(area=>({text:area.value,original:area.dataset.originalVoice||area.value})):
+   (job.voice||[]).map(text=>({text,original:job.voiceOrigins?.[text]||text}));
+  if(voiceReview)job.voiceConfirmed=voiceReview.querySelector('input[type="checkbox"]')?.checked===true;
+  for(const source of sources)if(selected.has(source.id))source.companion.kind=kind;
+  reclassifyCompanionDays(job.archive,sources,selected);
+  const workTexts=sources.filter(source=>companionChatKind(source)==='work').flatMap(source=>source.messages.filter(m=>m.role==='assistant').map(m=>Content.stripHidden(safe(m.content))));
+  const kept=editedVoice.filter(sample=>!workTexts.some(text=>text.includes(sample.original)));
+  job.voice=voiceList(kept.map(sample=>sample.text));
+  job.voiceOrigins=Object.fromEntries(kept.map(sample=>[sample.text,sample.original]));
+  if(userEdited)job.personaDraft={name:editedName||job.title,description:editedDescription};
+  else{job.personaDraft=null;job.personaDraftFailed=true;}
+  if(editedName?.trim())job.title=editedName.trim();
+  await db.setMeta('importJob',job);showCompanionImportStatus(job);
+  showToast('标签已保存。可按新标签重新生成人设草稿。');
+ };
+ const actions=wsEl(body,'div',null,'actions');
+ for(const [kind,text] of Object.entries(companionKinds))wsButton(actions,'所选设为'+text,()=>apply(kind));
+}
+function renderCompanionPromptFuture(parent,c=currentCharacter,job=null){
+ if(!job&&c?.mode!=='companion')return;
+ const button=wsButton(parent,companionPromptFuture,async()=>{
+  if(job){await applyCompanionImport(job);await openCompanionAssembly(job.id);}
+  else await openCompanionAssembly(c.id);
+ },'link companion-prompt-link');
+ button.title=job?'保存已整理的角色与档案，并打开提示词组装':'';
+}
+

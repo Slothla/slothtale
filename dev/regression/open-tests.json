@@ -1,0 +1,2148 @@
+{
+  "suites": [
+    {
+      "suite": "companion-sync.test.cjs",
+      "file": "dev/cloud-tests/companion-sync.test.cjs",
+      "kind": "node",
+      "scope": "open",
+      "profiles": [
+        "public"
+      ],
+      "inputs": [
+        "dev/companion-memory-v021.js",
+        "dev/sync.js"
+      ],
+      "reason": "使用当前构建、公开片段或独立测试模块"
+    },
+    {
+      "suite": "github-adapter.test.cjs",
+      "file": "dev/cloud-tests/github-adapter.test.cjs",
+      "kind": "node",
+      "scope": "open",
+      "profiles": [
+        "public"
+      ],
+      "inputs": [
+        "dev/cloud-tests/mock_github.py",
+        "src/sync/github.js"
+      ],
+      "reason": "GitHub 私库同步适配器；本机回环模拟服务和合成令牌"
+    },
+    {
+      "suite": "sync.test.cjs",
+      "file": "dev/cloud-tests/sync.test.cjs",
+      "kind": "node",
+      "scope": "open",
+      "profiles": [
+        "public",
+        "local"
+      ],
+      "inputs": [
+        "dev/sync.js"
+      ],
+      "reason": "使用当前构建、公开片段或独立测试模块"
+    },
+    {
+      "suite": "actors-core.test.cjs",
+      "file": "dev/regression/tests/actors-core.test.cjs",
+      "kind": "node",
+      "scope": "open",
+      "profiles": [
+        "public",
+        "local"
+      ],
+      "inputs": [
+        "dev/regression/测试卡/Lina_cases/lina-dice-v2.json"
+      ],
+      "reason": "使用当前构建、公开片段或独立测试模块"
+    },
+    {
+      "suite": "actors-helpers.test.cjs",
+      "file": "dev/regression/tests/actors-helpers.test.cjs",
+      "kind": "node",
+      "scope": "open",
+      "profiles": [
+        "public",
+        "local"
+      ],
+      "inputs": [
+        "dev/actors-core.js",
+        "dev/actors-runtime.js",
+        "dev/reactive-core.js",
+        "dev/reactive-runtime.js",
+        "dev/world-core.js"
+      ],
+      "reason": "使用当前构建、公开片段或独立测试模块"
+    },
+    {
+      "suite": "companion-feedback-v021.test.cjs",
+      "file": "dev/regression/tests/companion-feedback-v021.test.cjs",
+      "kind": "node",
+      "scope": "open",
+      "profiles": [
+        "public",
+        "local"
+      ],
+      "inputs": [
+        "dev/companion-feedback-v021.js",
+        "dev/companion-ui-v021.js",
+        "dev/review-v023.js",
+        "dev/test-version.cjs",
+        "dev/test-version.json"
+      ],
+      "reason": "使用当前构建、公开片段或独立测试模块"
+    },
+    {
+      "suite": "companion-memory-v021.test.cjs",
+      "file": "dev/regression/tests/companion-memory-v021.test.cjs",
+      "kind": "node",
+      "scope": "open",
+      "profiles": [
+        "public",
+        "local"
+      ],
+      "inputs": [
+        "dev/regression/tests/app-harness.cjs",
+        "dev/regression/测试卡/Lina_Hart/01_APD.txt",
+        "dev/regression/测试卡/Lina_Hart/02_ED.txt",
+        "dev/regression/测试卡/Lina_Hart/03_Scenario.txt",
+        "dev/regression/测试卡/Lina_Hart/04_Intro.txt",
+        "dev/regression/测试卡/Lina_Hart/05_Greeting.txt",
+        "dev/regression/测试卡/Lina_Hart/05_Greeting_zh.txt",
+        "dev/regression/测试卡/Lina_Hart/06_Notes.txt",
+        "dev/regression/测试卡/Lina_Hart/07_Tracker.json",
+        "dev/test-version.cjs",
+        "dev/test-version.json"
+      ],
+      "reason": "使用当前构建、公开片段或独立测试模块"
+    },
+    {
+      "suite": "context-runtime.test.cjs",
+      "file": "dev/regression/tests/context-runtime.test.cjs",
+      "kind": "node",
+      "scope": "open",
+      "profiles": [
+        "public",
+        "local"
+      ],
+      "inputs": [
+        "dev/regression/build/context-window.js",
+        "dev/regression/build/overrides-v082.js",
+        "dev/regression/build/runtime-v082.js"
+      ],
+      "reason": "使用当前构建、公开片段或独立测试模块"
+    },
+    {
+      "suite": "context-window.test.cjs",
+      "file": "dev/regression/tests/context-window.test.cjs",
+      "kind": "node",
+      "scope": "open",
+      "profiles": [
+        "public",
+        "local"
+      ],
+      "inputs": [
+        "dev/regression/build/context-window.js"
+      ],
+      "reason": "使用当前构建、公开片段或独立测试模块"
+    },
+    {
+      "suite": "core-regression.test.cjs",
+      "file": "dev/regression/tests/core-regression.test.cjs",
+      "kind": "node",
+      "scope": "open",
+      "profiles": [
+        "public",
+        "local"
+      ],
+      "inputs": [
+        "dev/regression/tests/app-harness.cjs",
+        "dev/regression/测试卡/Lina_Hart/01_APD.txt",
+        "dev/regression/测试卡/Lina_Hart/02_ED.txt",
+        "dev/regression/测试卡/Lina_Hart/03_Scenario.txt",
+        "dev/regression/测试卡/Lina_Hart/04_Intro.txt",
+        "dev/regression/测试卡/Lina_Hart/05_Greeting.txt",
+        "dev/regression/测试卡/Lina_Hart/05_Greeting_zh.txt",
+        "dev/regression/测试卡/Lina_Hart/06_Notes.txt",
+        "dev/regression/测试卡/Lina_Hart/07_Tracker.json"
+      ],
+      "reason": "使用当前构建、公开片段或独立测试模块"
+    },
+    {
+      "suite": "dialogs-v022.test.cjs",
+      "file": "dev/regression/tests/dialogs-v022.test.cjs",
+      "kind": "node",
+      "scope": "open",
+      "profiles": [
+        "public",
+        "local"
+      ],
+      "inputs": [
+        "dev/regression/tests/app-harness.cjs",
+        "dev/regression/测试卡/Lina_Hart/07_Tracker.json",
+        "dev/test-version.cjs",
+        "dev/test-version.json"
+      ],
+      "reason": "使用当前构建、公开片段或独立测试模块"
+    },
+    {
+      "suite": "import-images-v022.test.cjs",
+      "file": "dev/regression/tests/import-images-v022.test.cjs",
+      "kind": "node",
+      "scope": "open",
+      "profiles": [
+        "public",
+        "local"
+      ],
+      "inputs": [
+        "dev/import-images-v022.js"
+      ],
+      "reason": "使用当前构建、公开片段或独立测试模块"
+    },
+    {
+      "suite": "memory-v023.test.cjs",
+      "file": "dev/regression/tests/memory-v023.test.cjs",
+      "kind": "node",
+      "scope": "open",
+      "profiles": [
+        "public",
+        "local"
+      ],
+      "inputs": [
+        "dev/memory-v023.js",
+        "dev/regression/tests/app-harness.cjs",
+        "dev/regression/测试卡/Lina_Hart/07_Tracker.json"
+      ],
+      "reason": "使用当前构建、公开片段或独立测试模块"
+    },
+    {
+      "suite": "o1-builtin-card.test.cjs",
+      "file": "dev/regression/tests/o1-builtin-card.test.cjs",
+      "kind": "node",
+      "scope": "open",
+      "profiles": [
+        "public",
+        "local"
+      ],
+      "inputs": [
+        "dev/regression/tests/app-harness.cjs",
+        "src/app/builtin_restore.js",
+        "examples/README.md",
+        "examples/advanced/Sola_Vale/01_APD.txt",
+        "examples/advanced/Sola_Vale/02_ED.txt",
+        "examples/advanced/Sola_Vale/03_Scenario.txt",
+        "examples/advanced/Sola_Vale/03_Scenario_SlowBurn.txt",
+        "examples/advanced/Sola_Vale/04_Intro.txt",
+        "examples/advanced/Sola_Vale/05_Greeting_EN.txt",
+        "examples/advanced/Sola_Vale/05_Greeting_ZH.txt",
+        "examples/advanced/Sola_Vale/07_Tracker.txt",
+        "examples/starter/Zhou_Chi/01_APD.txt",
+        "examples/starter/Zhou_Chi/02_ED.txt",
+        "examples/starter/Zhou_Chi/03_Scenario.txt",
+        "examples/starter/Zhou_Chi/04_Intro.txt",
+        "examples/starter/Zhou_Chi/05_Greeting.txt",
+        "examples/starter/Zhou_Chi/05_Greeting_ZH.txt",
+        "examples/starter/Zhou_Chi/07_State_Tracker.txt"
+      ],
+      "reason": "读取 examples/ 两张公开示范卡和当前构建；与私库原稿的逐字节对照在原稿目录不存在时由套件自身跳过"
+    },
+    {
+      "suite": "od-greeting-v022.test.cjs",
+      "file": "dev/regression/tests/od-greeting-v022.test.cjs",
+      "kind": "node",
+      "scope": "open",
+      "profiles": [
+        "public",
+        "local"
+      ],
+      "inputs": [
+        "dev/regression/tests/app-harness.cjs",
+        "dev/regression/测试卡/Lina_Hart/01_APD.txt",
+        "dev/regression/测试卡/Lina_Hart/02_ED.txt",
+        "dev/regression/测试卡/Lina_Hart/03_Scenario.txt",
+        "dev/regression/测试卡/Lina_Hart/04_Intro.txt",
+        "dev/regression/测试卡/Lina_Hart/05_Greeting.txt",
+        "dev/regression/测试卡/Lina_Hart/05_Greeting_zh.txt",
+        "dev/regression/测试卡/Lina_Hart/06_Notes.txt",
+        "dev/regression/测试卡/Lina_Hart/07_Tracker.json"
+      ],
+      "reason": "使用当前构建、公开片段或独立测试模块"
+    },
+    {
+      "suite": "reactive-dice.test.cjs",
+      "file": "dev/regression/tests/reactive-dice.test.cjs",
+      "kind": "node",
+      "scope": "open",
+      "profiles": [
+        "public",
+        "local"
+      ],
+      "inputs": [
+        "dev/regression/测试卡/Lina_cases/lina-dice-v2.json",
+        "dev/regression/测试卡/Lina_cases/lina-world.json"
+      ],
+      "reason": "使用当前构建、公开片段或独立测试模块"
+    },
+    {
+      "suite": "usage-hooks.test.cjs",
+      "file": "dev/regression/tests/usage-hooks.test.cjs",
+      "kind": "node",
+      "scope": "open",
+      "profiles": [
+        "public",
+        "local"
+      ],
+      "inputs": [
+        "dev/regression/tests/app-harness.cjs",
+        "dev/regression/tests/usage-assertions.cjs",
+        "dev/regression/测试卡/Lina_Hart/01_APD.txt",
+        "dev/regression/测试卡/Lina_Hart/02_ED.txt",
+        "dev/regression/测试卡/Lina_Hart/03_Scenario.txt",
+        "dev/regression/测试卡/Lina_Hart/04_Intro.txt",
+        "dev/regression/测试卡/Lina_Hart/05_Greeting.txt",
+        "dev/regression/测试卡/Lina_Hart/05_Greeting_zh.txt",
+        "dev/regression/测试卡/Lina_Hart/06_Notes.txt",
+        "dev/regression/测试卡/Lina_Hart/07_Tracker.json"
+      ],
+      "reason": "使用当前构建、公开片段或独立测试模块"
+    },
+    {
+      "suite": "usage-ui-integration.test.cjs",
+      "file": "dev/regression/tests/usage-ui-integration.test.cjs",
+      "kind": "node",
+      "scope": "open",
+      "profiles": [
+        "public",
+        "local"
+      ],
+      "inputs": [
+        "dev/regression/tests/app-harness.cjs",
+        "dev/regression/tests/usage-assertions.cjs",
+        "dev/regression/测试卡/Lina_Hart/01_APD.txt",
+        "dev/regression/测试卡/Lina_Hart/02_ED.txt",
+        "dev/regression/测试卡/Lina_Hart/03_Scenario.txt",
+        "dev/regression/测试卡/Lina_Hart/04_Intro.txt",
+        "dev/regression/测试卡/Lina_Hart/05_Greeting.txt",
+        "dev/regression/测试卡/Lina_Hart/05_Greeting_zh.txt",
+        "dev/regression/测试卡/Lina_Hart/06_Notes.txt",
+        "dev/regression/测试卡/Lina_Hart/07_Tracker.json"
+      ],
+      "reason": "使用当前构建、公开片段或独立测试模块"
+    },
+    {
+      "suite": "v021-options.test.cjs",
+      "file": "dev/regression/tests/v021-options.test.cjs",
+      "kind": "node",
+      "scope": "open",
+      "profiles": [
+        "public",
+        "local"
+      ],
+      "inputs": [
+        "dev/companion-options-v021.js"
+      ],
+      "reason": "使用当前构建、公开片段或独立测试模块"
+    },
+    {
+      "suite": "v022-continue.test.cjs",
+      "file": "dev/regression/tests/v022-continue.test.cjs",
+      "kind": "node",
+      "scope": "open",
+      "profiles": [
+        "public",
+        "local"
+      ],
+      "inputs": [
+        "dev/continue-v022.js",
+        "dev/test-version.cjs",
+        "dev/test-version.json"
+      ],
+      "reason": "使用当前构建、公开片段或独立测试模块"
+    },
+    {
+      "suite": "v022-reroll-lifecycle.test.cjs",
+      "file": "dev/regression/tests/v022-reroll-lifecycle.test.cjs",
+      "kind": "node",
+      "scope": "open",
+      "profiles": [
+        "public",
+        "local"
+      ],
+      "inputs": [
+        "dev/regression/tests/app-harness.cjs",
+        "dev/regression/测试卡/Lina_Hart/01_APD.txt",
+        "dev/regression/测试卡/Lina_Hart/02_ED.txt",
+        "dev/regression/测试卡/Lina_Hart/03_Scenario.txt",
+        "dev/regression/测试卡/Lina_Hart/04_Intro.txt",
+        "dev/regression/测试卡/Lina_Hart/05_Greeting.txt",
+        "dev/regression/测试卡/Lina_Hart/05_Greeting_zh.txt",
+        "dev/regression/测试卡/Lina_Hart/06_Notes.txt",
+        "dev/regression/测试卡/Lina_Hart/07_Tracker.json"
+      ],
+      "reason": "使用当前构建、公开片段或独立测试模块"
+    },
+    {
+      "suite": "v022-reroll.test.cjs",
+      "file": "dev/regression/tests/v022-reroll.test.cjs",
+      "kind": "node",
+      "scope": "open",
+      "profiles": [
+        "public",
+        "local"
+      ],
+      "inputs": [
+        "dev/reroll-v022.js"
+      ],
+      "reason": "使用当前构建、公开片段或独立测试模块"
+    },
+    {
+      "suite": "v025-budget.test.cjs",
+      "file": "dev/regression/tests/v025-budget.test.cjs",
+      "kind": "node",
+      "scope": "open",
+      "profiles": [
+        "public",
+        "local"
+      ],
+      "inputs": [
+        "dev/regression/tests/app-harness.cjs",
+        "dev/regression/测试卡/Lina_Hart/01_APD.txt",
+        "dev/regression/测试卡/Lina_Hart/02_ED.txt",
+        "dev/regression/测试卡/Lina_Hart/03_Scenario.txt",
+        "dev/regression/测试卡/Lina_Hart/04_Intro.txt",
+        "dev/regression/测试卡/Lina_Hart/05_Greeting.txt",
+        "dev/regression/测试卡/Lina_Hart/05_Greeting_zh.txt",
+        "dev/regression/测试卡/Lina_Hart/06_Notes.txt",
+        "dev/regression/测试卡/Lina_Hart/07_Tracker.json"
+      ],
+      "reason": "使用当前构建、公开片段或独立测试模块"
+    },
+    {
+      "suite": "v025-macros.test.cjs",
+      "file": "dev/regression/tests/v025-macros.test.cjs",
+      "kind": "node",
+      "scope": "open",
+      "profiles": [
+        "public",
+        "local"
+      ],
+      "inputs": [
+        "dev/tavern-macros-v025.js"
+      ],
+      "reason": "使用当前构建、公开片段或独立测试模块"
+    },
+    {
+      "suite": "v025-quick-replies.test.cjs",
+      "file": "dev/regression/tests/v025-quick-replies.test.cjs",
+      "kind": "node",
+      "scope": "open",
+      "profiles": [
+        "public",
+        "local"
+      ],
+      "inputs": [
+        "dev/regression/tests/app-harness.cjs",
+        "dev/regression/测试卡/Lina_Hart/01_APD.txt",
+        "dev/regression/测试卡/Lina_Hart/02_ED.txt",
+        "dev/regression/测试卡/Lina_Hart/03_Scenario.txt",
+        "dev/regression/测试卡/Lina_Hart/04_Intro.txt",
+        "dev/regression/测试卡/Lina_Hart/05_Greeting.txt",
+        "dev/regression/测试卡/Lina_Hart/05_Greeting_zh.txt",
+        "dev/regression/测试卡/Lina_Hart/06_Notes.txt",
+        "dev/regression/测试卡/Lina_Hart/07_Tracker.json",
+        "dev/tavern-quick-replies-v025.js"
+      ],
+      "reason": "使用当前构建、公开片段或独立测试模块"
+    },
+    {
+      "suite": "v025-regex.test.cjs",
+      "file": "dev/regression/tests/v025-regex.test.cjs",
+      "kind": "node",
+      "scope": "open",
+      "profiles": [
+        "public",
+        "local"
+      ],
+      "inputs": [
+        "dev/tavern-regex-v025.js"
+      ],
+      "reason": "使用当前构建、公开片段或独立测试模块"
+    },
+    {
+      "suite": "v025-runtime.test.cjs",
+      "file": "dev/regression/tests/v025-runtime.test.cjs",
+      "kind": "node",
+      "scope": "open",
+      "profiles": [
+        "public",
+        "local"
+      ],
+      "inputs": [
+        "dev/regression/tests/app-harness.cjs",
+        "dev/regression/测试卡/Lina_Hart/01_APD.txt",
+        "dev/regression/测试卡/Lina_Hart/02_ED.txt",
+        "dev/regression/测试卡/Lina_Hart/03_Scenario.txt",
+        "dev/regression/测试卡/Lina_Hart/04_Intro.txt",
+        "dev/regression/测试卡/Lina_Hart/05_Greeting.txt",
+        "dev/regression/测试卡/Lina_Hart/05_Greeting_zh.txt",
+        "dev/regression/测试卡/Lina_Hart/06_Notes.txt",
+        "dev/regression/测试卡/Lina_Hart/07_Tracker.json"
+      ],
+      "reason": "使用当前构建、公开片段或独立测试模块"
+    },
+    {
+      "suite": "v025-worldbook-lifecycle.test.cjs",
+      "file": "dev/regression/tests/v025-worldbook-lifecycle.test.cjs",
+      "kind": "node",
+      "scope": "open",
+      "profiles": [
+        "public",
+        "local"
+      ],
+      "inputs": [
+        "dev/regression/tests/app-harness.cjs",
+        "dev/regression/测试卡/Lina_Hart/01_APD.txt",
+        "dev/regression/测试卡/Lina_Hart/02_ED.txt",
+        "dev/regression/测试卡/Lina_Hart/03_Scenario.txt",
+        "dev/regression/测试卡/Lina_Hart/04_Intro.txt",
+        "dev/regression/测试卡/Lina_Hart/05_Greeting.txt",
+        "dev/regression/测试卡/Lina_Hart/05_Greeting_zh.txt",
+        "dev/regression/测试卡/Lina_Hart/06_Notes.txt",
+        "dev/regression/测试卡/Lina_Hart/07_Tracker.json"
+      ],
+      "reason": "使用当前构建、公开片段或独立测试模块"
+    },
+    {
+      "suite": "v025-worldbook.test.cjs",
+      "file": "dev/regression/tests/v025-worldbook.test.cjs",
+      "kind": "node",
+      "scope": "open",
+      "profiles": [
+        "public",
+        "local"
+      ],
+      "inputs": [
+        "dev/tavern-regex-v025.js",
+        "dev/tavern-worldbook-v027.js",
+        "dev/test-version.cjs",
+        "dev/test-version.json"
+      ],
+      "reason": "使用当前构建、公开片段或独立测试模块"
+    },
+    {
+      "suite": "v026-host-history.test.cjs",
+      "file": "dev/regression/tests/v026-host-history.test.cjs",
+      "kind": "node",
+      "scope": "open",
+      "profiles": [
+        "public",
+        "local"
+      ],
+      "inputs": [
+        "dev/mvu-runtime-v026.js",
+        "dev/mvu-v026.js",
+        "dev/plugins-v026.js",
+        "dev/scripts-runtime-v026.js",
+        "dev/tavern-macros-v025.js",
+        "dev/tavern-runtime-v025.js"
+      ],
+      "reason": "使用当前构建、公开片段或独立测试模块"
+    },
+    {
+      "suite": "v026-mvu.test.cjs",
+      "file": "dev/regression/tests/v026-mvu.test.cjs",
+      "kind": "node",
+      "scope": "open",
+      "profiles": [
+        "public",
+        "local"
+      ],
+      "inputs": [
+        "dev/mvu-runtime-v026.js",
+        "dev/mvu-v026.js",
+        "dev/regression/测试卡/v026_synthetic/mvu/expected-after.json",
+        "dev/regression/测试卡/v026_synthetic/mvu/init-json.json",
+        "dev/regression/测试卡/v026_synthetic/mvu/init-yaml.yaml",
+        "dev/regression/测试卡/v026_synthetic/mvu/updates-jsonpatch.txt",
+        "dev/regression/测试卡/v026_synthetic/mvu/updates-legacy.txt",
+        "dev/tavern-macros-v025.js"
+      ],
+      "reason": "使用当前构建、公开片段或独立测试模块"
+    },
+    {
+      "suite": "v026-plugin-format.test.cjs",
+      "file": "dev/regression/tests/v026-plugin-format.test.cjs",
+      "kind": "node",
+      "scope": "open",
+      "profiles": [
+        "public",
+        "local"
+      ],
+      "inputs": [
+        "dev/plugins-v026.js"
+      ],
+      "reason": "使用当前构建、公开片段或独立测试模块"
+    },
+    {
+      "suite": "v026-plugin.test.cjs",
+      "file": "dev/regression/tests/v026-plugin.test.cjs",
+      "kind": "node",
+      "scope": "open",
+      "profiles": [
+        "public",
+        "local"
+      ],
+      "inputs": [
+        "plugins-v026/THIRD_PARTY_NOTICES.txt",
+        "plugins-v026/dependency-sources.json",
+        "plugins-v026/jquery-3.7.1.js",
+        "plugins-v026/lodash-4.18.1.js",
+        "plugins-v026/mizuki-tavern-helper.js"
+      ],
+      "reason": "使用当前构建、公开片段或独立测试模块"
+    },
+    {
+      "suite": "v026-sandbox.test.cjs",
+      "file": "dev/regression/tests/v026-sandbox.test.cjs",
+      "kind": "node",
+      "scope": "open",
+      "profiles": [
+        "public",
+        "local"
+      ],
+      "inputs": [
+        "dev/script-sandbox-v026.js"
+      ],
+      "reason": "使用当前构建、公开片段或独立测试模块"
+    },
+    {
+      "suite": "v027-tuple.test.cjs",
+      "file": "dev/regression/tests/v027-tuple.test.cjs",
+      "kind": "node",
+      "scope": "open",
+      "profiles": [
+        "public",
+        "local"
+      ],
+      "inputs": [],
+      "reason": "使用当前构建、公开片段或独立测试模块"
+    },
+    {
+      "suite": "v028-appearance-ui.test.cjs",
+      "file": "dev/regression/tests/v028-appearance-ui.test.cjs",
+      "kind": "node",
+      "scope": "open",
+      "profiles": [
+        "public",
+        "local"
+      ],
+      "inputs": [
+        "dev/regression/tests/app-harness.cjs",
+        "dev/regression/测试卡/Lina_Hart/01_APD.txt",
+        "dev/regression/测试卡/Lina_Hart/02_ED.txt",
+        "dev/regression/测试卡/Lina_Hart/03_Scenario.txt",
+        "dev/regression/测试卡/Lina_Hart/04_Intro.txt",
+        "dev/regression/测试卡/Lina_Hart/05_Greeting.txt",
+        "dev/regression/测试卡/Lina_Hart/05_Greeting_zh.txt",
+        "dev/regression/测试卡/Lina_Hart/06_Notes.txt",
+        "dev/regression/测试卡/Lina_Hart/07_Tracker.json"
+      ],
+      "reason": "使用当前构建、公开片段或独立测试模块"
+    },
+    {
+      "suite": "v028-cloud-merge.test.cjs",
+      "file": "dev/regression/tests/v028-cloud-merge.test.cjs",
+      "kind": "node",
+      "scope": "open",
+      "profiles": [
+        "public",
+        "local"
+      ],
+      "inputs": [
+        "dev/regression/tests/app-harness.cjs",
+        "dev/regression/测试卡/Lina_Hart/01_APD.txt",
+        "dev/regression/测试卡/Lina_Hart/02_ED.txt",
+        "dev/regression/测试卡/Lina_Hart/03_Scenario.txt",
+        "dev/regression/测试卡/Lina_Hart/04_Intro.txt",
+        "dev/regression/测试卡/Lina_Hart/05_Greeting.txt",
+        "dev/regression/测试卡/Lina_Hart/05_Greeting_zh.txt",
+        "dev/regression/测试卡/Lina_Hart/06_Notes.txt",
+        "dev/regression/测试卡/Lina_Hart/07_Tracker.json",
+        "dev/role-identity-v028.js"
+      ],
+      "reason": "使用当前构建、公开片段或独立测试模块"
+    },
+    {
+      "suite": "v028-h-aux.test.cjs",
+      "file": "dev/regression/tests/v028-h-aux.test.cjs",
+      "kind": "node",
+      "scope": "open",
+      "profiles": [
+        "public",
+        "local"
+      ],
+      "inputs": [
+        "dev/regression/tests/app-harness.cjs",
+        "dev/regression/测试卡/Lina_Hart/01_APD.txt",
+        "dev/regression/测试卡/Lina_Hart/02_ED.txt",
+        "dev/regression/测试卡/Lina_Hart/03_Scenario.txt",
+        "dev/regression/测试卡/Lina_Hart/04_Intro.txt",
+        "dev/regression/测试卡/Lina_Hart/05_Greeting.txt",
+        "dev/regression/测试卡/Lina_Hart/05_Greeting_zh.txt",
+        "dev/regression/测试卡/Lina_Hart/06_Notes.txt",
+        "dev/regression/测试卡/Lina_Hart/07_Tracker.json"
+      ],
+      "reason": "使用当前构建、公开片段或独立测试模块"
+    },
+    {
+      "suite": "v028-h-display.test.cjs",
+      "file": "dev/regression/tests/v028-h-display.test.cjs",
+      "kind": "node",
+      "scope": "open",
+      "profiles": [
+        "public",
+        "local"
+      ],
+      "inputs": [
+        "dev/display-runtime-v028.js",
+        "dev/tavern-regex-v025.js",
+        "dev/tavern-regex-v028.js"
+      ],
+      "reason": "使用当前构建、公开片段或独立测试模块"
+    },
+    {
+      "suite": "v028-h-mvu.test.cjs",
+      "file": "dev/regression/tests/v028-h-mvu.test.cjs",
+      "kind": "node",
+      "scope": "open",
+      "profiles": [
+        "public",
+        "local"
+      ],
+      "inputs": [
+        "dev/mvu-runtime-v028.js",
+        "dev/mvu-v028.js"
+      ],
+      "reason": "使用当前构建、公开片段或独立测试模块"
+    },
+    {
+      "suite": "v028-import-identity.test.cjs",
+      "file": "dev/regression/tests/v028-import-identity.test.cjs",
+      "kind": "node",
+      "scope": "open",
+      "profiles": [
+        "public",
+        "local"
+      ],
+      "inputs": [
+        "dev/import-identity-v028.js"
+      ],
+      "reason": "使用当前构建、公开片段或独立测试模块"
+    },
+    {
+      "suite": "v028-shared-host.test.cjs",
+      "file": "dev/regression/tests/v028-shared-host.test.cjs",
+      "kind": "node",
+      "scope": "open",
+      "profiles": [
+        "public",
+        "local"
+      ],
+      "inputs": [
+        "dev/mvu-v026.js",
+        "dev/plugins-v026.js",
+        "dev/script-sandbox-v028.js",
+        "dev/scripts-runtime-v028.js",
+        "dev/scripts-shared-v028.js",
+        "dev/tavern-macros-v025.js",
+        "plugins-v026/jquery-3.7.1.js",
+        "plugins-v026/mizuki-tavern-helper.js",
+        "plugins-v026/plugins.json"
+      ],
+      "reason": "使用当前构建、公开片段或独立测试模块"
+    },
+    {
+      "suite": "v028-shared.test.cjs",
+      "file": "dev/regression/tests/v028-shared.test.cjs",
+      "kind": "node",
+      "scope": "open",
+      "profiles": [
+        "public",
+        "local"
+      ],
+      "inputs": [
+        "dev/script-sandbox-v028.js",
+        "dev/shared-core-v028.js",
+        "plugins-v026/lodash-4.18.1.js",
+        "plugins-v026/mizuki-tavern-helper.js"
+      ],
+      "reason": "使用当前构建、公开片段或独立测试模块"
+    },
+    {
+      "suite": "v029-cache-boundaries.test.cjs",
+      "file": "dev/regression/tests/v029-cache-boundaries.test.cjs",
+      "kind": "node",
+      "scope": "open",
+      "profiles": [
+        "public",
+        "local"
+      ],
+      "inputs": [
+        "dev/regression/tests/app-harness.cjs",
+        "dev/regression/测试卡/Lina_Hart/01_APD.txt",
+        "dev/regression/测试卡/Lina_Hart/02_ED.txt",
+        "dev/regression/测试卡/Lina_Hart/03_Scenario.txt",
+        "dev/regression/测试卡/Lina_Hart/04_Intro.txt",
+        "dev/regression/测试卡/Lina_Hart/05_Greeting.txt",
+        "dev/regression/测试卡/Lina_Hart/05_Greeting_zh.txt",
+        "dev/regression/测试卡/Lina_Hart/06_Notes.txt",
+        "dev/regression/测试卡/Lina_Hart/07_Tracker.json"
+      ],
+      "reason": "使用当前构建、公开片段或独立测试模块"
+    },
+    {
+      "suite": "v029-cache-layout.test.cjs",
+      "file": "dev/regression/tests/v029-cache-layout.test.cjs",
+      "kind": "node",
+      "scope": "open",
+      "profiles": [
+        "public",
+        "local"
+      ],
+      "inputs": [
+        "dev/cache-layout-v029.js",
+        "dev/regression/测试卡/v029_synthetic/Lina_v029_large_worldbook_synthetic.json",
+        "dev/tavern-worldbook-v027.js"
+      ],
+      "reason": "使用当前构建、公开片段或独立测试模块"
+    },
+    {
+      "suite": "v029-cache-ui.test.cjs",
+      "file": "dev/regression/tests/v029-cache-ui.test.cjs",
+      "kind": "node",
+      "scope": "open",
+      "profiles": [
+        "public",
+        "local"
+      ],
+      "inputs": [
+        "dev/regression/tests/app-harness.cjs",
+        "dev/regression/测试卡/Lina_Hart/01_APD.txt",
+        "dev/regression/测试卡/Lina_Hart/02_ED.txt",
+        "dev/regression/测试卡/Lina_Hart/03_Scenario.txt",
+        "dev/regression/测试卡/Lina_Hart/04_Intro.txt",
+        "dev/regression/测试卡/Lina_Hart/05_Greeting.txt",
+        "dev/regression/测试卡/Lina_Hart/05_Greeting_zh.txt",
+        "dev/regression/测试卡/Lina_Hart/06_Notes.txt",
+        "dev/regression/测试卡/Lina_Hart/07_Tracker.json"
+      ],
+      "reason": "使用当前构建、公开片段或独立测试模块"
+    },
+    {
+      "suite": "v029-prompt-regex.test.cjs",
+      "file": "dev/regression/tests/v029-prompt-regex.test.cjs",
+      "kind": "node",
+      "scope": "open",
+      "profiles": [
+        "public",
+        "local"
+      ],
+      "inputs": [
+        "dev/prompt-regex-v029.js",
+        "dev/regression/tests/app-harness.cjs",
+        "dev/regression/测试卡/Lina_Hart/01_APD.txt",
+        "dev/regression/测试卡/Lina_Hart/02_ED.txt",
+        "dev/regression/测试卡/Lina_Hart/03_Scenario.txt",
+        "dev/regression/测试卡/Lina_Hart/04_Intro.txt",
+        "dev/regression/测试卡/Lina_Hart/05_Greeting.txt",
+        "dev/regression/测试卡/Lina_Hart/05_Greeting_zh.txt",
+        "dev/regression/测试卡/Lina_Hart/06_Notes.txt",
+        "dev/regression/测试卡/Lina_Hart/07_Tracker.json",
+        "dev/tavern-regex-v028.js",
+        "dev/tavern-regex-v029.js"
+      ],
+      "reason": "使用当前构建、公开片段或独立测试模块"
+    },
+    {
+      "suite": "v029-ui.test.cjs",
+      "file": "dev/regression/tests/v029-ui.test.cjs",
+      "kind": "node",
+      "scope": "open",
+      "profiles": [
+        "public",
+        "local"
+      ],
+      "inputs": [
+        "dev/regression/tests/app-harness.cjs",
+        "dev/regression/测试卡/Lina_Hart/01_APD.txt",
+        "dev/regression/测试卡/Lina_Hart/02_ED.txt",
+        "dev/regression/测试卡/Lina_Hart/03_Scenario.txt",
+        "dev/regression/测试卡/Lina_Hart/04_Intro.txt",
+        "dev/regression/测试卡/Lina_Hart/05_Greeting.txt",
+        "dev/regression/测试卡/Lina_Hart/05_Greeting_zh.txt",
+        "dev/regression/测试卡/Lina_Hart/06_Notes.txt",
+        "dev/regression/测试卡/Lina_Hart/07_Tracker.json"
+      ],
+      "reason": "使用当前构建、公开片段或独立测试模块"
+    },
+    {
+      "suite": "v0291-hotfix.test.cjs",
+      "file": "dev/regression/tests/v0291-hotfix.test.cjs",
+      "kind": "node",
+      "scope": "open",
+      "profiles": [
+        "public",
+        "local"
+      ],
+      "inputs": [
+        "dev/regression/tests/app-harness.cjs",
+        "dev/regression/测试卡/Lina_Hart/01_APD.txt",
+        "dev/regression/测试卡/Lina_Hart/02_ED.txt",
+        "dev/regression/测试卡/Lina_Hart/03_Scenario.txt",
+        "dev/regression/测试卡/Lina_Hart/04_Intro.txt",
+        "dev/regression/测试卡/Lina_Hart/05_Greeting.txt",
+        "dev/regression/测试卡/Lina_Hart/05_Greeting_zh.txt",
+        "dev/regression/测试卡/Lina_Hart/06_Notes.txt",
+        "dev/regression/测试卡/Lina_Hart/07_Tracker.json"
+      ],
+      "reason": "使用当前构建、公开片段或独立测试模块"
+    },
+    {
+      "suite": "v030-github-binding.test.cjs",
+      "file": "dev/regression/tests/v030-github-binding.test.cjs",
+      "kind": "node",
+      "scope": "open",
+      "profiles": [
+        "public"
+      ],
+      "inputs": [
+        "src/app/04000_settings_archive_and_models.js",
+        "src/app/05419_role_workspace.js",
+        "src/core/role_fields.js",
+        "src/sync/cloudflare.js",
+        "src/sync/github_binding.js",
+        "src/sync/github_recovery.js",
+        "src/sync/github_ui.js",
+        "src/sync/host.js"
+      ],
+      "reason": "使用当前构建、公开片段或独立测试模块"
+    },
+    {
+      "suite": "v030-o8-reply-hints.test.cjs",
+      "file": "dev/regression/tests/v030-o8-reply-hints.test.cjs",
+      "kind": "node",
+      "scope": "open",
+      "profiles": [
+        "public",
+        "local"
+      ],
+      "inputs": [
+        "dev/regression/tests/app-harness.cjs",
+        "dev/regression/测试卡/Lina_Hart/01_APD.txt",
+        "dev/regression/测试卡/Lina_Hart/02_ED.txt",
+        "dev/regression/测试卡/Lina_Hart/03_Scenario.txt",
+        "dev/regression/测试卡/Lina_Hart/04_Intro.txt",
+        "dev/regression/测试卡/Lina_Hart/05_Greeting.txt",
+        "dev/regression/测试卡/Lina_Hart/05_Greeting_zh.txt",
+        "dev/regression/测试卡/Lina_Hart/06_Notes.txt",
+        "dev/regression/测试卡/Lina_Hart/07_Tracker.json"
+      ],
+      "reason": "O8：拒答、空正文、输出额度用完时的提示和消息状态；当前构建和 Lina 合成卡"
+    },
+    {
+      "suite": "v030-p9-blind.test.cjs",
+      "file": "dev/regression/tests/v030-p9-blind.test.cjs",
+      "kind": "node",
+      "scope": "open",
+      "profiles": [
+        "public",
+        "local"
+      ],
+      "inputs": [
+        "dev/regression/tests/app-harness.cjs",
+        "dev/regression/测试卡/Lina_Hart/01_APD.txt",
+        "dev/regression/测试卡/Lina_Hart/02_ED.txt",
+        "dev/regression/测试卡/Lina_Hart/03_Scenario.txt",
+        "dev/regression/测试卡/Lina_Hart/04_Intro.txt",
+        "dev/regression/测试卡/Lina_Hart/05_Greeting.txt",
+        "dev/regression/测试卡/Lina_Hart/05_Greeting_zh.txt",
+        "dev/regression/测试卡/Lina_Hart/06_Notes.txt",
+        "dev/regression/测试卡/Lina_Hart/07_Tracker.json"
+      ],
+      "reason": "P9：发布前盲审修复（缺 Key 提示、开场白默认项、未送达消息的位置、拒答识别、追踪器提示等）；当前构建和 Lina 合成卡"
+    },
+    {
+      "suite": "v030-stage3_5c-fields.test.cjs",
+      "file": "dev/regression/tests/v030-stage3_5c-fields.test.cjs",
+      "kind": "node",
+      "scope": "open",
+      "profiles": [
+        "public",
+        "local"
+      ],
+      "inputs": [
+        "dev/regression/tests/app-harness.cjs",
+        "dev/regression/测试卡/Lina_Hart/01_APD.txt",
+        "dev/regression/测试卡/Lina_Hart/02_ED.txt",
+        "dev/regression/测试卡/Lina_Hart/03_Scenario.txt",
+        "dev/regression/测试卡/Lina_Hart/04_Intro.txt",
+        "dev/regression/测试卡/Lina_Hart/05_Greeting.txt",
+        "dev/regression/测试卡/Lina_Hart/05_Greeting_zh.txt",
+        "dev/regression/测试卡/Lina_Hart/06_Notes.txt",
+        "dev/regression/测试卡/Lina_Hart/07_Tracker.json",
+        "src/app/role_commit.js",
+        "src/app/role_draft.js",
+        "src/compat/plugins/15924_metadata.js",
+        "src/core/role_fields.js",
+        "src/ui/19405_appearance_guard.js"
+      ],
+      "reason": "使用当前构建、公开片段或独立测试模块"
+    },
+    {
+      "suite": "v030-workshop-export.test.cjs",
+      "file": "dev/regression/tests/v030-workshop-export.test.cjs",
+      "kind": "node",
+      "scope": "open",
+      "profiles": [
+        "public",
+        "local"
+      ],
+      "inputs": [
+        "src/core/role_fields.js",
+        "src/workshop/export_ccv2.js",
+        "src/workshop/export_od.js",
+        "src/workshop/export_plan.js",
+        "src/workshop/fields_facade.js",
+        "src/workshop/model.js",
+        "src/workshop/model_gateway.js"
+      ],
+      "reason": "使用当前构建、公开片段或独立测试模块"
+    },
+    {
+      "suite": "v030-workshop-import.test.cjs",
+      "file": "dev/regression/tests/v030-workshop-import.test.cjs",
+      "kind": "node",
+      "scope": "open",
+      "profiles": [
+        "public",
+        "local"
+      ],
+      "inputs": [
+        "src/content/workshop_card_import.js",
+        "src/core/role_fields.js",
+        "src/store/00901_indexeddb.js",
+        "src/workshop/export_ccv2.js",
+        "src/workshop/fields_facade.js"
+      ],
+      "reason": "使用当前构建、公开片段或独立测试模块"
+    },
+    {
+      "suite": "v030-workshop-model.test.cjs",
+      "file": "dev/regression/tests/v030-workshop-model.test.cjs",
+      "kind": "node",
+      "scope": "open",
+      "profiles": [
+        "public",
+        "local"
+      ],
+      "inputs": [
+        "src/core/role_fields.js",
+        "src/workshop/fields_facade.js",
+        "src/workshop/model.js",
+        "src/workshop/model_gateway.js",
+        "src/workshop/project.js"
+      ],
+      "reason": "使用当前构建、公开片段或独立测试模块"
+    },
+    {
+      "suite": "v030-workshop-project.test.cjs",
+      "file": "dev/regression/tests/v030-workshop-project.test.cjs",
+      "kind": "node",
+      "scope": "open",
+      "profiles": [
+        "public",
+        "local"
+      ],
+      "inputs": [
+        "src/core/role_fields.js",
+        "src/providers/01509_api_transport_and_usage.js",
+        "src/workshop/fields_facade.js",
+        "src/workshop/model.js",
+        "src/workshop/model_gateway.js",
+        "src/workshop/project.js"
+      ],
+      "reason": "使用当前构建、公开片段或独立测试模块"
+    },
+    {
+      "suite": "v081-import-regression.test.cjs",
+      "file": "dev/regression/tests/v081-import-regression.test.cjs",
+      "kind": "node",
+      "scope": "open",
+      "profiles": [
+        "public",
+        "local"
+      ],
+      "inputs": [
+        "dev/regression/tests/app-harness.cjs",
+        "dev/regression/测试卡/Lina_cases/not_od.txt",
+        "dev/regression/测试卡/Lina_cases/od_no_canon.txt",
+        "dev/regression/测试卡/Lina_cases/od_with_canon.txt",
+        "dev/regression/测试卡/Lina_Hart/01_APD.txt",
+        "dev/regression/测试卡/Lina_Hart/02_ED.txt",
+        "dev/regression/测试卡/Lina_Hart/03_Scenario.txt",
+        "dev/regression/测试卡/Lina_Hart/04_Intro.txt",
+        "dev/regression/测试卡/Lina_Hart/05_Greeting.txt",
+        "dev/regression/测试卡/Lina_Hart/05_Greeting_zh.txt",
+        "dev/regression/测试卡/Lina_Hart/06_Notes.txt",
+        "dev/regression/测试卡/Lina_Hart/07_Tracker.json"
+      ],
+      "reason": "使用当前构建、公开片段或独立测试模块"
+    },
+    {
+      "suite": "world-dice.test.cjs",
+      "file": "dev/regression/tests/world-dice.test.cjs",
+      "kind": "node",
+      "scope": "open",
+      "profiles": [
+        "public",
+        "local"
+      ],
+      "inputs": [
+        "dev/regression/测试卡/Lina_cases/lina-world.json"
+      ],
+      "reason": "使用当前构建、公开片段或独立测试模块"
+    },
+    {
+      "suite": "browser_t1",
+      "file": "dev/regression/tests/browser_t1.py",
+      "kind": "browser",
+      "scope": "open",
+      "profiles": [
+        "public",
+        "local"
+      ],
+      "inputs": [
+        "dev/regression/tests/browser_common.py",
+        "dev/regression/tests/browser_mock.py",
+        "dev/regression/tests/browser_t1.py"
+      ],
+      "reason": "当前构建、临时 Chromium 和合成资料",
+      "args": []
+    },
+    {
+      "suite": "browser_t2",
+      "file": "dev/regression/tests/browser_t2.py",
+      "kind": "browser",
+      "scope": "open",
+      "profiles": [
+        "public",
+        "local"
+      ],
+      "inputs": [
+        "dev/regression/tests/browser_common.py",
+        "dev/regression/tests/browser_mock.py",
+        "dev/regression/tests/browser_t2.py"
+      ],
+      "reason": "当前构建、临时 Chromium 和合成资料",
+      "args": []
+    },
+    {
+      "suite": "browser_v082",
+      "file": "dev/regression/tests/browser_v082.py",
+      "kind": "browser",
+      "scope": "open",
+      "profiles": [
+        "public",
+        "local"
+      ],
+      "inputs": [
+        "dev/regression/tests/browser_common.py",
+        "dev/regression/tests/browser_mock.py",
+        "dev/regression/tests/browser_v082.py"
+      ],
+      "reason": "当前构建、临时 Chromium 和合成资料",
+      "args": []
+    },
+    {
+      "suite": "browser_v010",
+      "file": "dev/regression/tests/browser_v010.py",
+      "kind": "browser",
+      "scope": "open",
+      "profiles": [
+        "public",
+        "local"
+      ],
+      "inputs": [
+        "dev/regression/tests/browser_common.py",
+        "dev/regression/tests/browser_mock.py",
+        "dev/regression/tests/browser_v010.py"
+      ],
+      "reason": "当前构建、临时 Chromium 和合成资料",
+      "args": []
+    },
+    {
+      "suite": "browser_v0131",
+      "file": "dev/regression/tests/browser_v0131.py",
+      "kind": "browser",
+      "scope": "open",
+      "profiles": [
+        "public",
+        "local"
+      ],
+      "inputs": [
+        "dev/regression/tests/browser_common.py",
+        "dev/regression/tests/browser_mock.py",
+        "dev/regression/tests/browser_v0131.py"
+      ],
+      "reason": "当前构建、临时 Chromium 和合成资料",
+      "args": []
+    },
+    {
+      "suite": "browser_v014",
+      "file": "dev/regression/tests/browser_v014.py",
+      "kind": "browser",
+      "scope": "open",
+      "profiles": [
+        "public",
+        "local"
+      ],
+      "inputs": [
+        "dev/regression/tests/browser_common.py",
+        "dev/regression/tests/browser_mock.py",
+        "dev/regression/tests/browser_v014.py"
+      ],
+      "reason": "当前构建、临时 Chromium 和合成资料",
+      "args": []
+    },
+    {
+      "suite": "browser_v0141",
+      "file": "dev/regression/tests/browser_v0141.py",
+      "kind": "browser",
+      "scope": "open",
+      "profiles": [
+        "public"
+      ],
+      "inputs": [
+        "dev/regression/tests/browser_common.py",
+        "dev/regression/tests/browser_v0141.py"
+      ],
+      "reason": "当前构建、临时 Chromium 和合成资料",
+      "args": []
+    },
+    {
+      "suite": "browser_v016_extras",
+      "file": "dev/regression/tests/browser_v016_extras.py",
+      "kind": "browser",
+      "scope": "open",
+      "profiles": [
+        "public",
+        "local"
+      ],
+      "inputs": [
+        "dev/regression/tests/browser_common.py",
+        "dev/regression/tests/browser_mock.py",
+        "dev/regression/tests/browser_v016.py",
+        "dev/regression/tests/browser_v016_extras.py"
+      ],
+      "reason": "当前构建、临时 Chromium 和合成资料",
+      "args": []
+    },
+    {
+      "suite": "browser_actors",
+      "file": "dev/regression/tests/browser_actors.py",
+      "kind": "browser",
+      "scope": "open",
+      "profiles": [
+        "public",
+        "local"
+      ],
+      "inputs": [
+        "dev/regression/tests/browser_actors.py",
+        "dev/regression/tests/browser_common.py",
+        "dev/regression/tests/browser_mock.py",
+        "dev/regression/tests/browser_reactive.py"
+      ],
+      "reason": "当前构建、临时 Chromium 和合成资料",
+      "args": []
+    },
+    {
+      "suite": "browser_feedback_v021",
+      "file": "dev/regression/tests/browser_feedback_v021.py",
+      "kind": "browser",
+      "scope": "open",
+      "profiles": [
+        "public",
+        "local"
+      ],
+      "inputs": [
+        "dev/regression/tests/browser_common.py",
+        "dev/regression/tests/browser_feedback_v021.py",
+        "dev/regression/tests/browser_mock.py",
+        "dev/regression/tests/browser_v016.py"
+      ],
+      "reason": "当前构建、临时 Chromium 和合成资料",
+      "args": []
+    },
+    {
+      "suite": "browser_v022_dialogs",
+      "file": "dev/regression/tests/browser_v022_dialogs.py",
+      "kind": "browser",
+      "scope": "open",
+      "profiles": [
+        "public",
+        "local"
+      ],
+      "inputs": [
+        "dev/regression/tests/browser_common.py",
+        "dev/regression/tests/browser_mock.py",
+        "dev/regression/tests/browser_v022_dialogs.py"
+      ],
+      "reason": "当前构建、临时 Chromium 和合成资料",
+      "args": []
+    },
+    {
+      "suite": "browser_v022_reroll",
+      "file": "dev/regression/tests/browser_v022_reroll.py",
+      "kind": "browser",
+      "scope": "open",
+      "profiles": [
+        "public",
+        "local"
+      ],
+      "inputs": [
+        "dev/regression/tests/browser_common.py",
+        "dev/regression/tests/browser_mock.py",
+        "dev/regression/tests/browser_v016.py",
+        "dev/regression/tests/browser_v022_reroll.py"
+      ],
+      "reason": "当前构建、临时 Chromium 和合成资料",
+      "args": []
+    },
+    {
+      "suite": "browser_v023_ui",
+      "file": "dev/regression/tests/browser_v023_ui.py",
+      "kind": "browser",
+      "scope": "open",
+      "profiles": [
+        "public"
+      ],
+      "inputs": [
+        "dev/regression/tests/browser_common.py",
+        "dev/regression/tests/browser_mock.py",
+        "dev/regression/tests/browser_v016.py",
+        "dev/regression/tests/browser_v022_images.py",
+        "dev/regression/tests/browser_v023_ui.py"
+      ],
+      "reason": "当前构建、临时 Chromium 和合成资料",
+      "args": []
+    },
+    {
+      "suite": "browser_v025_cache",
+      "file": "dev/regression/tests/browser_v025_cache.py",
+      "kind": "browser",
+      "scope": "open",
+      "profiles": [
+        "public",
+        "local"
+      ],
+      "inputs": [
+        "dev/regression/tests/browser_common.py",
+        "dev/regression/tests/browser_mock.py",
+        "dev/regression/tests/browser_v016.py",
+        "dev/regression/tests/browser_v025_cache.py"
+      ],
+      "reason": "当前构建、临时 Chromium 和合成资料",
+      "args": []
+    },
+    {
+      "suite": "browser_v025_depth",
+      "file": "dev/regression/tests/browser_v025_depth.py",
+      "kind": "browser",
+      "scope": "open",
+      "profiles": [
+        "public",
+        "local"
+      ],
+      "inputs": [
+        "dev/regression/tests/browser_common.py",
+        "dev/regression/tests/browser_mock.py",
+        "dev/regression/tests/browser_v016.py",
+        "dev/regression/tests/browser_v025_cache.py",
+        "dev/regression/tests/browser_v025_depth.py"
+      ],
+      "reason": "当前构建、临时 Chromium 和合成资料",
+      "args": []
+    },
+    {
+      "suite": "browser_v025_html",
+      "file": "dev/regression/tests/browser_v025_html.py",
+      "kind": "browser",
+      "scope": "open",
+      "profiles": [
+        "public",
+        "local"
+      ],
+      "inputs": [
+        "dev/tavern-regex-v025.js",
+        "dev/tavern-html-v025.js",
+        "dev/regression/tests/browser_common.py",
+        "套件内联的合成 SafeHTML 探测资料"
+      ],
+      "reason": "当前构建、临时 Chromium 和合成资料；不依赖历史对照页，不访问外网或内部主机",
+      "args": []
+    },
+    {
+      "suite": "browser_v025_quick_ui",
+      "file": "dev/regression/tests/browser_v025_quick_ui.py",
+      "kind": "browser",
+      "scope": "open",
+      "profiles": [
+        "public",
+        "local"
+      ],
+      "inputs": [
+        "dev/regression/tests/browser_common.py",
+        "dev/regression/tests/browser_mock.py",
+        "dev/regression/tests/browser_v016.py",
+        "dev/regression/tests/browser_v025_quick_ui.py"
+      ],
+      "reason": "当前构建、临时 Chromium 和合成资料",
+      "args": []
+    },
+    {
+      "suite": "browser_v025_worldbook",
+      "file": "dev/regression/tests/browser_v025_worldbook.py",
+      "kind": "browser",
+      "scope": "open",
+      "profiles": [
+        "public",
+        "local"
+      ],
+      "inputs": [
+        "dev/regression/tests/browser_common.py",
+        "dev/regression/tests/browser_mock.py",
+        "dev/regression/tests/browser_v016.py",
+        "dev/regression/tests/browser_v025_worldbook.py"
+      ],
+      "reason": "当前构建、临时 Chromium 和合成资料",
+      "args": []
+    },
+    {
+      "suite": "browser_v0261_phone",
+      "file": "dev/regression/tests/browser_v0261_phone.py",
+      "kind": "browser",
+      "scope": "open",
+      "profiles": [
+        "public",
+        "local"
+      ],
+      "inputs": [
+        "dev/regression/tests/browser_common.py",
+        "dev/regression/tests/browser_mock.py",
+        "dev/regression/tests/browser_v016.py",
+        "dev/regression/tests/browser_v0261_phone.py"
+      ],
+      "reason": "当前构建、临时 Chromium 和合成资料",
+      "args": []
+    },
+    {
+      "suite": "browser_v026_host",
+      "file": "dev/regression/tests/browser_v026_host.py",
+      "kind": "browser",
+      "scope": "open",
+      "profiles": [
+        "public",
+        "local"
+      ],
+      "inputs": [
+        "dev/regression/tests/browser_common.py",
+        "dev/regression/tests/browser_mock.py",
+        "dev/regression/tests/browser_v016.py",
+        "dev/regression/tests/browser_v025_cache.py",
+        "dev/regression/tests/browser_v026_host.py",
+        "dev/regression/tests/browser_v026_support.py"
+      ],
+      "reason": "当前构建、临时 Chromium 和合成资料",
+      "args": []
+    },
+    {
+      "suite": "browser_v026_mvu",
+      "file": "dev/regression/tests/browser_v026_mvu.py",
+      "kind": "browser",
+      "scope": "open",
+      "profiles": [
+        "public",
+        "local"
+      ],
+      "inputs": [
+        "dev/regression/tests/browser_common.py",
+        "dev/regression/tests/browser_mock.py",
+        "dev/regression/tests/browser_v016.py",
+        "dev/regression/tests/browser_v026_mvu.py"
+      ],
+      "reason": "当前构建、临时 Chromium 和合成资料",
+      "args": []
+    },
+    {
+      "suite": "browser_v026_network",
+      "file": "dev/regression/tests/browser_v026_network.py",
+      "kind": "browser",
+      "scope": "open",
+      "profiles": [
+        "public",
+        "local"
+      ],
+      "inputs": [
+        "dev/regression/tests/browser_common.py",
+        "dev/regression/tests/browser_v016.py",
+        "dev/regression/tests/browser_v025_cache.py",
+        "dev/regression/tests/browser_v026_support.py",
+        "本机回环转发代理（不连接上游）和合成 .test 域名"
+      ],
+      "reason": "当前构建、临时 Chromium 和合成资料；不依赖历史对照页，不访问外网或内部主机",
+      "args": []
+    },
+    {
+      "suite": "browser_v026_security",
+      "file": "dev/regression/tests/browser_v026_security.py",
+      "kind": "browser",
+      "scope": "open",
+      "profiles": [
+        "public",
+        "local"
+      ],
+      "inputs": [
+        "dev/regression/tests/browser_v026_support.py",
+        "本机回环接收端和合成隔离探测用例"
+      ],
+      "reason": "当前构建、临时 Chromium 和合成资料；不依赖历史对照页，不访问外网或内部主机",
+      "args": []
+    },
+    {
+      "suite": "browser_v0271_fixes",
+      "file": "dev/regression/tests/browser_v0271_fixes.py",
+      "kind": "browser",
+      "scope": "open",
+      "profiles": [
+        "public",
+        "local"
+      ],
+      "inputs": [
+        "dev/regression/tests/browser_common.py",
+        "dev/regression/tests/browser_mock.py",
+        "dev/regression/tests/browser_v016.py",
+        "dev/regression/tests/browser_v025_cache.py",
+        "dev/regression/tests/browser_v026_host.py",
+        "dev/regression/tests/browser_v026_plugins.py",
+        "dev/regression/tests/browser_v026_support.py",
+        "dev/regression/tests/browser_v0271_fixes.py"
+      ],
+      "reason": "当前构建、临时 Chromium 和合成资料",
+      "args": []
+    },
+    {
+      "suite": "browser_v027_card",
+      "file": "dev/regression/tests/browser_v027_card.py",
+      "kind": "browser",
+      "scope": "open",
+      "profiles": [
+        "public"
+      ],
+      "inputs": [
+        "dev/regression/tests/browser_common.py",
+        "dev/regression/tests/browser_mock.py",
+        "dev/regression/tests/browser_v016.py",
+        "dev/regression/tests/browser_v025_cache.py",
+        "dev/regression/tests/browser_v026_host.py",
+        "dev/regression/tests/browser_v026_mvu.py",
+        "dev/regression/tests/browser_v026_plugins.py",
+        "dev/regression/tests/browser_v026_support.py",
+        "dev/regression/tests/browser_v027_card.py"
+      ],
+      "reason": "当前构建、临时 Chromium 和合成资料",
+      "args": []
+    },
+    {
+      "suite": "browser_v027_trust",
+      "file": "dev/regression/tests/browser_v027_trust.py",
+      "kind": "browser",
+      "scope": "open",
+      "profiles": [
+        "public"
+      ],
+      "inputs": [
+        "dev/regression/tests/browser_common.py",
+        "dev/regression/tests/browser_mock.py",
+        "dev/regression/tests/browser_v016.py",
+        "dev/regression/tests/browser_v025_cache.py",
+        "dev/regression/tests/browser_v026_host.py",
+        "dev/regression/tests/browser_v026_plugins.py",
+        "dev/regression/tests/browser_v026_support.py",
+        "dev/regression/tests/browser_v027_trust.py"
+      ],
+      "reason": "当前构建、临时 Chromium 和合成资料",
+      "args": []
+    },
+    {
+      "suite": "browser_v0281_drop",
+      "file": "dev/regression/tests/browser_v0281_drop.py",
+      "kind": "browser",
+      "scope": "open",
+      "profiles": [
+        "public",
+        "local"
+      ],
+      "inputs": [
+        "dev/regression/tests/browser_common.py",
+        "dev/regression/tests/browser_mock.py",
+        "dev/regression/tests/browser_v0281_drop.py"
+      ],
+      "reason": "当前构建、临时 Chromium 和合成资料",
+      "args": []
+    },
+    {
+      "suite": "browser_v0282_panel",
+      "file": "dev/regression/tests/browser_v0282_panel.py",
+      "kind": "browser",
+      "scope": "open",
+      "profiles": [
+        "public"
+      ],
+      "inputs": [
+        "dev/regression/tests/browser_common.py",
+        "dev/regression/tests/browser_mock.py",
+        "dev/regression/tests/browser_v016.py",
+        "dev/regression/tests/browser_v025_cache.py",
+        "dev/regression/tests/browser_v026_host.py",
+        "dev/regression/tests/browser_v026_plugins.py",
+        "dev/regression/tests/browser_v026_support.py",
+        "dev/regression/tests/browser_v0282_panel.py"
+      ],
+      "reason": "当前构建、临时 Chromium 和合成资料",
+      "args": []
+    },
+    {
+      "suite": "browser_v028_h_mvu",
+      "file": "dev/regression/tests/browser_v028_h_mvu.py",
+      "kind": "browser",
+      "scope": "open",
+      "profiles": [
+        "public",
+        "local"
+      ],
+      "inputs": [
+        "dev/regression/tests/browser_common.py",
+        "dev/regression/tests/browser_mock.py",
+        "dev/regression/tests/browser_v016.py",
+        "dev/regression/tests/browser_v026_mvu.py",
+        "dev/regression/tests/browser_v028_h_mvu.py"
+      ],
+      "reason": "当前构建、临时 Chromium 和合成资料",
+      "args": [],
+      "screenshots": [
+        "v028_h_mvu_desktop_Lina.png",
+        "v028_h_mvu_phone_Lina.png"
+      ]
+    },
+    {
+      "suite": "browser_v028_origin_probe",
+      "file": "dev/regression/tests/browser_v028_origin_probe.py",
+      "kind": "browser",
+      "scope": "open",
+      "profiles": [
+        "public",
+        "local"
+      ],
+      "inputs": [
+        "临时合成页面"
+      ],
+      "reason": "读取当前沙箱或纯合成页面，检查浏览器不透明来源及文档生命周期",
+      "args": []
+    },
+    {
+      "suite": "browser_v028_shared",
+      "file": "dev/regression/tests/browser_v028_shared.py",
+      "kind": "browser",
+      "scope": "open",
+      "profiles": [
+        "public"
+      ],
+      "inputs": [
+        "dev/regression/tests/browser_common.py",
+        "dev/regression/tests/browser_mock.py",
+        "dev/regression/tests/browser_v016.py",
+        "dev/regression/tests/browser_v025_cache.py",
+        "dev/regression/tests/browser_v026_host.py",
+        "dev/regression/tests/browser_v026_plugins.py",
+        "dev/regression/tests/browser_v026_support.py",
+        "dev/regression/tests/browser_v028_shared.py",
+        "dev/regression/tests/fixture_v028_shared.py"
+      ],
+      "reason": "当前构建、临时 Chromium 和合成资料",
+      "args": [],
+      "screenshots": [
+        "v028_shared_Lina.png"
+      ]
+    },
+    {
+      "suite": "browser_v028_shared_limits",
+      "file": "dev/regression/tests/browser_v028_shared_limits.py",
+      "kind": "browser",
+      "scope": "open",
+      "profiles": [
+        "public",
+        "local"
+      ],
+      "inputs": [
+        "src/sandbox-v026.html"
+      ],
+      "reason": "读取当前沙箱或纯合成页面，检查浏览器不透明来源及文档生命周期",
+      "args": []
+    },
+    {
+      "suite": "browser_v028_ui",
+      "file": "dev/regression/tests/browser_v028_ui.py",
+      "kind": "browser",
+      "scope": "open",
+      "profiles": [
+        "public",
+        "local"
+      ],
+      "inputs": [
+        "dev/regression/tests/browser_common.py",
+        "dev/regression/tests/browser_mock.py",
+        "dev/regression/tests/browser_v016.py",
+        "dev/regression/tests/browser_v025_cache.py",
+        "dev/regression/tests/browser_v026_mvu.py",
+        "dev/regression/tests/browser_v026_plugins.py",
+        "dev/regression/tests/browser_v026_support.py",
+        "dev/regression/tests/browser_v028_ui.py"
+      ],
+      "reason": "当前构建、临时 Chromium 和合成资料",
+      "args": [],
+      "screenshots": [
+        "v028_appearance_dropzone_Lina.png",
+        "v028_greeting_menu_Lina.png",
+        "v028_settings_groups_390_Lina.png",
+        "v028_status_sidebar_390_Lina.png",
+        "v028_status_sidebar_desktop_Lina.png"
+      ]
+    },
+    {
+      "suite": "browser_v0291_hotfix",
+      "file": "dev/regression/tests/browser_v0291_hotfix.py",
+      "kind": "browser",
+      "scope": "open",
+      "profiles": [
+        "public"
+      ],
+      "inputs": [
+        "dev/regression/tests/browser_common.py",
+        "dev/regression/tests/browser_mock.py",
+        "dev/regression/tests/browser_v016.py",
+        "dev/regression/tests/browser_v025_cache.py",
+        "dev/regression/tests/browser_v026_host.py",
+        "dev/regression/tests/browser_v026_plugins.py",
+        "dev/regression/tests/browser_v026_support.py",
+        "dev/regression/tests/browser_v028_shared.py",
+        "dev/regression/tests/browser_v0291_hotfix.py",
+        "dev/regression/tests/fixture_v028_shared.py"
+      ],
+      "reason": "当前构建、临时 Chromium 和合成资料",
+      "args": []
+    },
+    {
+      "suite": "browser_v0291_render",
+      "file": "dev/regression/tests/browser_v0291_render.py",
+      "kind": "browser",
+      "scope": "open",
+      "profiles": [
+        "public",
+        "local"
+      ],
+      "inputs": [
+        "dev/regression/tests/browser_common.py",
+        "dev/regression/tests/browser_mock.py",
+        "dev/regression/tests/browser_v016.py",
+        "dev/regression/tests/browser_v025_cache.py",
+        "dev/regression/tests/browser_v026_host.py",
+        "dev/regression/tests/browser_v026_plugins.py",
+        "dev/regression/tests/browser_v026_support.py",
+        "dev/regression/tests/browser_v028_shared.py",
+        "dev/regression/tests/browser_v0291_render.py",
+        "dev/regression/tests/fixture_v028_shared.py"
+      ],
+      "reason": "当前构建、临时 Chromium 和合成资料",
+      "args": []
+    },
+    {
+      "suite": "browser_v029_cache",
+      "file": "dev/regression/tests/browser_v029_cache.py",
+      "kind": "browser",
+      "scope": "open",
+      "profiles": [
+        "public",
+        "local"
+      ],
+      "inputs": [
+        "dev/regression/tests/browser_common.py",
+        "dev/regression/tests/browser_mock.py",
+        "dev/regression/tests/browser_v016.py",
+        "dev/regression/tests/browser_v029_cache.py"
+      ],
+      "reason": "当前构建、临时 Chromium 和合成资料",
+      "args": [],
+      "screenshots": [
+        "v029_cache_import_Lina.png",
+        "v029_cache_role_controls_Lina.png",
+        "v029_cache_stats_desktop_Lina.png",
+        "v029_cache_stats_mobile_Lina.png"
+      ]
+    },
+    {
+      "suite": "browser_v029_prompt_regex",
+      "file": "dev/regression/tests/browser_v029_prompt_regex.py",
+      "kind": "browser",
+      "scope": "open",
+      "profiles": [
+        "public",
+        "local"
+      ],
+      "inputs": [
+        "dev/regression/tests/browser_common.py",
+        "dev/regression/tests/browser_mock.py",
+        "dev/regression/tests/browser_v016.py",
+        "dev/regression/tests/browser_v025_cache.py",
+        "dev/regression/tests/browser_v029_prompt_regex.py"
+      ],
+      "reason": "当前构建、临时 Chromium 和合成资料",
+      "args": [],
+      "screenshots": [
+        "v029_prompt_regex_assembly_Lina.png"
+      ]
+    },
+    {
+      "suite": "browser_v029_routing",
+      "file": "dev/regression/tests/browser_v029_routing.py",
+      "kind": "browser",
+      "scope": "open",
+      "profiles": [
+        "public",
+        "local"
+      ],
+      "inputs": [
+        "dev/regression/tests/browser_common.py",
+        "dev/regression/tests/browser_mock.py",
+        "dev/regression/tests/browser_v016.py",
+        "dev/regression/tests/browser_v025_cache.py",
+        "dev/regression/tests/browser_v029_routing.py"
+      ],
+      "reason": "当前构建、临时 Chromium 和合成资料",
+      "args": [],
+      "screenshots": [
+        "v029_routing_settings_Lina.png"
+      ]
+    },
+    {
+      "suite": "browser_v029_ui",
+      "file": "dev/regression/tests/browser_v029_ui.py",
+      "kind": "browser",
+      "scope": "open",
+      "profiles": [
+        "public",
+        "local"
+      ],
+      "inputs": [
+        "dev/regression/tests/browser_common.py",
+        "dev/regression/tests/browser_mock.py",
+        "dev/regression/tests/browser_v016.py",
+        "dev/regression/tests/browser_v025_cache.py",
+        "dev/regression/tests/browser_v026_mvu.py",
+        "dev/regression/tests/browser_v026_plugins.py",
+        "dev/regression/tests/browser_v026_support.py",
+        "dev/regression/tests/browser_v0282_panel.py",
+        "dev/regression/tests/browser_v029_ui.py"
+      ],
+      "reason": "当前构建、临时 Chromium 和合成资料",
+      "args": [],
+      "screenshots": [
+        "v029_reference_picker_390_Lina.png",
+        "v029_reference_preview_390_Lina.png",
+        "v029_reference_preview_desktop_Lina.png",
+        "v029_status_390_Lina.png",
+        "v029_status_large_desktop_Lina.png",
+        "v029_status_small_desktop_Lina.png"
+      ]
+    },
+    {
+      "suite": "browser_v030_fixes_b",
+      "file": "dev/regression/tests/browser_v030_fixes_b.py",
+      "kind": "browser",
+      "scope": "open",
+      "profiles": [
+        "public",
+        "local"
+      ],
+      "inputs": [
+        "dev/regression/tests/browser_common.py",
+        "dev/regression/tests/browser_mock.py",
+        "dev/regression/tests/browser_v016.py",
+        "dev/regression/tests/browser_v025_cache.py",
+        "dev/regression/tests/browser_v026_mvu.py",
+        "dev/regression/tests/browser_v026_plugins.py",
+        "dev/regression/tests/browser_v026_support.py",
+        "dev/regression/tests/browser_v0282_panel.py",
+        "dev/regression/tests/browser_v029_ui.py",
+        "dev/regression/tests/browser_v030_fixes_b.py"
+      ],
+      "reason": "当前构建、临时 Chromium 和合成资料",
+      "args": []
+    },
+    {
+      "suite": "browser_v030_stage3_5c_sync",
+      "file": "dev/regression/tests/browser_v030_stage3_5c_sync.py",
+      "kind": "browser",
+      "scope": "open",
+      "profiles": [
+        "public"
+      ],
+      "inputs": [
+        "dev/regression/tests/browser_v030_stage3_5c_sync.py"
+      ],
+      "reason": "当前构建、临时 Chromium 和合成资料",
+      "args": [
+        "--html",
+        "{html}"
+      ]
+    },
+    {
+      "suite": "browser_v030_stage3_5c_save",
+      "file": "dev/regression/tests/browser_v030_stage3_5c_save.py",
+      "kind": "browser",
+      "scope": "open",
+      "profiles": [
+        "public",
+        "local"
+      ],
+      "inputs": [
+        "dev/regression/tests/browser_v030_stage3_5c_save.py"
+      ],
+      "reason": "当前构建、临时 Chromium 和合成资料",
+      "args": [
+        "--html",
+        "{html}"
+      ]
+    },
+    {
+      "suite": "browser_v030_stage3_5c_atomic",
+      "file": "dev/regression/tests/browser_v030_stage3_5c_atomic.py",
+      "kind": "browser",
+      "scope": "open",
+      "profiles": [
+        "public",
+        "local"
+      ],
+      "inputs": [
+        "dev/regression/tests/browser_v030_stage3_5c_atomic.py",
+        "dev/regression/tests/browser_v030_stage3_5c_save.py"
+      ],
+      "reason": "当前构建、临时 Chromium 和合成资料",
+      "args": [
+        "--html",
+        "{html}"
+      ]
+    },
+    {
+      "suite": "browser_v030_workshop_import",
+      "file": "dev/regression/tests/browser_v030_workshop_import.py",
+      "kind": "browser",
+      "scope": "open",
+      "profiles": [
+        "public",
+        "local"
+      ],
+      "inputs": [
+        "dev/regression/tests/browser_v030_workshop_import.py"
+      ],
+      "reason": "当前构建、临时 Chromium 和合成资料",
+      "args": [
+        "--html",
+        "{html}"
+      ]
+    },
+    {
+      "suite": "browser_v030_launcher",
+      "file": "dev/regression/tests/browser_v030_launcher.py",
+      "kind": "browser",
+      "scope": "open",
+      "profiles": [
+        "public",
+        "local"
+      ],
+      "inputs": [
+        "dev/regression/tests/browser_common.py",
+        "dev/regression/tests/browser_v026_support.py",
+        "dev/regression/tests/browser_v030_launcher.py"
+      ],
+      "reason": "当前构建、临时 Chromium 和合成资料",
+      "args": []
+    },
+    {
+      "suite": "browser_v030_o5_refusal_ask",
+      "file": "dev/regression/tests/browser_v030_o5_refusal_ask.py",
+      "kind": "browser",
+      "scope": "open",
+      "profiles": [
+        "public",
+        "local"
+      ],
+      "inputs": [
+        "dev/regression/tests/browser_common.py",
+        "dev/regression/tests/browser_mock.py",
+        "dev/regression/tests/browser_v016.py",
+        "dev/regression/tests/browser_v030_o5_refusal_ask.py"
+      ],
+      "reason": "当前构建、临时 Chromium 和合成资料",
+      "args": []
+    },
+    {
+      "suite": "browser_v030_o1_builtin",
+      "file": "dev/regression/tests/browser_v030_o1_builtin.py",
+      "kind": "browser",
+      "scope": "open",
+      "profiles": [
+        "public",
+        "local"
+      ],
+      "inputs": [
+        "dev/regression/tests/browser_common.py",
+        "dev/regression/tests/browser_mock.py",
+        "dev/regression/tests/browser_v030_o1_builtin.py"
+      ],
+      "reason": "以 Lina 模拟旧记录，与公开示范卡逐项对照",
+      "args": [
+        "--html",
+        "{html}"
+      ]
+    },
+    {
+      "suite": "github-browser",
+      "file": "dev/cloud-tests/github-browser.py",
+      "kind": "browser",
+      "scope": "open",
+      "profiles": [
+        "public"
+      ],
+      "inputs": [
+        "dev/cloud-tests/mock_github.py",
+        "dev/cloud-tests/mock_site.py",
+        "dev/cloud-tests/github-browser.py",
+        "dev/regression/测试卡/v028_synthetic/Lina_Shared_CCv2.json"
+      ],
+      "reason": "验证无站点 meta 的 public 客户端绑定、双设备同步及只读重建。",
+      "args": [
+        "{html}"
+      ]
+    },
+    {
+      "suite": "github-ui",
+      "file": "dev/cloud-tests/github-ui.py",
+      "kind": "browser",
+      "scope": "open",
+      "profiles": [
+        "public"
+      ],
+      "inputs": [
+        "dev/cloud-tests/mock_github.py",
+        "dev/cloud-tests/mock_site.py",
+        "dev/cloud-tests/github-browser.py",
+        "dev/regression/测试卡/v028_synthetic/Lina_Shared_CCv2.json"
+      ],
+      "reason": "通过无站点 meta 的 public 设置界面验证绑定、换令牌、只读重建及解绑。",
+      "args": [
+        "{html}",
+        "--screenshots",
+        "dev/regression/reports/screens-github-ui"
+      ]
+    },
+    {
+      "suite": "browser_v030_local",
+      "file": "dev/regression/tests/browser_v030_local.py",
+      "kind": "browser",
+      "scope": "open",
+      "profiles": [
+        "local"
+      ],
+      "inputs": [
+        "dev/regression/tests/browser_common.py",
+        "dev/regression/tests/browser_v030_local.py"
+      ],
+      "reason": "当前构建、临时 Chromium 和合成资料",
+      "args": []
+    },
+    {
+      "suite": "open-package-integrity",
+      "file": "tools/open_package_integrity.py",
+      "kind": "package",
+      "scope": "open",
+      "profiles": [
+        "public",
+        "local"
+      ],
+      "inputs": [
+        "build/",
+        "packaging/release-requirements.json",
+        "packaging/launcher/launcher-files.json"
+      ],
+      "reason": "按两个下载包（client、site）的清单校验字节、权限与隐私"
+    },
+    {
+      "suite": "open-scan-controls",
+      "file": "tools/test_scan_open.py",
+      "kind": "python",
+      "scope": "open",
+      "profiles": [
+        "public",
+        "local"
+      ],
+      "inputs": [
+        "tools/scan_open.py"
+      ],
+      "reason": "临时合成数据验证完整模式扫描和缺清单失败"
+    },
+    {
+      "suite": "open-verify-controls",
+      "file": "tools/test_open_verify.py",
+      "kind": "python",
+      "scope": "open",
+      "profiles": [
+        "public",
+        "local"
+      ],
+      "inputs": [
+        "tools/verify_source.py",
+        "tools/assemble.py",
+        "tools/profile_checks.py",
+        "src/"
+      ],
+      "reason": "合成片段和当前检出副本验证保护区引用完整性的正负向对照"
+    },
+    {
+      "suite": "open-package-controls",
+      "file": "tools/test_open_package.py",
+      "kind": "python",
+      "scope": "open",
+      "profiles": [
+        "public",
+        "local"
+      ],
+      "inputs": [
+        "tools/package_release.py",
+        "tools/open_package_integrity.py",
+        "packaging/release-requirements.json",
+        "packaging/launcher/launcher-files.json"
+      ],
+      "reason": "在检出副本上验证三包必需资源缺失、依赖目录和启动器格式的正负向对照"
+    }
+  ]
+}

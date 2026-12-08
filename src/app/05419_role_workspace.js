@@ -1,0 +1,711 @@
+
+const roleLimits={apd:50000,ed:100000,scenario:50000,greeting:10000,intro:2000};
+const roleV2Fields={description:'设定 · description',personality:'性格 · personality',scenario:'场景 · scenario',first_mes:'开场白 · first_mes',mes_example:'示例对话 · mes_example',creator_notes:'备注 · creator_notes'};
+const roleHistoryKey=id=>'role-history:'+id;
+function roleSnapshot(c){
+ return RoleFieldsC1.snapshot(c);
+}
+function roleInitial(c,source='升级前原文'){
+ return {number:1,at:c.updatedAt||c.createdAt||iso(),source,note:'',card:roleSnapshot(c)};
+}
+async function roleHistory(c){
+ const key=roleHistoryKey(c.id),old=await db.getMeta(key);
+ if(old)return old;
+ const entries=[roleInitial(c,c.versionSource||'升级前原文')];
+ let found=entries;await db.updateCharacter(c.id,(role,history)=>{if(history){found=history;return false;}found=[roleInitial(role,role.versionSource||'升级前原文')];return found;},key);return found;
+}
+async function roleSave(before,next,source,note='',writeOptions={}){
+ if(writeOptions.draft){
+  const draft=writeOptions.draft;RoleDraftC6.check(draft);
+  if(before.id!==draft.id||next.id!==draft.id)throw Error('草稿角色不匹配');
+  if(source!=='手动编辑')throw Error('此入口仅接受手动角色编辑');
+  const supported=structuredClone(before),changes=[];
+  for(const field of RoleDraftC6.fields.values()){
+   const p=field.path.split('.'),old=RoleFieldsC1.read(before,p),cell=RoleFieldsC1.read(next,p);
+   if(RoleFieldsC1.stable(old)!==RoleFieldsC1.stable(cell)){RoleFieldsC1.write(supported,p,cell);changes.push([field.path,cell.value]);}
+  }
+  if(RoleFieldsC1.stable(supported)!==RoleFieldsC1.stable(next))throw Error('含当前草稿入口不能保存的字段');
+  for(const [path,value] of changes)RoleDraftC6.set(draft,path,value);
+  if(note)RoleDraftC6.note(draft,note);
+  const receipt=await RoleCommitC6.save(draft,writeOptions.review);
+  if(receipt.status==='已取消')return null;
+  return receipt.role||await db.getCharacter(draft.id);
+ }
+ await flushEdits();
+ const changes=roleChangesV027(before,next);
+ const saved=await db.updateCharacter(next.id,(current,history,storedOriginals)=>{
+  if(writeOptions.expectedRole&&RoleFieldsC1.stable(current)!==RoleFieldsC1.stable(writeOptions.expectedRole))
+   throw appError('角色内容已改变，请重新预览版本。');
+  if(writeOptions.expectedHistory&&RoleFieldsC1.stable(history)!==RoleFieldsC1.stable(writeOptions.expectedHistory))
+   throw appError('版本记录已改变，请重新打开预览。');
+  const entries=history?.length?history:[roleInitial(current,current.versionSource||'升级前原文')];
+  SlothCloud.beforeRoleVersionWrite(current,entries,source);
+  const previous=current.cardV2?clone(current):null;
+  for(const {path,value} of changes)cloudSetV024(current,path,value);
+  if(previous){
+   // A local file update supplies an already assembled OD/V2 pair, including its import version.
+   if(!writeOptions.expectedHistory&&source!=='导入更新')RoleFieldsC1.reconcile(previous,current);
+   if(source==='导入更新')RoleFieldsC1.keepLocalAuthorization(previous,current);
+   RoleFieldsC1.rename(previous,current);RoleFieldsC1.invalidate(previous,current);
+  }
+  const entry={number:entries.at(-1).number+1,at:iso(),source,note,card:roleSnapshot(current)};
+  const raw=writeOptions.restoreOriginals?.value??storedOriginals??entries.at(-1).originals;
+  if(raw)entry.originals=raw;
+  if(entries.some(row=>row.observedStamps))entry.observedStamps=RoleFieldsC1.observed(entries);
+  current.cardVersion=entry.number;current.updatedAt=entry.at;
+  return [entries[0],...entries.slice(1).slice(-29),entry];
+ },roleHistoryKey(next.id),SlothCloud.roleWriteSource(source,source==='恢复版本'?'version-restore':source==='导入更新'?'card-import':'card-save'),{...writeOptions,validate:(prior,result)=>RoleFieldsC1.assertSafe(prior,result)});
+ if(!saved)throw appError('找不到这张角色卡。');
+ if(currentCharacter?.id===saved.id){
+  currentCharacter=saved;
+  if(currentChat?.characterId===saved.id)ensureTracker(currentChat,saved);
+  renderCharacterSettings();renderAll();
+ }
+ await reloadCharacters();
+ return saved;
+}
+function roleOD(c){
+ if(c.od)return clone(c.od);
+ if(!c.builtIn||c.builtInRev!==BUILTIN_CARD_REV)return null;
+ return {version:1,header:{name:c.name},fields:{apd:CARD.apd,ed:CARD.ed,scenario:CARD.scenario,intro:c.intro||CARD.intro,notes:''},
+  greetings:[{language:'en',text:CARD.greeting_en},{language:'zh',text:CARD.greeting_zh}],sources:[],mapping:{}};
+}
+function roleEditor(container,c,draft=null){
+ if(draft)c=RoleDraftC6.view(draft);
+ const od=roleOD(c),next=clone(c),data=next.cardV2.data;
+ const count=(str)=>Array.from(str||'').length;
+ function input(parent,label,value,limit,lines=4){
+  const wrap=wsEl(parent,'label',label,'field'),field=wsEl(wrap,lines?'textarea':'input');
+  field.value=value||'';field.setAttribute('aria-label',label);
+  if(lines){field.rows=lines;const hint=wsEl(wrap,'small','','help');const update=()=>{const n=count(field.value);hint.textContent=n+' 字'+(limit?' / '+limit+(n>limit?' · 超出 OD 建议上限':''):'')};field.addEventListener('input',update);update()}
+  if(!draft)field.addEventListener('input',()=>wsDirty=true);return field;
+ }
+ const name=input(container,'角色名字',c.name,0,0);
+ if(draft)RoleEditorsC6.text(draft,name,'name');
+ const values=[];
+ const bind=(spec,key,label,limit,lines)=>{
+  if(key==='scenario'&&c.mode==='companion')label='长期背景（可选）';
+  const field=input(container,label,spec[key],limit,lines);
+  if(key==='description')field.dataset.personaDescription='';
+  if(key==='creator_notes')wsEl(field.parentElement,'small','只给你自己看，不会发给模型。','help');
+  if(key==='scenario'&&c.mode==='companion')wsEl(field.parentElement,'small','他和你长期所处的情况，比如住在哪里、做什么工作、是不是异地。不要写具体的某个时刻或某一天的事，时间以现实为准。','help');
+  if(draft)RoleEditorsC6.text(draft,field,(spec===data?'cardV2.data.':spec===od?.header?'od.header.':'od.fields.')+key);
+  values.push([spec,key,field]);
+ };
+ if(od){
+  for(const [k,label] of Object.entries({personality:'性格',age:'年龄',occupation:'职业',relationship:'关系',hobby:'爱好',fetish:'偏好'}))bind(od.header,k,label,0,k==='personality'?3:0);
+  for(const [k,label] of Object.entries({apd:'APD',ed:'ED',scenario:'Scenario',intro:'Intro',notes:'Notes'}))bind(od.fields,k,label,roleLimits[k]);
+
+  bind(data,'mes_example','玩家建议回复 / 示例对话');
+  if(c.mode==='companion')bind(data,'description','设定 · description');
+ }else{
+  for(const [k,label] of Object.entries(roleV2Fields))if(k!=='first_mes')bind(data,k,label);
+ }
+ const greetings=draft?.greetings?structuredClone(draft.greetings):od?od.greetings:roleGreetings({...c,mode:'rp'});
+ editRoleGreetings(container,greetings,input,od?roleLimits.greeting:0,c,next,draft);
+ const note=input(container,'版本备注（可选）',draft?.note||'',0,0);
+ if(draft){note.oninput=()=>RoleDraftC6.note(draft,note.value);return;}
+ wsButton(container,'保存角色卡',async()=>{
+  const title=name.value.trim();if(!title)throw fieldError('角色名字不能为空。',name);
+  for(const [obj,key,field] of values)obj[key]=field.value;
+  for(const g of greetings){
+   g.language=g.language.trim().toLowerCase().replace(/_/g,'-').replace(/[^a-z0-9-]/g,'')||'default';
+  }
+  for(let i=greetings.length-1;i>=0;i--)if(!greetings[i].text.trim())greetings.splice(i,1);
+  next.name=title;if(title!==c.name)next.displayName=title;
+  if(od){
+   od.header.name=title;next.od=od;if(c.intro===c.od?.fields?.intro||!c.od)next.intro=od.fields.intro;
+   next.cardV2=ODImport.toV2(od,next.tracker?.definition||null,next.cardV2);
+   if(c.mode==='companion'&&data.description!==c.cardV2.data.description)next.cardV2.data.description=data.description;
+   else if(c.mode==='companion'&&c.od&&data.description!==ODImport.definitionText(c.od))next.cardV2.data.description=data.description;
+  }else data.name=title;
+  updateRoleGreetings(next.cardV2,greetings);
+  next.cardEdited=true;
+  const updated=await roleSave(c,next,'手动编辑',note.value.trim());if(c.versionSource==='新建空白'&&!c.cardEdited)diceAnalyze(updated);
+  wsDirty=false;await wsRender();showToast('角色卡已保存。');
+ },'primary');
+}
+function roleVersionNote(c){
+ const label=c.cardV2.data.character_version;
+ if(label&&!label.startsWith('OD import'))return label;
+ return (c.od?.sources||[]).flatMap(e=>[e.name,...e.text.slice(0,360).split('\n').slice(0,2)]).join(' ').match(/\bv\d+\.\d+(?:\.\d+)?[a-z]?\b/i)?.[0]||'';
+}
+function roleDiff(a,b){
+ const compress=c=>{
+  const o=roleOD(c);
+  return o?{...o.header,...o.fields,Greeting:o.greetings.map(g=>g.text).join('\n'),'玩家建议回复':c.cardV2.data.mes_example}:Object.fromEntries(Object.keys(roleV2Fields).map(k=>[k,c.cardV2.data[k]]));
+ };
+ const left=compress(a),right=compress(b),lines=[];
+ for(const k of new Set([...Object.keys(left),...Object.keys(right)]))if(safe(left[k])!==safe(right[k]))lines.push(k+' · '+chars(left[k]||'')+' → '+chars(right[k]||'')+' 字');
+ const keys=c=>(c.tracker?.definition?.fields||[]).map(f=>f.key);
+ const added=keys(b).filter(k=>!keys(a).includes(k)),removed=keys(a).filter(k=>!keys(b).includes(k));
+ if(added.length)lines.push('追踪器新增 '+added.join('、'));
+ if(removed.length)lines.push('追踪器移除 '+removed.join('、'));
+ return lines.join('\n')||'卡文字段与追踪器字段相同。';
+}
+let roleImportTarget=null;
+let workshopLegacyContext=null;
+function workshopInitialHistory(role){return [roleInitial(role,'工坊新建')];}
+function workshopTakeImportContext(){
+ const context={target:roleImportTarget,purpose:nextImportPurpose};
+ roleImportTarget=null;nextImportPurpose='';return context;
+}
+async function workshopLegacyImport(file,context){
+ workshopLegacyContext=context;
+ try{return await importCharacter(file);}finally{workshopLegacyContext=null;}
+}
+
+async function roleImport(c){
+ const {target,purpose}=workshopLegacyContext||workshopTakeImportContext();workshopLegacyContext=null;
+ const source=c.sourceId||c.cardV2.data.extensions?.mizuki_source_id;
+ const library=await db.listCharacters();
+ const found=target?library.find(it=>it.id===target):library.find(it=>it.id===source);
+ const matches=found?[found]:library.filter(it=>it.name.trim().toLowerCase()===c.name.trim().toLowerCase());
+ const chosen=target&&found?{mode:'update',id:found.id}:matches.length?await roleChooseImport(matches):{mode:'new'};
+ if(!chosen)return null;
+ if(chosen.mode==='update'){
+  const prev=matches.find(it=>it.id===chosen.id);
+  const next={...prev,...c,id:prev.id,builtIn:prev.builtIn,cardEdited:true,createdAt:prev.createdAt,avatar:prev.avatar,lore:prev.lore,supplement:prev.supplement,mode:prev.mode||'rp',companionSettings:prev.companionSettings,sourceId:source||prev.sourceId};
+  if(next.tracker&&prev.tracker)next.tracker.enabled=prev.tracker.enabled;
+  next.photoAppearance=prev.photoAppearance;next.photoReferenceStamp=prev.photoReferenceStamp;
+  next.voiceSamples=prev.voiceSamples;next.referenceSettings=prev.referenceSettings;next.worldBookImports=prev.worldBookImports;
+  if(worldBookSource(next))await addWorldBook(next,worldBookSource(next),tavernWorldBookTitleV027(next),true);
+  const summary=roleDiff(prev,next);
+  const saved=await roleSave(prev,next,'导入更新',roleVersionNote(c));
+  await wsSelectRoleAfterImport(saved.id);diceAnalyze(saved);
+  $('wsChangeText').textContent=summary;$('wsChanges').showModal();
+  return saved;
+ }
+ if(matches.length)c.copyOfV028=matches[0].id;
+ c.mode=purpose||(await chooseRoleMode())||null;if(!c.mode)return null;
+ c.sourceId=source||null;c.cardVersion=1;c.versionSource='初次导入';
+ if(worldBookSource(c))await addWorldBook(c,worldBookSource(c),tavernWorldBookTitleV027(c),true);
+ if(c.mode!=='companion'&&!(await cacheReviewImportV029(c)))return null;
+ const note=roleVersionNote(c);
+ await db.putRoleVersion(c,roleHistoryKey(c.id),[{...roleInitial(c,'初次导入'),note}],'card-import');
+ await reloadCharacters();await wsSelectRoleAfterImport(c.id);diceAnalyze(c);return c;
+}
+function roleOriginV028(role){
+ const revision=role ? role.cardVersion||1 : null;
+ const copy=role&&(role.versionSource==='复制'||role.copyOfV028);
+ const kind=copy?'copy':role?.builtIn?'builtin':'local';
+ const label=copy?'副本':role?.builtIn?'内置':'本地';
+ return SlothCloud.roleOrigin(role,{kind,label,revision,remoteId:null});
+}
+function roleSourceBadgeV028(parent,role){
+ const origin=roleOriginV028(role),name=role?.displayName||role?.name;
+ const duplicate=characters.filter(row=>!row.roleArchived&&(row.displayName||row.name)===name).length>1;
+ const label=wsEl(parent,'small',origin.label,'tag role-source-v028'+(duplicate?' conflict':''));
+ label.dataset.roleId=role?.id||'';return label;
+}
+function roleHeaderSourceV028(){
+ const host=$('chooseCharacter');if(!host||!currentCharacter)return;
+ host.querySelector('.role-source-v028')?.remove();roleSourceBadgeV028(host,currentCharacter);
+ host.title='打开角色主页';
+ host.onclick=()=>runUI(()=>wsGo('character/'+encodeURIComponent(currentCharacter.id)));
+ const tagV0281=host.querySelector('.role-source-v028');if(tagV0281){tagV0281.title='查看角色来源与版本';tagV0281.style.cursor='pointer';tagV0281.onclick=event=>{event.stopPropagation();runUI(()=>showRoleOriginV028(currentCharacter));};}
+}
+async function showRoleOriginV028(role){
+ const fresh=await db.getCharacter(role.id)||role,origin=roleOriginV028(fresh);
+ const dialog=document.createElement('dialog');dialog.className='sheet role-origin-v028';
+ const body=wsEl(dialog,'div',null,'dialog-body');wsEl(body,'h2',fresh.displayName||fresh.name);
+ for(const [label,value] of [['来源',origin.label],['本地版本','第 '+(fresh.cardVersion||1)+' 版'],['最后修改',fmtWhen(fresh.updatedAt||fresh.createdAt)]])wsEl(body,'p',label+'：'+value);
+ SlothCloud.renderRoleOriginDetails(body,fresh,origin,dialog);
+ wsButton(body,'打开角色',()=>{dialog.close();return wsGo('character/'+encodeURIComponent(fresh.id));});
+ wsButton(body,'关闭',()=>dialog.close());dialog.addEventListener('close',()=>dialog.remove(),{once:true});
+ document.body.append(dialog);dialog.showModal();
+}
+function roleChooseImport(matches){
+ const dialog=$('wsImportChoice'),select=$('wsImportMatch');select.replaceChildren();
+ for(const c of matches)select.add(new Option(SlothCloud.formatImportOption(c,c.displayName||c.name),c.id));
+ dialog.returnValue='cancel';dialog.showModal();$('wsImportUpdate').focus();
+ return new Promise(resolve=>dialog.addEventListener('close',()=>resolve(dialog.returnValue==='cancel'?null:{mode:dialog.returnValue,id:select.value}),{once:true}));
+}
+async function roleCreate(template,name,purpose,field=null){
+ name=name.trim();if(!name)throw fieldError('请输入角色名字。',field);
+ const mode=purpose||await chooseRoleMode();if(!mode)return;
+ const c={id:uid(),name,displayName:name,avatar:'',intro:'',supplement:'',lore:[],createdAt:iso(),cardVersion:1,versionSource:'新建空白',mode};
+ if(template==='od'){
+  c.od={version:ODImport.VERSION,header:{name},fields:{apd:'',ed:'',scenario:'',intro:'',notes:''},greetings:[],sources:[],mapping:{}};
+  c.cardV2=ODImport.toV2(c.od);
+ }else c.cardV2={spec:'chara_card_v2',spec_version:'2.0',data:{name,description:'',personality:'',scenario:'',first_mes:'',mes_example:''}};
+ await db.putRoleVersion(c,roleHistoryKey(c.id),[roleInitial(c,'新建空白')],'card-create');
+ await reloadCharacters();await wsSelectRoleAfterImport(c.id,'已创建角色');diceAnalyze(c);
+}
+function roleHistoryView(container,c,entries){
+ for(const entry of [...entries].reverse()){
+  const row=wsEl(container,'details',null,'advanced');
+  wsEl(row,'summary','第 '+entry.number+' 版 · '+entry.source+' · '+worldTimestamp(entry.at)+(entry.note?' · '+entry.note:''));
+  row.addEventListener('toggle',()=>{
+   if(!row.open||row.children.length>1)return;
+   const body=wsEl(row,'div',null,'advanced-body');
+   const legacy=entry.card.fieldSchema!==1,preview=wsEl(body,'ul');
+   const differences=RoleFieldsC1.preview(c,entry.card);
+   for(const message of RoleFieldsC1.originalChanges(entries.at(-1).originals,entry.originals||entries.at(-1).originals))wsEl(preview,'li',message);
+   if(!Object.hasOwn(entry,'originals')&&Object.keys(entries.at(-1).originals||{}).length)wsEl(preview,'li','此版本未记录原件材料，恢复时保留当前原件。');
+   for(const {field:f,label,from,to} of differences){
+    const images=f.path==='avatar'||f.path==='photoAppearance.references';
+    const display=!to.present?(legacy?'此版本未记录':'此版本未设置'):images?(Array.isArray(to.value)?to.value.length+' 张参考照':'头像'):JSON.stringify(to.value)?.slice(0,200);
+    const li=wsEl(preview,'li',label+'：'+display);
+    if(images)for(const [title,cell] of [['当前',from],['此版本',to]]){
+     const rows=Array.isArray(cell.value)?cell.value:[cell.value];
+     for(const image of rows){
+      const src=typeof image==='string'?image:image?.thumb||image?.data;
+      if(typeof src!=='string'||!/^data:image\/(?:png|jpe?g|webp|gif);base64,/i.test(src))continue;
+      const thumb=wsEl(li,'img');thumb.width=48;thumb.height=48;thumb.alt=title+' · '+(image?.label||label);thumb.src=src;
+     }
+    }
+   }
+   const restoreAppearance=wsEl(body,'label',null,'check'),appearanceChoice=wsEl(restoreAppearance,'input');appearanceChoice.type='checkbox';restoreAppearance.append(document.createTextNode('同时恢复这个版本的外貌和参考照'));
+   // The original restore command keeps locally managed library entries, supplement and avatar.
+   // Offer them explicitly when recorded, and include them for a pre-receive rollback.
+   const managedDiff=differences.some(({field:f})=>['avatar','lore','supplement'].includes(f.parts.at(-1)));
+   let managedChoice;
+   if(managedDiff){
+    const label=wsEl(body,'label',null,'check');managedChoice=wsEl(label,'input');managedChoice.type='checkbox';
+    managedChoice.checked=entry.source==='更新前本地快照';
+    label.append(document.createTextNode('同时恢复这个版本的资料库、补充设定和头像'));
+   }
+   wsButton(body,entry.source==='更新前本地快照'?'恢复此次更新前的卡片内容':'恢复到这个版本',async()=>{
+    if(!(await siteConfirm('恢复第 '+entry.number+' 版记录的卡片内容？')))return;
+    const latest=await db.getCharacter(c.id);
+    if(!latest||RoleFieldsC1.stable(latest)!==RoleFieldsC1.stable(c))throw appError('角色内容已改变，请重新打开版本预览。');
+    const options={legacy,appearance:appearanceChoice.checked,keepManaged:!!managedChoice&&!managedChoice.checked};
+    let plan=RoleFieldsC1.plan(c,entry.card,options);
+    const hard=plan.pending.filter(p=>p.code!=='reads');if(hard.length)throw appError(hard.map(p=>p.message).join('、'));
+    if(plan.pending.length){
+     if(!await siteConfirm(plan.pending.map(p=>p.message).join('\n')))return;
+     plan=RoleFieldsC1.plan(c,entry.card,{...options,confirmReads:true});
+    }
+    const next=plan.role,appearanceFields=[];
+    for(const [field,message] of RoleFieldsC1.losses(c,next)){
+     if(!await siteConfirm(message+'，确认恢复？'))return;
+     appearanceFields.push(field);
+    }
+    const appearanceChanged=RoleFieldsC1.stable(c.photoAppearance)!==RoleFieldsC1.stable(next.photoAppearance);
+    const known=RoleFieldsC1.observed(entries);
+    if(known.unreliable?.length&&!await siteConfirm('旧版本记录含无效观察时间（'+known.unreliable.join('、')+'），缺少可靠的时间证据，恢复后需要核对。继续在本机恢复？'))return;
+    const restoreStamp=async(value,key)=>{
+     if(value&&!Number.isFinite(RoleFieldsC1.stampTime(value))){
+      if(!await siteConfirm('本机存在无法识别的旧时间标记。采用有效版本记录恢复？'))throw appError('已取消恢复。');
+      value=null;
+     }
+     return RoleFieldsC1.stamp([value,known[key]],Date.now(),uid());
+    };
+    if(appearanceChanged){
+     next.photoReferenceStamp=await restoreStamp(c.photoReferenceStamp,'appearance');
+    }
+    const updates={},stamps={};
+    for(const key of RoleFieldsC1.companion){
+     const path=['companionSettings',key],value=RoleFieldsC1.read(next,path);
+     if(RoleFieldsC1.stable(value)===RoleFieldsC1.stable(RoleFieldsC1.read(c,path)))continue;
+     updates[key]=value.present?value.value:null;
+     stamps[key]=await restoreStamp(c.companionFieldStamps?.[key],key);
+    }
+    if(Object.keys(stamps).length)next.companionFieldStamps={...c.companionFieldStamps,...stamps};
+    let restoreOriginals;
+    if(entry.originals){
+     const expected=await db.getMeta('role-originals:'+c.id);
+     const summary=RoleFieldsC1.originalChanges(expected,entry.originals);
+     if(summary.length&&!await siteConfirm(summary.join('\n')+'\n确认恢复这些原件材料？'))return;
+     restoreOriginals={check:actual=>RoleFieldsC1.stable(actual)===RoleFieldsC1.stable(expected),value:entry.originals};
+    }
+    await roleSave(c,next,'恢复版本','第 '+entry.number+' 版',{expectedRole:c,expectedHistory:entries,appearanceFields,restoreOriginals});
+    if(appearanceChanged)SlothCloud.afterAppearanceSaved(c.id);
+    if(Object.keys(stamps).length)try{await SlothCloud.afterCompanionFieldsSaved(c.id,updates,stamps);}
+    catch{showToast('已在本机恢复，陪伴字段仍待发送。');}
+    await wsRender();
+   });
+  });
+ }
+}
+function roleCurrentOD(c){
+ const {fields,greetings,header}=c.od;
+ const entries=[{name:'01_APD.txt',text:fields.apd}];
+ for(const [k,n] of [['ed','02_ED'],['scenario','03_Scenario'],['intro','04_Intro'],['notes','06_Notes']])if(fields[k])entries.push({name:n+'.txt',text:fields[k]});
+ for(const [index,g] of greetings.entries()){
+  const language=(g.language||'default').toLowerCase().replace(/_/g,'-').replace(/[^a-z0-9-]/g,'')||'default';
+  entries.push({name:'05_Greeting_'+String(index+1).padStart(4,'0')+'_'+language+'.txt',text:g.text});
+ }
+ if(c.tracker)entries.push({name:'07_State_Tracker.txt',text:JSON.stringify(c.tracker.definition,null,2)});
+ entries.push({name:'mizuki-card-info.json',text:JSON.stringify({sourceId:c.id,header,version:roleVersionNote(c),mes_example:c.cardV2.data.mes_example})});
+ return ODImport.zip(entries);
+}
+
+const workspaceNav=[['chats','≡','聊天'],['characters','📚','我的角色'],['create','＋','创建/导入'],['settings','⚙','设置']];
+let wsReady=false,wsPage='',wsDirty=false,wsRendering=0;
+let wsRoleSort='recent';
+const wsExpanded=new Set(),wsQueries={chats:'',characters:''};
+function wsEl(parent,tag,text,klass){
+ const el=document.createElement(tag);if(text!=null)el.textContent=text;if(klass)el.className=klass;
+ parent.append(el);return el;
+}
+function wsButton(parent,label,action,klass){
+ const b=wsEl(parent,'button',label,klass);b.type='button';b.onclick=()=>runUI(action);return b;
+}
+function wsPath(){return location.hash.replace(/^#\/?/,'')||'chats'}
+async function wsCanLeave(){return !wsDirty||(await siteConfirm('角色卡还有未保存的修改。放弃修改并离开？'))}
+// P9-B1：从错误框点“去设置”时记下当前对话。设置页顶部给一个返回按钮；还没发过消息的新对话在这段时间里不丢。
+let settingsReturnChatV030=null;
+async function wsGo(path){
+ if(path===wsPage)return;
+ if(!idle()||!(await wsCanLeave()))return;
+ await flushEdits();wsDirty=false;
+ if(wsPath()!==path)history.pushState(null,'','#/'+path);
+ await wsRender();
+}
+function wsChatSelected(id){
+ if(!wsReady)return;
+ const path='chat/'+encodeURIComponent(id);
+ if(wsPath()!==path)history.pushState(null,'','#/'+path);
+ if(wsPage!==path){wsDirty=false;wsShowChat(path)}
+}
+function wsShell(path,chat=false){
+ if(chat&&(homeVisible||!String(wsPage||'').startsWith('chat/')))globalThis.__mizukiPinRearmV0281=true;wsPage=path;$('app').dataset.wsPage=chat?'chat':path.split('/')[0];
+ $('wsPage').hidden=chat||path==='settings';$('wsChatHead').hidden=!chat;
+ $('wsSettingsPage').hidden=path!=='settings';
+ for(const btn of $('wsNavItems').children){
+  if(btn.dataset.path===(path.split('/')[0]==='character'?'characters':path.split('/')[0])||(chat&&btn.dataset.path==='chats'))btn.setAttribute('aria-current','page');
+  else btn.removeAttribute('aria-current');
+ }
+ renderAssemblyReturn(path);
+ for(const id of ['wsChatOptions','chatWorldDialog'])if($(id).open)$(id).close();
+}
+function wsShowChat(path){
+ wsShell(path,true);setHome(false);wsChatTitle();void renderCompanionChatNotice().catch(()=>{});
+}
+function wsChatTitle(){
+ if(wsReady&&currentChat){$('wsChatTitle').textContent=currentChat.title||'未命名对话';if($('wsMobileChatTitle'))$('wsMobileChatTitle').textContent=$('wsChatTitle').textContent;SlothCloud.renderChatStorage($('wsChatStorage'),currentChat,'title')}
+}
+function wsSearch(container,page,render){
+ const field=wsEl(container,'input',null,'ws-search');field.type='search';field.placeholder=page==='chats'?'搜索标题、角色或最后一句':'搜索角色';
+ field.setAttribute('aria-label',field.placeholder);field.value=wsQueries[page];
+ field.oninput=()=>{wsQueries[page]=field.value;render()};
+}
+const wsMatch=(needle,...values)=>values.some(value=>String(value||'').toLowerCase().includes(needle));
+function wsChatRow(parent,c){
+ const row=wsEl(parent,'div',null,'ws-row ws-subrow');const title=wsButton(row,(c.forkedFrom?'→ ':'')+(c.sourceTranscript?'导入原文 · '+c.title:c.companion&&!c.titleSet?companionChatTitle(c.createdAt):c.title||'未命名对话'),()=>wsGo('chat/'+encodeURIComponent(c.id)),'ws-row-main');
+ wsEl(title,'small',c.preview||'');wsEl(row,'time',fmtWhen(c.lastAt||c.updatedAt));
+ renderCompanionKindSelect(row,c);
+ SlothCloud.renderChatStorage(row,c,'row');
+ renderChatRowActions(row,c);SlothCloud.renderMissingChatAction(row,c);
+}
+function wsGroups(target,all){
+ target.replaceChildren();
+ const q=wsQueries.chats.trim().toLowerCase(),groups=new Map(),ids=new Map(characters.map(c=>[c.id,c]));
+ for(const c of all){
+  const id=c.characterId||'mizuki',role=ids.get(id);
+  if(!wsMatch(q,c.title,c.preview,role?.name,role?.displayName))continue;
+  if(!groups.has(id))groups.set(id,[]);
+  groups.get(id).push(c);
+ }
+ const removed=new Map();
+ for(const [id,list] of groups){
+  const role=ids.get(id),name=role?.displayName||role?.name||SlothCloud.missingRoleName(list[0],id,'角色');
+  if(role?.roleArchived){removed.set(role,list);continue;}
+  const entry=wsEl(target,'article',null,'ws-chat-group'),row=wsEl(entry,'div',null,'ws-row');
+  const pick=wsButton(row,'',()=>wsGo('chat/'+encodeURIComponent(list[0].id)),'ws-row-main ws-identity');
+  avatarInto(wsEl(pick,'span',null,'avatar'),role);const label=wsEl(pick,'span');
+  if(role)roleSourceBadgeV028(label,role);
+  wsEl(label,'strong',name);wsEl(label,'small',list[0].preview||list[0].title);
+  wsEl(row,'time',fmtWhen(list[0].lastAt||list[0].updatedAt));
+  const items=wsEl(entry,'div',null,'ws-sublist');
+  if(list.length>1){
+   items.hidden=!wsExpanded.has(id);
+   const toggle=wsEl(row,'button','▾ '+list.length);toggle.type='button';toggle.setAttribute('aria-label','展开 '+name+' 的对话');
+   toggle.setAttribute('aria-expanded',String(!items.hidden));
+   toggle.onclick=()=>{items.hidden=!items.hidden;toggle.setAttribute('aria-expanded',String(!items.hidden));if(items.hidden)wsExpanded.delete(id);else wsExpanded.add(id)};
+   for(const c of list)wsChatRow(items,c);
+  }else{renderCompanionKindSelect(row,list[0]);renderChatRowActions(row,list[0]);SlothCloud.renderChatStorage(row,list[0],'group');}
+  SlothCloud.renderMissingChatAction(row,list[0]);
+  renderCompanionBatch(items,list);
+ }
+ renderRemovedRoleChats(target,removed);
+ if(!groups.size){
+  wsEl(target,'p',q?'没有符合搜索条件的对话。':'去“我的角色”选一个角色开始聊天。','help');
+  if(!q){wsButton(target,'我的角色',()=>wsGo('characters'));wsButton(target,'导入以前的聊天',openImportChat)}
+ }
+}
+function wsNewChatPick(){
+ const select=$('wsChatRole');select.replaceChildren();
+ for(const c of characters.filter(c=>!c.roleArchived))select.add(new Option(c.displayName||c.name,c.id));
+ SlothCloud.appendRemoteRoleOptions(select);
+ if(currentCharacter&&!currentCharacter.roleArchived)select.value=currentCharacter.id;
+ if(!select.options.length){wsGo('create');return}
+ $('wsChatPick').showModal();
+}
+async function wsNewChat(id,previous){
+ id=await SlothCloud.resolveNewRoleId(id);
+ if(!idle()||!(await wsCanLeave()))return;
+ const role=await db.getCharacter(id);if(!role)throw appError('找不到角色。');
+ const greetings=roleGreetings(role),greetingIndex=await greetingChoice(greetings,role);
+ if(greetingIndex===null)return;
+ await flushEdits();discardDraft();wsDirty=false;
+ currentChat=null;currentCharacter=role;
+ await createChat({draft:true,greetings,greetingIndex,previous});
+}
+function wsRoleActions(parent,c){
+ const menu=wsEl(parent,'details',null,'ws-role-more');wsEl(menu,'summary','更多');
+ wsButton(menu,'合并到……',()=>openRoleMergeV028(c));
+ wsButton(menu,'酒馆兼容',()=>wsGo(tavernRolePathV027(c)));
+ wsButton(menu,'导出 Chub V2 JSON',()=>exportCharacter(c));
+ wsButton(menu,'复制为新角色',async()=>{
+  const copy={...clone(c),id:uid(),name:c.name,copyOfV028:c.id,builtIn:false,avatar:c.avatar,cardVersion:1,versionSource:'复制',sourceId:c.id,createdAt:iso()};
+  copy.displayName=c.displayName||copy.name;
+  if(c.builtIn&&!c.od&&roleOD(c))copy.od=roleOD(c);
+  if(copy.od){copy.od.header.name=copy.name;copy.cardV2=ODImport.toV2(copy.od,copy.tracker?.definition||null,copy.cardV2)}
+  else copy.cardV2.data.name=copy.name;
+  await db.putRoleVersion(copy,roleHistoryKey(copy.id),[roleInitial(copy,'复制')]);await reloadCharacters();await wsGo('character/'+encodeURIComponent(copy.id));
+ });
+ if(tavernHasV025('A')||tavernHasV025('E'))wsButton(menu,'查看变量',()=>tavernViewVariablesV025(c));
+ wsButton(menu,'删除角色',()=>archiveRoleV023(c),'danger');
+}
+function wsRoleGrid(target,all){
+ target.replaceChildren();const q=wsQueries.characters.trim().toLowerCase();
+ const counts=new Map(),latest=new Map();
+ for(const c of all){
+  counts.set(c.characterId,(counts.get(c.characterId)||0)+1);
+  if(!latest.has(c.characterId))latest.set(c.characterId,c.lastAt||c.updatedAt||'');
+ }
+ const name=(a,b)=>(a.displayName||a.name).localeCompare(b.displayName||b.name,'zh-CN')||a.id.localeCompare(b.id);
+ const recent=c=>latest.get(c.id)||c.updatedAt||c.createdAt||'';
+ const filtered=characters.filter(c=>!c.roleArchived&&wsMatch(q,c.name,c.displayName,c.intro));
+ filtered.sort((a,b)=>wsRoleSort==='recent'?(recent(b).localeCompare(recent(a))||name(a,b)):name(a,b));
+ for(const c of filtered){
+  const item=wsEl(target,'article',null,'ws-role-card');
+  const main=wsButton(item,'',()=>wsGo('character/'+encodeURIComponent(c.id)),'ws-card-main');
+  avatarInto(wsEl(main,'span',null,'avatar'),c);wsEl(main,'strong',c.displayName||c.name);wsEl(main,'small',c.mode==='companion'?'长期陪伴':'故事 / 角色扮演','ws-mode-badge');roleIntro(main,c.intro);wsEl(main,'small',(counts.get(c.id)||0)+' 段对话');
+  SlothCloud.renderRoleStorageBadge(main,c,'grid');
+  roleSourceBadgeV028(main,c);
+  SlothCloud.renderRoleStorageBadge(main,c,'origin');
+  wsButton(item,'开始新对话',()=>wsNewChat(c.id),'role-start');wsRoleActions(item,c);
+ }
+ SlothCloud.appendRemoteRoleStubs(target);
+ if(!target.children.length)wsEl(target,'p','没有符合条件的角色。','help');
+}
+async function wsSelectRoleAfterImport(id,message='导入完成'){await wsGo('character/'+encodeURIComponent(id));showToast(message)}
+function wsStartOD(target=null,purpose=''){roleImportTarget=target;nextImportPurpose=purpose;openODImport()}
+function wsStartV2(target=null,purpose=''){roleImportTarget=target;nextImportPurpose=purpose;$('characterFile').click()}
+async function withRoleLifecycleV035(id,task){
+ return navigator.locks?navigator.locks.request('role-lifecycle:v035:'+id,task):task();
+}
+async function roleLifecycleExpectedV035(role){
+ const old=await db.getMeta('role-lifecycle:v035:'+role.id);
+ return {archived:role.roleArchived,token:old?.token||null};
+}
+async function archiveLocalRoleV035(role,expected,requiredBinding=null){
+ const draft=RoleDraftC6.open(role),generation=draft.generation;
+ if(draft.busy)throw appError('角色正在保存，请稍后重试。');
+ if((RoleDraftC6.dirty(draft)||draft.note)&&
+    !await siteConfirm('这个角色还有未保存的修改。放弃修改并移入回收站？','删除角色','放弃并移除'))return false;
+ const binding=async(meta,id)=>{
+  const links=await SlothCloud.roleLifecycleBindings(meta,id);
+  if(requiredBinding&&!links.some(link=>RoleFieldsC1.stable(link)===RoleFieldsC1.stable(requiredBinding)))
+   throw appError('角色关联已改变，请重新打开。');
+  return links;
+ };
+ await withRoleLifecycleV035(role.id,()=>db.changeRoleLifecycleV035(role.id,'archive',expected,binding,()=>{
+  RoleDraftC6.check(draft);
+  if(draft.busy||draft.generation!==generation)throw appError('草稿已改变，请重新确认。');
+ }));
+ RoleDraftC6.close(draft);await SlothCloud.afterArchiveRole(role.id);return true;
+}
+async function restoreLocalRoleV035(role){
+ const expected=await roleLifecycleExpectedV035(role);
+ const record=await withRoleLifecycleV035(role.id,()=>db.changeRoleLifecycleV035(role.id,'restore',expected,(meta,id)=>SlothCloud.roleLifecycleBindings(meta,id),()=>{}));
+ await reloadCharacters();
+ // 返工 1：恢复后的关联核对还没通过时返回 'waiting'（仍是真值），调用方据此不再用自己的提示盖掉这一句。
+ if(record.bindings.length&&!await SlothCloud.checkRestoredRole(record)){showToast('本机已恢复，等待核对');return 'waiting'}
+ return true;
+}
+async function wsRolePage(root,c,tab,all,draft=null){
+ if(draft&&draft.id!==c.id)throw Error('草稿角色不匹配');
+ RoleEditorsC6.attach(root,draft);
+ // v0.25: RP compatibility also has a prompt assembly view.
+ if(tab==='memory'&&c.mode!=='companion')tab='overview';
+ if(draft){c=await db.getCharacter(draft.id);if(!c)throw Error('找不到这张角色卡。');}
+ else c=await diceMigrate(c);
+ if(tab==='world')tab='tools';
+ const roleTabs=SlothCloud.roleTabs(ROLE_TABS);
+ if(tab==='publish'&&!roleTabs.some(([key])=>key===tab))tab='overview';
+ const history=draft?(await db.getMeta(roleHistoryKey(c.id))||[roleInitial(c)]):await roleHistory(c),base='character/'+encodeURIComponent(c.id);
+ if(currentChat?.characterId!==c.id)currentChat=null;
+ currentCharacter=c;renderCharacterSettings();if(draft)RoleEditorsC6.bindHeader(draft);
+ const top=wsEl(root,'header',null,'ws-role-header');
+ const avatar=tab==='overview'?wsButton(top,'',()=>RoleEditorsC6.pickAvatar(draft),'role-avatar-button'):top;
+ if(tab==='overview')avatar.setAttribute('aria-label','更换头像');
+ avatarInto(wsEl(avatar,'span',null,'avatar'),c);
+ const labels=wsEl(top,'div');wsEl(labels,'h1',c.displayName||c.name);wsEl(labels,'p','第 '+history.at(-1).number+' 版 · '+fmtWhen(c.updatedAt||history.at(-1).at),'help');
+ roleSourceBadgeV028(labels,c);
+ if(c.mode==='companion')await renderCompanionPersonaNotice(root,c);
+ const tabs=wsEl(root,'div',null,'ws-tabs');
+ for(const [key,label] of roleTabs){
+  if(key==='compat'&&!tavernRoleVisibleV027(c))continue;
+  if(key==='memory'&&c.mode!=='companion')continue;
+   // Assembly is available in both modes.
+ if((key==='tools'||key==='tracker')&&c.mode==='companion')continue;
+  const b=wsButton(tabs,key==='card'&&c.mode==='companion'?'基础人设':label,()=>wsGo(base+(key==='overview'?'':'/'+key)));if(key===tab)b.setAttribute('aria-current','page');
+ }
+ const compatMore=wsEl(top,'details',null,'ws-role-more');
+ wsEl(compatMore,'summary','更多');
+ wsButton(compatMore,'酒馆兼容',()=>wsGo(tavernRolePathV027(c)));
+ const body=wsEl(root,'section',null,'ws-role-body');
+ wsEl(body,'p',roleTabs.find(row=>row[0]===tab)?.[2]||ROLE_TABS[0][2],'help');
+ if(c.cardImportReport&&(tab==='overview'||tab==='transfer'))wsButton(body,'查看酒馆卡导入报告',()=>showCardImportReportV024(c.cardImportReport,c));
+ if(tab==='card'||tab==='overview')renderRoleMode(body,c);
+ if(tab==='memory'&&c.mode==='companion')await renderCompanionArchive(body,c);
+ else if(tab==='compat')tavernRenderRoleTabV027(body,c);
+ else if(tab==='assembly'){if(c.mode==='companion')await renderCompanionAssembly(body,c);else await tavernRenderAssemblyV025(body,c);}
+ else if(tab==='card'){if(c.mode==='companion')await renderRolePersonaDraft(body,c);renderRoleVoice(body,c,draft);renderPhotoAppearance(body,c,draft);roleEditor(body,c,draft);}
+ else if(tab==='history')roleHistoryView(body,c,history);
+ else if(tab==='supplement'){roleSupplementTab(body,draft);if(!draft)renderWorldBookActions(body,c);renderReferenceSettings(body,c,draft);}
+ else if(tab==='tracker')roleTrackerTab(body,c);
+ else if(tab==='tools'){
+  const grid=wsEl(body,'div',null,'dice-role-grid'),world=wsEl(grid,'section'),items=wsEl(grid,'section');
+  diceEditRole(items,c,await db.getMeta(diceDraftKey(c.id)),world);
+ }
+  else if(tab==='transfer'){
+  wsButton(body,'导入更新 · OD 包',()=>wsStartOD(c.id));
+  wsButton(body,'导入更新 · Chub V2 JSON / PNG',()=>wsStartV2(c.id));
+  wsButton(body,'导出 Chub V2 JSON',()=>exportCharacter(c));
+  if(c.od){
+   wsButton(body,'导出 OD 原始文件',()=>exportOD(true));
+   wsButton(body,'导出 OD 当前版本',()=>exportOD(false));
+  }
+  }else if(!await SlothCloud.renderRoleTab(body,c,tab)){
+   if(SlothCloud.available())SlothCloud.renderRoleStorageBadge(body,c,'overview');
+   else wsEl(body,'small','本地','tag');
+  if(c.intro)wsEl(body,'p',c.intro);
+  for(const item of c.worldBookImports||[])wsButton(body,'世界书报告 · '+item.name,()=>worldBookReport({...item,added:(c.lore||[]).filter(e=>safe(e.id).startsWith('world:'+item.token+':')).length}));
+
+  if(c.roleArchived)wsButton(body,'恢复到角色库',async()=>{await restoreLocalRoleV035(c);await wsRender()});
+  wsButton(body,'开始新对话',()=>wsNewChat(c.id),'primary');
+  wsEl(body,'h2','对话');
+  const chats=all.filter(ch=>ch.characterId===c.id);
+  if(!chats.length)wsEl(body,'p','还没有对话。','help');
+  renderCompanionBatch(body,chats);
+  for(const chat of chats)wsChatRow(body,chat);
+ }
+}
+// P9-B10：设置里“备份与恢复”的红色按钮移的是最近打开的那段对话。按钮上写明是哪个角色的哪段对话；没有这样的对话时不显示。
+function settingsArchiveLabelV030(){
+ const button=$('deleteChat');if(!button)return;
+ const chat=currentChat&&!isDraft(currentChat)?currentChat:null;button.hidden=!chat;
+ if(!chat){button.textContent='移入回收站';return}
+ const short=(text,max)=>{const all=Array.from(safe(text).trim());return all.length>max?all.slice(0,max).join('')+'…':all.join('')};
+ const role=characters.find(c=>c.id===chat.characterId),name=short(role?.displayName||role?.name||'',16),title=short(chat.title||'未命名对话',20);
+ button.textContent='把对话「'+(name?name+' · ':'')+title+'」移入回收站';
+}
+async function wsSettings(){
+ renderSettings();settingsGroupsV024();$('settingsError').hidden=true;refreshStorageInfo().catch(()=>{});
+ settingsArchiveLabelV030();
+ SlothCloud.renderWorkspaceSettings($('wsSiteSettings'));
+ document.querySelectorAll('.settings-return-v030').forEach(button=>button.remove());
+ if(settingsReturnChatV030&&currentChat?.id===settingsReturnChatV030){const id=settingsReturnChatV030;$('wsSettingsPage').prepend(wsButton($('wsSettingsPage'),'← 回到刚才的对话',()=>wsGo('chat/'+encodeURIComponent(id)),'assembly-return settings-return-v030'))}
+}
+async function wsRender(){
+ const seq=++wsRendering,path=wsPath(),[route,id,tab]=path.split('/');
+ if(route==='chat'){
+  if(!id)return wsReplaceHome();
+  settingsReturnChatV030=null;
+  try{const key=decodeURIComponent(id);if(currentChat?.id!==key)await selectChat(key);else wsShowChat(path);return}
+  catch{showToast('这段对话已移入回收站或不可用。');return wsReplaceHome()}
+ }
+ if(route!=='settings'||currentChat?.id!==settingsReturnChatV030)settingsReturnChatV030=null;
+ if(!settingsReturnChatV030)discardDraft();
+ const root=$('wsPage'),all=route==='chats'?await cleanedChatList():await db.listChats();
+ if(seq!==wsRendering||path!==wsPath())return;
+ rolePanels();
+ if($('characterPanel').parentNode!==$('wsParking'))$('wsParking').append($('characterPanel'));
+ root.replaceChildren();wsShell(path);setHome(true);
+ if(route==='settings'){await wsSettings();return}
+ if(route==='chats'&&!loading)setTimeout(scheduleRPChapters,500);
+ if(route==='chats'){
+  wsEl(root,'h1','聊天');const bar=wsEl(root,'div',null,'ws-toolbar'),target=wsEl(root,'div',null,'ws-groups');
+  wsSearch(bar,'chats',()=>wsGroups(target,all));wsButton(bar,'新建对话',wsNewChatPick,'primary');wsGroups(target,all);
+  void renderOnboardingV024(root,all).catch(()=>{});
+  wsButton(wsEl(root,'div',null,'actions'),'回收站',showRecovery);
+ }else if(route==='characters'){
+  wsEl(root,'h1','我的角色');const bar=wsEl(root,'div',null,'ws-toolbar');
+  if(await SlothCloud.renderRoleDirectory(root,bar,all))return;
+  const grid=wsEl(root,'div',null,'ws-role-grid');wsSearch(bar,'characters',()=>wsRoleGrid(grid,all));
+  const sort=wsEl(bar,'select');sort.setAttribute('aria-label','角色排序');sort.add(new Option('最近','recent'));sort.add(new Option('名字','name'));
+  sort.value=wsRoleSort;sort.onchange=()=>{wsRoleSort=sort.value;wsRoleGrid(grid,all)};
+  wsRoleGrid(grid,all);
+ }else if(route==='character'){
+  let c;try{c=await db.getCharacter(decodeURIComponent(id))}catch{}
+  if(c)await wsRolePage(root,c,tab||'overview',all);else await wsReplaceHome();
+ }else if(route==='create'){
+  renderCreationV023(root);
+ }else if(!await SlothCloud.renderExtraRoute(root,route))await wsReplaceHome();
+}
+async function wsReplaceHome(){history.replaceState(null,'','#/chats');await wsRender()}
+function wsDataChanged(){
+ wsChatTitle();
+ if(wsReady&&wsPage.startsWith('chat/')&&!currentChat){wsReplaceHome().catch(showError);return}
+ if(wsReady&&wsPage==='chats'&&$('wsPage').querySelector('.ws-groups')){
+  const host=$('wsPage').querySelector('.ws-groups');
+  cleanedChatList().then(all=>{if(host.isConnected)wsGroups(host,all)}).catch(showError);
+ }
+}
+async function wsInit(){
+ const nav=$('wsNavItems'),config=SlothCloud.extendNav(workspaceNav);
+ for(const [path,icon,name] of config){
+  const b=wsButton(nav,'',()=>wsGo(path));b.dataset.path=path;wsEl(b,'span',icon).setAttribute('aria-hidden','true');wsEl(b,'span',name);
+ }
+ SlothCloud.mountWorkspace({nav:$('wsNav')});
+ const settings=$('settingsDialog').querySelector('.dialog-body');
+ $('wsSettingsPage').append(settings);
+ releaseVersion($('wsSettingsPage'));releaseVersion($('wsNav'));
+ renderCompanionPromptFuture($('auxModel').closest('section')||$('auxModel').closest('label').parentElement); 
+ SlothCloud.placeWorkspaceSettings({host:$('wsSiteSettings')});
+ const options=$('wsChatOptions').querySelector('.dialog-body');
+ const mobileTitle=wsEl(options,'p','','help');mobileTitle.id='wsMobileChatTitle';
+ const chapters=wsButton(options,'章节',()=>{$('wsChatOptions').close();renderRPChapters(currentChat);});
+ chapters.id='rpChaptersOpen';
+ const without=wsEl(options,'label','不包含原图（保留缩略图，文件更小）','check');
+ const withoutImages=wsEl(without,'input');withoutImages.type='checkbox';withoutImages.id='backupOneWithoutImages';without.prepend(withoutImages);
+ const preview=wsButton(options,'预览本轮请求',()=>openCompanionRequestPreview());
+ preview.id='wsCompanionPreview';preview.hidden=true;
+ const continuation=wsButton(options,'从这里接着聊',continueCompanionChat);
+ continuation.id='wsContinueCompanion';continuation.hidden=true;
+ $('sourceContinue').onclick=()=>runUI(continueCompanionChat);
+ SlothCloud.bindCapacityAction($('cloudCapacityAction'));
+ $('sourceNewChat').onclick=()=>runUI(()=>wsNewChat(currentChat.characterId));
+ options.append($('memoryPanel'),$('personaOverride').closest('label'),$('chatPersonaFields'),$('saveChatPersona'),$('exportOne'),$('exportJsonl'));
+ splitChatMenuV024(options);
+ $('chatWorldBody').prepend($('worldOptions'));
+ $('wsParking').append($('characterPanel'));
+ for(const id of ['characterIntro','importCharacter','settingsODImport','odCharacterFields','setAvatar','exportCard','exportODOriginal','exportODCurrent']){
+  const el=$(id);(id==='characterIntro'?el.closest('label'):el).hidden=true;
+ }
+ $('wsOptionsOpen').onclick=()=>{$('wsCompanionPreview').hidden=!currentChat?.companion||!!currentChat?.sourceTranscript;$('wsContinueCompanion').hidden=!currentChat?.companion||isDraft(currentChat);renderCompanionChatKindOptions();$('wsChatOptions').querySelector('.menu-more-v024').open=false;$('wsChatOptions').showModal();$('rpChaptersOpen').hidden=isDraft(currentChat)||!!currentChat.companion||!!currentChat.sourceTranscript;renderMemory();renderPersona();$('chatWorldOpen').hidden=!worldTable()||isDraft(currentChat)||currentChat.sourceTranscript;for(const id of ['wsChatFork','exportOne','exportJsonl','memoryPanel','cacheBreakdownOpen'])$(id).hidden=isDraft(currentChat)||(id==='memoryPanel'&&!!currentChat.companion)||(id==='wsChatFork'&&!!currentChat.sourceTranscript)};
+ $('wsChatOptions').addEventListener('close',()=>{if(memoTimer||summaryTimer)flushEdits().catch(showError)});
+ $('chatWorldOpen').onclick=()=>runUI(showChatWorld);
+ $('wsChatBack').onclick=()=>runUI(()=>wsGo('chats'));
+ $('wsChatTitle').onclick=()=>runUI(()=>{if(!isDraft(currentChat))return renameChat(currentChat.id)});
+ SlothCloud.bindChatStorage($('wsChatStorage'));
+ $('wsChatFork').onclick=()=>runUI(async()=>{if(currentChat?.messages.length)await forkAt(currentChat.messages.at(-1).id)});
+ $('wsChatArchive').onclick=()=>runUI(archiveCurrent);
+ $('wsPickApply').onclick=()=>runUI(async()=>{const id=$('wsChatRole').value;$('wsChatPick').close();await wsNewChat(id)});
+ $('chooseCharacter').title='打开角色主页';
+ $('chooseCharacter').onclick=()=>runUI(()=>wsGo('character/'+encodeURIComponent(currentCharacter.id)));
+ document.addEventListener('change',e=>{if(['worldProvider','provider','model','auxModel','trackerModel','worldModel','webHelperPreset'].includes(e.target.id))refreshModelFallbackLabelsV024();});
+ $('settingsBtn').hidden=true;
+ worldBind();diceBind();
+ if(typeof ResizeObserver==='function'){
+  const composer=$('composerWrap');
+  new ResizeObserver(()=>document.body.style.setProperty('--mz-composer-height',composer.getBoundingClientRect().height+'px')).observe(composer);
+ }
+ SlothCloud.mountWorkspace({onStatus:wsChatTitle});
+ window.addEventListener('hashchange',async()=>{
+  if(!idle()||!(await wsCanLeave())){history.replaceState(null,'','#/'+wsPage);return}
+  wsDirty=false;runUI(async()=>{await flushEdits();await wsRender()});
+ });
+ window.addEventListener('beforeunload',e=>{if(wsDirty){e.preventDefault();e.returnValue=''}});
+ wsReady=true;
+ if(!location.hash)history.replaceState(null,'','#/chats');
+ await wsRender();
+ if(currentChat&&wsPage.startsWith('chat/'))diceResume(currentChat,currentCharacter);
+}
+

@@ -1,0 +1,17 @@
+# Trusted loader only. The main app keeps its normal model and sync networking.
+/sandbox-v026
+  Connection-Allowlist: ()
+  X-DNS-Prefetch-Control: off
+  Cross-Origin-Resource-Policy: cross-origin
+  Content-Type: text/html; charset=utf-8
+  Cache-Control: private, no-store
+  Referrer-Policy: no-referrer
+  X-Content-Type-Options: nosniff
+/sandbox-v026.html
+  Connection-Allowlist: ()
+  X-DNS-Prefetch-Control: off
+  Cross-Origin-Resource-Policy: cross-origin
+  Content-Type: text/html; charset=utf-8
+  Cache-Control: private, no-store
+  Referrer-Policy: no-referrer
+  X-Content-Type-Options: nosniff

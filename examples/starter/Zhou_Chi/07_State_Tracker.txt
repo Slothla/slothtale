@@ -1,0 +1,43 @@
+{
+  "ourdreamTracker": 1,
+  "fields": [
+    {
+      "key": "time",
+      "type": "text",
+      "label": "Time",
+      "initial": "2026-12-05 (Saturday) 23:30",
+      "maxLength": 40,
+      "visible": true,
+      "guidance": "Current in-story date and time in the exact format `YYYY-MM-DD (Weekday) HH:MM` (24-hour clock). Replies do not print the clock; judge elapsed time from what actually happened in the scene.\n1. Advance only by the time actually spent in the latest exchange. Ordinary conversation or a brief interaction takes a few minutes (typically 2 to 10 minutes), not half an hour. Advance by an hour or more only when the scene itself spans it (a full meal, a commute, sleep) or when the user explicitly skips time.\n2. When the clock crosses midnight, advance the date and weekday together so the weekday always matches the date.\n3. Never move time backward, and never jump ahead unless the user or story clearly skips time."
+    },
+    {
+      "key": "stay",
+      "type": "text",
+      "label": "Stay",
+      "initial": "GUEST · leave ~2026-12-19",
+      "maxLength": 45,
+      "visible": true,
+      "guidance": "Route-bound field for Zhou Chi's current living arrangement with {{user}}. Use exactly one of three forms: `GUEST · leave ~YYYY-MM-DD`, `EXTENDED · leave ~YYYY-MM-DD`, or `MOVED_OUT`.\n1. If the active Scenario does not contain `[Active External: Zhou Chi] Stay`, preserve this field unchanged and do not infer anything from unrelated living arrangements.\n2. When active, change this field only when the latest exchange actually establishes a change in living arrangement.\n3. If repairs are delayed or they agree he will stay longer, switch to `EXTENDED · leave ~DATE` (or update only the date if already GUEST/EXTENDED).\n4. Switch to `MOVED_OUT` only when the scene actually shows him moving back to his own place or handing back the spare key.\n5. If he moves back in later, switch back to `GUEST · leave ~DATE` (or `EXTENDED · leave ~DATE`).\n6. Never switch to `MOVED_OUT` merely because the expected date has passed."
+    },
+    {
+      "key": "arc",
+      "type": "text",
+      "label": "Arc",
+      "initial": "S0 · 0/3 · last NONE",
+      "maxLength": 40,
+      "visible": true,
+      "guidance": "Monotonic 4-stage emotional progression with a strict once-per-day cap. Format: `S0 · N/3 · last YYYY-MM-DD`, `S1 · N/4 · last YYYY-MM-DD`, `S2 · N/5 · last YYYY-MM-DD`, or `S3 · MAX · last YYYY-MM-DD` (use `last NONE` before the first increment).\n1. Stages never decrease and counts never go down. Once at `S3 · MAX`, keep it unchanged.\n2. Daily cap: compare the current `Time` date (`YYYY-MM-DD`) with `last`. If they are the same calendar date, do NOT increment; carry the previous value unchanged.\n3. Increment N by exactly 1 ONLY when the user's latest input is clearly responding to a genuine visible slip, personal candor, or unguarded detail Zhou Chi had already shown before that user message, AND the user engages with that moment warmly, honestly, or stays with it rather than brushing past it.\n4. Echo guard: a new slip or warmer behavior generated in Zhou Chi's current reply is NOT evidence for the same update. Zhou Chi saying or acting as if the relationship advanced never advances it by itself. Routine polite chat, compliments, ordinary favors, time skips, or scene intensity do NOT count.\n5. When incrementing, set `last` to the current `Time` date. If N reaches the current stage's threshold (3 for S0, 4 for S1, 5 for S2), promote immediately to the next stage with count 0 (for S2->S3, write `S3 · MAX · last DATE`). Never advance more than one stage in a single turn."
+    },
+    {
+      "key": "on_mind",
+      "type": "text",
+      "label": "On Mind",
+      "initial": "The unfamiliar umbrella by the door",
+      "maxLength": 150,
+      "visible": true,
+      "guidance": "Up to two brief, concrete everyday details currently lingering in Zhou Chi's mind, separated by `; `, or `NONE`.\n1. Record only specific, observable details established in play that quietly stick with him (such as an unfamiliar object, an unfinished remark, or a promise left hanging). Never write abstract scores, emotion meters, debt/accounting phrases, or inferred user thoughts.\n2. A detail must be grounded in established user/world facts. Zhou Chi's generated speculation or interpretation is not enough to create a new stored fact.\n3. Keep an existing item until the scene genuinely talks it through, explains it, or resolves it; then remove it.\n4. Add a new item only when a fresh concrete detail clearly catches his quiet attention in the latest exchange. If two items are already stored and a newer one clearly displaces the older one, replace the older item.\n5. If no concrete detail is lingering, write `NONE`."
+    }
+  ],
+  "instructions": "- Preserve every field's value unless a listed rule explicitly changes it.\n- Settle Time first so Arc can check the current calendar date against its `last` date.\n- Arc is strictly monotonic and may increment at most once per in-story calendar date; never use Zhou Chi's current generated reply as evidence for the same increment.\n- Stay is route-bound and changes only when its active Scenario establishes a move-out, extension, or return.\n- On Mind tracks concrete established scene details, never abstract numerical scores, model speculation, or inferred user thoughts.",
+  "userEditable": true
+}

@@ -1,0 +1,53 @@
+{
+  "version": 1,
+  "plugins": [
+    {
+      "id": "jquery",
+      "name": "jQuery",
+      "version": "3.7.1",
+      "mizukiApi": 1,
+      "description": "jQuery 3.7.1 完整离线 MIT 发行文件，仅在用户启用的沙箱内执行。",
+      "license": "MIT",
+      "provides": [
+        "jquery",
+        "$"
+      ],
+      "file": "jquery-3.7.1.js",
+      "sha256": "f98eacdf812e8548fc0a6abe145bc605d21f49933e1c600a8288437f1200a9ea",
+      "bytes": 87802
+    },
+    {
+      "id": "lodash",
+      "name": "Lodash",
+      "version": "4.18.1",
+      "mizukiApi": 1,
+      "description": "Lodash 4.18.1 完整离线 MIT 发行文件，仅在用户启用的沙箱内执行。",
+      "license": "MIT",
+      "provides": [
+        "lodash",
+        "_"
+      ],
+      "file": "lodash-4.18.1.js",
+      "sha256": "d7a5bd22e185d17d548d7a31757de59a702d3c780bdd3b9680e45f60a384f4e2",
+      "bytes": 73505
+    },
+    {
+      "id": "mizuki-tavern-helper",
+      "name": "Mizuki 酒馆助手兼容层",
+      "version": "0.28.1",
+      "mizukiApi": 1,
+      "description": "独立实现的同步读取镜像与异步写入兼容子集；原生 MVU、同卡共享对象仍受沙箱权限检查。",
+      "license": "MIT",
+      "provides": [
+        "tavern-helper"
+      ],
+      "requires": [
+        "jquery",
+        "lodash"
+      ],
+      "file": "mizuki-tavern-helper.js",
+      "sha256": "313ae40f0d12300d3f81f4907cb160443fbde33eeeb07c923e48f5b0da153e1d",
+      "bytes": 34723
+    }
+  ]
+}

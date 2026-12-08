@@ -1,0 +1,171 @@
+const UI_FEATURES_V028={"B": true, "D": true, "F": true, "G": true};
+/* v0.28 presentation layer. The request builders and archived card text stay unchanged. */
+function diagnosticRowsV028(rows){
+ const seen=new Set();return (rows||[]).map(row=>typeof row==='string'?{message:row}:row).filter(row=>{if(!row?.message)return false;const key=JSON.stringify([row.code||'',row.id||row.entryId||'',row.message]);if(seen.has(key))return false;seen.add(key);return true;});
+}
+function diagnosticKeyV028(rows){return JSON.stringify(diagnosticRowsV028(rows).map(row=>[row.code||'',row.id||row.entryId||'',row.message]).sort((a,b)=>JSON.stringify(a).localeCompare(JSON.stringify(b))));}
+function diagnosticSummaryV028(rows){
+ const groups={budget:0,regex:0,other:0};
+ for(const row of diagnosticRowsV028(rows)){if(/regex|正则/.test((row.code||'')+row.message))groups.regex++;else if(row.code==='budget'||/超出.*预算|超过.*上限|未选入/.test(row.message))groups.budget+=Number(row.count)||1;else groups.other++;}
+ return [groups.budget?'世界书有 '+groups.budget+' 条没发送（超出预算）':'',groups.regex?groups.regex+' 个正则被跳过':'',groups.other?groups.other+' 条兼容提示':''].filter(Boolean).join(' · ');
+}
+const diagnosticDismissedV028=new Map();
+function renderDiagnosticsV028(chat,rows=[]){
+ if(!UI_FEATURES_V028.B)return;
+ const banner=$('loreBanner');if(!banner)return;
+ const items=diagnosticRowsV028(rows),key=diagnosticKeyV028(items),chatId=chat?.id||'';
+ banner.dataset.chatIdV028=chatId;banner.dataset.diagnosticKeyV028=key;
+ let dismissed=diagnosticDismissedV028.get(chatId);
+ if(dismissed===undefined){try{dismissed=localStorage.getItem('mizuki-diagnostic-dismiss:'+chatId)||'';}catch{dismissed='';}diagnosticDismissedV028.set(chatId,dismissed);}
+ banner.hidden=!items.length||dismissed===key;banner.replaceChildren();if(banner.hidden)return;
+ const details=wsEl(banner,'details',null,'diagnostic-detail-v028');wsEl(details,'summary',diagnosticSummaryV028(items));
+ for(const item of items)wsEl(details,'p',item.message,'help');
+ wsEl(details,'p','到这张卡的酒馆兼容里调高预算；正则被跳过时，可查看技术明细并检查规则。','help');
+ if(currentCharacter)wsButton(details,'打开酒馆兼容',()=>wsGo(tavernRolePathV027(currentCharacter)));
+ const close=wsButton(banner,'×',()=>{diagnosticDismissedV028.set(chatId,key);try{localStorage.setItem('mizuki-diagnostic-dismiss:'+chatId,key);}catch{}banner.hidden=true;},'diagnostic-close-v028');close.setAttribute('aria-label','关闭这组诊断');
+}
+function renderMessageAvatarV028(icon,m){
+ const persona=personaFor(),avatar=m.role==='user'?(currentChat?.personaOverride?.enabled?currentChat.personaOverride.avatarV028||state.settings.userAvatarV028:state.settings.userAvatarV028):currentCharacter?.avatar;
+ avatarInto(icon,{name:m.role==='user'?persona.name:currentCharacter?.name,avatar});icon.setAttribute('aria-label',m.role==='user'?persona.name:currentCharacter?.name||'角色');
+}
+async function compressPersonaAvatarV028(file){
+ if(!file)return '';
+ if(file.size>15*1024*1024)throw appError('头像太大，请选 15 MB 以内的 PNG、JPG 或 WebP。');
+ if(!['image/png','image/jpeg','image/webp'].includes(file.type))throw appError('请使用 PNG、JPG 或 WebP 头像。');
+ const bitmap=await createImageBitmap(file),ratio=Math.min(1,512/Math.max(bitmap.width,bitmap.height)),canvas=document.createElement('canvas');
+ canvas.width=Math.max(1,Math.round(bitmap.width*ratio));canvas.height=Math.max(1,Math.round(bitmap.height*ratio));canvas.getContext('2d').drawImage(bitmap,0,0,canvas.width,canvas.height);bitmap.close();return canvas.toDataURL('image/png');
+}
+function personaAvatarEditorV028(parent,local=false){
+ if(!parent||parent.querySelector('[data-persona-avatar-v028]'))return;
+ const area=wsEl(parent,'div',null,'persona-avatar-v028');area.dataset.personaAvatarV028='';const preview=wsEl(area,'span',null,'avatar');
+ const read=()=>local?currentChat?.personaOverride?.avatarV028:state.settings.userAvatarV028;
+ const paint=()=>avatarInto(preview,{name:personaFor().name,avatar:read()});paint();area.updateAvatarV028=paint;
+ const pick=wsEl(area,'input');pick.type='file';pick.accept='image/png,image/jpeg,image/webp';pick.hidden=true;
+ pick.onchange=()=>runUI(async()=>{const file=pick.files?.[0];pick.value='';if(!file)return;const chatId=currentChat?.id,avatar=await compressPersonaAvatarV028(file);if(local){if(!currentChat||chatId!==currentChat.id)throw appError('对话已切换，请重新选择头像。');currentChat.personaOverride={...currentChat.personaOverride,avatarV028:avatar};await persistChat();}else{state.settings.userAvatarV028=avatar;await persistSettings();}paint();renderChat();showToast('玩家头像已保存。');});
+ wsButton(area,local?'更换本段头像':'更换头像',()=>pick.click());
+ wsButton(area,'移除头像',async()=>{if(local){if(!currentChat)return;delete currentChat.personaOverride.avatarV028;await persistChat();}else{delete state.settings.userAvatarV028;await persistSettings();}paint();renderChat();});
+ wsEl(area,'small','头像只用于显示，不发送给模型。','help');
+}
+function settingsGroupV028(root,id,label){
+ let group=$(id);if(!group){group=wsEl(root,'details',null,'advanced settings-group-v028');group.id=id;wsEl(group,'summary',label);wsEl(group,'div',null,'advanced-body');}
+ group.classList.add('settings-group-v028');group.dataset.settingGroupV028=label;
+ if(!group.dataset.settingBoundV028){group.dataset.settingBoundV028='true';try{const stored=localStorage.getItem('mizuki-settings-group:'+id);group.open=stored===null?id!=='advancedSettings':stored==='1';}catch{group.open=id!=='advancedSettings';}group.addEventListener('toggle',event=>{if(event.target!==group)return;try{localStorage.setItem('mizuki-settings-group:'+id,group.open?'1':'0');}catch{}});}
+ return group;
+}
+function settingsLayoutV028(){
+ if(!UI_FEATURES_V028.F)return;
+ const root=$('wsSettingsPage')?.querySelector('.dialog-body')||$('settingsDialog')?.querySelector('.dialog-body');if(!root)return;
+ const basic=settingsGroupV028(root,'basicSettingsV028','基础设置'),advanced=settingsGroupV028(root,'advancedSettings','高级设置'),compat=settingsGroupV028(root,'platformSettingsV028','平台兼容'),backup=settingsGroupV028(root,'backupSettingsV028','备份与恢复');
+ advanced.querySelector(':scope > summary').textContent='高级设置';
+ const body=group=>group.querySelector(':scope > .advanced-body'),move=(el,group)=>{if(el&&el!==group&&!group.contains(el))body(group).append(el);};
+ // Keep intact sections and existing element IDs so all save handlers keep their original binding.
+ for(const child of [...root.children]){
+  if(child.classList.contains('settings-group-v028')||['settingsError'].includes(child.id))continue;
+  if(child.matches('section.section'))move(child,child.querySelector('#backupNow')?backup:basic);
+  else if(child.id==='backupPanel'||child.id==='mzSiteSettings')move(child,backup);
+  else if(child.matches('label.check')&&child.querySelector('#showReplyUsage'))move(child,basic);
+ }
+ move($('wsSiteSettings'),backup);move($('tavernHubV027'),compat);
+ if(!$('odSettingsV028')){const od=wsEl(body(compat),'section',null,'section');od.id='odSettingsV028';od.hidden=true;wsEl(od,'h3','OD 导入');wsButton(od,'导入 OD 角色卡',()=>wsStartOD());wsEl(od,'p','导入角色原文和追踪器；当前角色的 OD 字段在角色主页编辑。','help');}
+ for(const id of ['auxModel','webLookupSetting','specialModelSettings'])move(id==='auxModel'?$(id)?.closest('label'):$(id),advanced);
+ for(const id of ['greetingChoice','replyLanguage','streaming','narrativeStyle','autoMemoryInterval','autoMemoryMaxChars'])move($(id)?.closest('label'),basic);
+ for(const id of ['htmlSource','hiddenFieldMode','includeHiddenFields'])move($(id)?.closest('label'),compat);
+ move($('backupInterval')?.closest('label'),backup);
+ for(const label of advanced.querySelectorAll('h3.group-label'))if(['OD 显示与状态','自动记忆与备份'].includes(label.textContent))label.remove();
+ root.append(basic,advanced,compat,backup);
+ if(!$('debugSettingsV028')){const debug=wsEl(body(advanced),'section',null,'section');debug.id='debugSettingsV028';wsEl(debug,'h3','调试');if(typeof showAppearanceLogV028==='function')wsButton(debug,'参考照写入记录',showAppearanceLogV028);}
+ personaAvatarEditorV028($('personaPanel'));personaAvatarEditorV028($('chatPersonaFields'),true);
+}
+const bottomPinV028={chatId:null,active:false,frame:0,installed:false,lastY:0,lastTop:0,userUntil:0};
+function releaseBottomPinV028(){bottomPinV028.active=false;}
+function requestBottomPinV028(){
+ if(!bottomPinV028.active||bottomPinV028.frame)return;
+ bottomPinV028.frame=requestAnimationFrame(()=>{bottomPinV028.frame=0;const sc=$('chatScroll');if(bottomPinV028.active&&sc&&currentChat?.id===bottomPinV028.chatId&&!homeVisible){sc.scrollTop=sc.scrollHeight;bottomPinV028.lastTop=sc.scrollTop;}});
+}
+function installBottomPinV028(){
+ if(!UI_FEATURES_V028.F)return;
+ const sc=$('chatScroll'),content=$('chatContent');if(!sc||!content)return;
+ if(bottomPinV028.chatId!==currentChat?.id||(globalThis.__mizukiPinRearmV0281&&currentChat)){globalThis.__mizukiPinRearmV0281=false;bottomPinV028.userUntil=0;bottomPinV028.chatId=currentChat?.id||null;bottomPinV028.active=!!currentChat;}
+ if(!bottomPinV028.installed){
+  bottomPinV028.installed=true;
+  sc.addEventListener('wheel',event=>{bottomPinV028.userUntil=performance.now()+800;if(event.deltaY<0)releaseBottomPinV028();},{passive:true});
+  sc.addEventListener('touchstart',event=>{bottomPinV028.lastY=event.touches[0]?.clientY||0;bottomPinV028.userUntil=performance.now()+1200;},{passive:true});
+  sc.addEventListener('touchmove',event=>{const y=event.touches[0]?.clientY||0;if(y>bottomPinV028.lastY+3)releaseBottomPinV028();bottomPinV028.lastY=y;},{passive:true});
+  sc.addEventListener('pointerdown',()=>{bottomPinV028.userUntil=performance.now()+1200;},{passive:true});
+  sc.addEventListener('keydown',event=>{if(['ArrowUp','PageUp','Home'].includes(event.key))releaseBottomPinV028();});
+  sc.addEventListener('scroll',()=>{if(performance.now()<bottomPinV028.userUntil&&sc.scrollTop<bottomPinV028.lastTop-3)releaseBottomPinV028();bottomPinV028.lastTop=sc.scrollTop;},{passive:true});
+  content.addEventListener('click',event=>{if(event.target.closest('.chat-window-more,.transcript-more'))releaseBottomPinV028();},true);
+  content.addEventListener('load',requestBottomPinV028,true);
+  if(typeof ResizeObserver==='function'){const observer=new ResizeObserver(()=>{requestBottomPinV028();layoutStatusPanelsV028();});observer.observe(content);observer.observe(sc);}
+  if(typeof addEventListener==='function'){addEventListener('resize',()=>{layoutStatusPanelsV028();requestBottomPinV028();});addEventListener('mizuki-shared-layout-v028',requestBottomPinV028);}
+ }
+ requestBottomPinV028();
+}
+function statusPanelV028(panel,hasMvu=false){
+ if(panel.status===true||panel.statusRuleIds?.length)return true;
+ if(!hasMvu)return false;
+ // Only explicit panel roots qualify. A status badge nested in a game or an
+ // opening screen does not turn the whole interface into a sidebar.
+ let html=String(panel.html||'').replace(/<!--[\s\S]*?-->/g,'').replace(/<head\b[^>]*>[\s\S]*?<\/head\s*>/i,'').trim();
+ html=html.replace(/^<!doctype[^>]*>\s*/i,'').replace(/^<html\b[^>]*>\s*/i,'');
+ const marked=attributes=>{
+  for(const match of attributes.matchAll(/(?:^|\s)(id|class|data-(?:mizuki|mvu)-status-panel)(?:\s*=\s*(?:"([^"]*)"|'([^']*)'|([^\s"'=<>`]+)))?/gi)){
+   const name=match[1].toLowerCase(),value=match[2]??match[3]??match[4]??'';
+   if(name.startsWith('data-')&&!/^(?:false|0|off)$/i.test(value))return true;
+   if(value.split(/\s+/).some(token=>/^(?:(?:character|mvu)[-_])?status(?:[-_]?(?:panel|bar|container|board|wrapper))?$/i.test(token)))return true;
+  }
+  return false;
+ };
+ const body=html.match(/^<body\b([^>]*)>\s*/i);if(body){if(marked(body[1]))return true;html=html.slice(body[0].length);}
+ const root=html.match(/^<(?:section|aside|main|div)\b([^>]*)>/i);return !!root&&marked(root[1]);
+}
+function tavernMarkStatusPanelV028(host,panel,m){
+ if(!UI_FEATURES_V028.G)return;
+ if(!statusPanelV028(panel,typeof mvuEnabledV026==='function'&&mvuEnabledV026(currentCharacter,currentChat)))return;
+ host.dataset.statusPanelV028='true';host.dataset.statusAnchorV028='';host.dataset.statusMessageV028=m.id;
+}
+let layoutStatusPanelsV028;
+function uiLayoutV028(){installBottomPinV028();layoutStatusPanelsV028();requestBottomPinV028();}
+function assemblyLabelV028(block,chat,c){
+ let id=String(block.id||'');
+ const index=chat?.messages?.findIndex(m=>id===m.id||id.endsWith(':'+m.id)||id.includes(m.id))??-1;
+ if(index>=0){const m=chat.messages[index];id='第 '+(index+1)+' 条 · '+(m.role==='user'?'你':c?.displayName||c?.name||'角色')+' · '+String(m.content||'').replace(/\s+/g,' ').slice(0,20);}
+ const label={stable:'对话开头定下，之后不变',frozen:'你手动修改时才会变',dynamic:'每轮都会变','稳定':'对话开头定下，之后不变','冻结':'你手动修改时才会变','每轮变化':'每轮都会变'}[block.stability]||block.stability;
+ return block.layer+' · '+id+' · '+label+' · '+chars(typeof block.text==='string'?block.text:JSON.stringify(block.text))+' 字';
+}
+function importSummaryV028(body,report,c){
+ const data=c?.cardV2?.data||{},entries=TavernWorldbookV025.normalizeEntries(data.character_book?.entries||[]),templates=entries.filter(row=>row.ejsSkipped).length;
+ const regex=(data.extensions?.regex_scripts||[]).filter(row=>row&&typeof row==='object'),counts={display:0,prompt:0,both:0,archive:0};
+ for(const row of regex)counts[row.markdownOnly&&row.promptOnly?'both':row.markdownOnly?'display':row.promptOnly?'prompt':'archive']++;
+ const scripts=MizukiPluginFormatV026.scripts(c),hasFrontend=MizukiPluginFormatV026.textFields(c).some(MizukiPluginFormatV026.frontend);
+ wsEl(body,'p','能正常用的：角色设定'+(entries.length?'、世界书 '+(entries.length-templates)+' 条':'')+(regex.length?'、正则 '+regex.length+' 条（显示 '+counts.display+' / 提示词 '+counts.prompt+' / 两者 '+counts.both+' / 存档 '+counts.archive+'）':''));
+ wsEl(body,'p','暂时不生效的：'+(templates?templates+' 条 EJS 模板世界书；':'')+(report.unsupported?.length?'具体限制见下方技术明细。':templates?'模板仅保留原文。':'没有检测到额外限制。'));
+ wsEl(body,'p','需要你做的：下一步，'+(scripts.length||hasFrontend?'点击“一键准备好这张卡”，核对脚本和信任模式授权。':'可直接开始对话；兼容设置可按需调整。'));
+ if(typeof mvuAuxRecommendationV028==='function'&&mvuAuxRecommendationV028(c))wsEl(body,'p','建议：变量由辅助模型更新（每轮额外请求，需确认）。可在“一键准备好这张卡”中选择开启。','help');
+ const large=scripts.map(s=>({name:s.name||s.id,bytes:new TextEncoder().encode(s.code||s.content||'').length})).filter(s=>s.bytes>1048576);
+ for(const row of large)wsEl(body,'p','较大脚本「'+row.name+'」：'+(row.bytes/1048576).toFixed(2)+' MiB，可能影响加载速度。','help');
+}
+const uiPreviousRenderChatV028=renderChat;
+renderChat=function(){const value=uiPreviousRenderChatV028.apply(this,arguments);uiLayoutV028();return value;};
+const uiPreviousRenderSettingsV028=renderSettings;
+renderSettings=function(){const value=uiPreviousRenderSettingsV028.apply(this,arguments);settingsLayoutV028();return value;};
+const uiPreviousPersonaV028=renderPersona;
+renderPersona=function(){const value=uiPreviousPersonaV028.apply(this,arguments);if(!UI_FEATURES_V028.F)return value;personaAvatarEditorV028($('chatPersonaFields'),true);for(const node of document.querySelectorAll?.('[data-persona-avatar-v028]')||[])node.updateAvatarV028?.();return value;};
+
+if(document.body?.dataset)document.body.dataset.uiV028=Object.keys(UI_FEATURES_V028).filter(key=>UI_FEATURES_V028[key]).join(' ');
+
+function resourceDomainsV028(card){
+ const found=new Set(),add=url=>{try{const u=new URL(url);if(/^https?:$/.test(u.protocol)&&!u.username&&!u.password)found.add(u.origin);}catch{}};
+ const scriptTexts=MizukiPluginFormatV026.scripts(card).map(row=>row.code);
+ for(const source of MizukiPluginFormatV026.textFields(card)){
+  for(const hit of source.matchAll(/<(?:script|img|iframe|audio|video|source|link)\b[^>]*\b(?:src|href)\s*=\s*["'](https?:\/\/[^"']+)["']/gi))add(hit[1]);
+  for(const hit of source.matchAll(/url\(\s*["']?(https?:\/\/[^\s"')]+)["']?\s*\)/gi))add(hit[1]);
+  for(const hit of source.matchAll(/<script\b[^>]*>([\s\S]*?)<\/script\s*>/gi))scriptTexts.push(hit[1]);
+ }
+ for(const source of scriptTexts)for(const hit of source.matchAll(/https?:\/\/[^\s'"<>`\\)\]}]+/g))add(hit[0]);
+ return [...found].sort().slice(0,100);
+}
+const uiPreviousShowChatV028=wsShowChat;
+wsShowChat=function(path){const opening=homeVisible||!String(wsPage||'').startsWith('chat/');const value=uiPreviousShowChatV028.apply(this,arguments);if(UI_FEATURES_V028.F&&opening){bottomPinV028.chatId=currentChat?.id;bottomPinV028.active=!!currentChat;}uiLayoutV028();return value;};
+
+

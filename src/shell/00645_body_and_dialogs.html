@@ -1,0 +1,254 @@
+
+</head>
+<body data-opening>
+<main id="openingNotice" role="status" aria-live="polite">
+ <div><h1>树懒物语 · SlothTale</h1><p>正在打开…</p></div>
+</main>
+<div id="blockingNotice" class="notice-full" hidden><div><span class="eyebrow">SLOTHTALE · v0.30.0</span><h1 id="blockingTitle"></h1><p id="blockingText"></p><code>http://127.0.0.1:18771/</code><div class="actions"><a href="http://127.0.0.1:18771/">打开正确的聊天页面</a><button id="emergencyExport" hidden>下载仍可读取的数据</button></div><details><summary>详细信息</summary><pre id="blockingDetail"></pre></details></div></div>
+<div class="app" id="app" inert hidden>
+ <nav id="wsNav" aria-label="主导航"><div id="wsNavItems"></div></nav>
+ <aside class="sidebar" id="sidebar">
+  <div class="brand"><span class="eyebrow">A little room for stories</span><h1>SlothTale<span style="color:var(--accent)">.</span></h1><small>树懒物语 · v0.30.0</small></div>
+  <button id="newChat" class="primary">＋ 新建对话</button><button id="importChatBtn" class="quiet">↑ 导入以前的聊天</button>
+  <div id="chatList" class="chat-list" aria-label="对话列表"></div>
+  <div class="side-foot" id="saveStatus">正在读取本地记录…</div>
+ </aside>
+ <div id="scrim" class="scrim" hidden></div>
+ <main class="main">
+ <div id="wsParking" hidden></div>
+ <div id="wsPage" hidden></div>
+ <section id="wsSettingsPage" hidden><h1>设置</h1><!--@if:site--><section class="section" id="wsSiteSettings" hidden><h3>小站</h3><label class="field">新对话默认保存在<select id="wsDefault"><option value="local">本地</option><option value="cloud">云端</option></select></label><button id="wsExport">下载我在小站的全部数据</button></section><!--@endif--></section>
+  <header class="top"><div class="top-actions"><button id="wsChatBack" aria-label="返回聊天列表">‹</button><button id="menuBtn" class="mobile-only quiet" aria-label="打开对话列表">☰</button><button id="chooseCharacter" class="identity" title="选择角色"><span id="topAvatar" class="avatar">周</span><span><strong id="characterName">周迟</strong><small id="status">把故事留在这里。</small></span></button></div><div id="wsChatHead" hidden><button id="wsChatTitle"></button><button id="wsOptionsOpen" aria-label="对话菜单">•••</button></div><div class="top-actions"><!--@if:site--><button id="mzSiteBtn" hidden></button><!--@endif--><button id="settingsBtn">设置</button></div></header>
+  <div id="backupBanner" class="banner" hidden><span id="backupBannerText"></span><div class="actions"><button id="downloadAgain">重新下载</button><button id="dismissBackup" aria-label="关闭备份提示">×</button></div></div>
+  <div id="loreBanner" class="banner warning" hidden></div>
+  <div id="unifiedHud">
+  <details id="trackerHUD" class="tracker-hud" hidden><summary><b class="hud-title">状态</b><span id="trackerLine" class="hud-line"></span><span id="trackerStatus">初始状态</span></summary><div id="trackerHUDFields" class="tracker-grid"></div><details class="tracker-detail"><summary>结算详情与 token 用量</summary><pre id="trackerDetailsText"></pre></details><button id="retryTracker" hidden>重试本轮状态</button></details>
+  <div id="worldHud" class="world-hud" hidden></div>
+  </div>
+  <section id="homeView" class="home"><div class="home-inner"><span class="eyebrow">Your characters, your stories</span><h2>今天，和谁聊一会儿？</h2><p class="muted">选一个角色，就从上次的故事继续。</p><p><button id="homeODImport" class="primary">导入 OD 角色卡</button> <button id="homeImportBtn">↑ 导入以前的聊天（DeepSeek / OD）</button></p><div id="characterGrid" class="character-grid"></div></div></section>
+  <section id="sourceTranscriptBanner" class="banner" aria-label="原文存档" hidden>
+   <span id="sourceTranscriptNotice"></span>
+   <div id="sourceTranscriptActions" class="actions" hidden><button id="sourceContinue" type="button">从这里接着聊</button><button id="sourceNewChat" type="button">新对话</button></div>
+  </section>
+<!--@if:site-->  <section id="cloudCapacityBanner" class="banner warning" aria-label="云端对话容量" hidden>
+   <span id="cloudCapacityText"></span><button type="button" id="cloudCapacityAction">新对话</button>
+  </section>
+<!--@endif-->  <section id="chatScroll" class="chat-scroll" hidden><div id="chatContent" class="chat-content" aria-live="polite"></div></section>
+  <div id="composerWrap" class="composer-wrap" hidden><p id="diceForecast" hidden></p><p id="autoSendStreak" class="help" role="status" hidden></p><div id="attachmentDraft" class="attachment-draft" hidden>
+ <div id="attachmentDraftItems" class="attachment-draft-items"></div><p class="help" id="attachmentEstimate"></p>
+</div><p id="attachmentError" class="help" role="status" hidden></p>
+<div class="composer"><textarea id="messageBox" rows="1" placeholder="写下你的话，或一个动作……" aria-label="发送消息"></textarea><div class="compose-bottom">
+ <span class="help enter-hint">Enter 发送 · Shift + Enter 换行</span>
+ <span id="attachmentVisionWarning" class="help" role="status" hidden>当前模型不能看图片。请移除图片或更换模型。</span>
+ <span class="help" id="photoQuota" role="status" hidden></span>
+ <div class="compose-actions"><div class="compose-icons">
+  <input id="attachmentPicker" type="file" multiple hidden>
+  <button type="button" class="quiet" id="attachmentOpen" aria-label="附件" title="附件"><svg aria-hidden="true" focusable="false" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><path d="m16 6-8.414 8.586a2 2 0 0 0 2.829 2.829l8.414-8.586a4 4 0 1 0-5.657-5.657l-8.379 8.551a6 6 0 1 0 8.485 8.485l8.379-8.551"/></svg><span class="composer-label">附件</span></button>
+  <button type="button" class="quiet" id="photoOpen" aria-label="让角色拍张照" title="让角色拍张照" hidden><svg aria-hidden="true" focusable="false" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><path d="M13.997 4a2 2 0 0 1 1.76 1.05l.486.9A2 2 0 0 0 18.003 7H20a2 2 0 0 1 2 2v9a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2V9a2 2 0 0 1 2-2h1.997a2 2 0 0 0 1.759-1.048l.489-.904A2 2 0 0 1 10.004 4z"/><circle cx="12" cy="13" r="3"/></svg><span class="composer-label">让角色拍张照</span></button>
+  <button type="button" class="quiet" id="reroll" aria-label="重写" title="重写"><svg aria-hidden="true" focusable="false" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><path d="M3 12a9 9 0 1 0 9-9 9.75 9.75 0 0 0-6.74 2.74L3 8"/><path d="M3 3v5h5"/></svg><span class="composer-label">重写</span></button>
+  <button type="button" id="rerollExtra" hidden data-icon="⌄" aria-label="附带要求重写" title="附带要求重写">⌄</button>
+  <button type="button" id="webQuick" aria-label="查一下" aria-pressed="false" title="查一下" hidden><svg aria-hidden="true" focusable="false" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><path d="m21 21-4.34-4.34"/><circle cx="11" cy="11" r="8"/></svg><span class="composer-label">查一下</span></button>
+ </div><div class="compose-icons">
+  <button type="button" id="continueBtn" aria-label="生成回复" title="生成回复" hidden><svg aria-hidden="true" focusable="false" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><path d="M5 5a2 2 0 0 1 3.008-1.728l11.997 6.998a2 2 0 0 1 .003 3.458l-12 7A2 2 0 0 1 5 19z"/></svg><span class="composer-label">生成回复</span></button>
+  <button type="button" id="stop" aria-label="停止" title="停止" hidden><svg aria-hidden="true" focusable="false" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><rect width="18" height="18" x="3" y="3" rx="2"/></svg><span class="composer-label">停止</span></button>
+  <button type="button" id="send" class="primary" aria-label="发送" title="发送"><svg aria-hidden="true" focusable="false" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><path d="m5 12 7-7 7 7"/><path d="M12 19V5"/></svg><span class="composer-label">继续 ▸</span></button>
+ </div></div>
+</div></div></div>
+ </main>
+</div>
+<!--@if:site--><dialog id="mzDialog" class="sheet">
+<div class="dialog-head"><h2>我的小站</h2><button id="mzClose" aria-label="关闭小站面板">×</button></div>
+<div class="dialog-body"><section class="section">
+<h3>对话存储</h3><p id="mzIntro">要把现有对话上传到云端吗？勾选要上传的对话，或关闭此页继续在本地使用。</p>
+<label class="field"><span>新对话默认保存在</span><select id="mzDefault"><option value="local">本地</option><option value="cloud">云端</option></select></label>
+<p id="mzCompanionSyncStatus" class="help" role="status" hidden></p><div id="mzChats"></div><div class="actions"><button id="mzUpload">上传勾选的对话</button><button id="mzExport">下载我在小站的全部数据</button></div>
+</section><div id="mzCards"></div></div></dialog>
+<!--@endif--><dialog class="sheet" id="diceStateDialog"><div class="dialog-head"><h2>世界状态</h2><button data-close="diceStateDialog" aria-label="关闭">×</button></div><div class="dialog-body"><p id="diceStateTitle"></p><div id="diceStateEdit"><label class="field">手动调整状态<input id="diceStateInput" maxlength="200"></label><button id="diceStateSave" class="primary">保存</button></div></div></dialog>
+<dialog class="sheet" id="rerollDialog"><div class="dialog-head"><h2>重写</h2></div>
+<div class="dialog-body"><label class="field">想怎么改（可选）<textarea id="rerollInput" rows="4" maxlength="1000"></textarea></label>
+<label class="field">用哪个模型<select id="rerollModel" aria-label="用哪个模型"></select></label>
+<label class="field" id="rerollModelIdField" hidden>其他模型 ID<input id="rerollModelId" aria-label="其他模型 ID" maxlength="200" autocomplete="off" spellcheck="false"></label>
+<p class="help" id="rerollCacheHint" hidden>换模型这一轮不会命中缓存，费用按完整输入计算。</p>
+<p class="help" id="rerollModelCapabilities"></p>
+<div id="rerollFailure" class="inline-error" role="alert" hidden></div>
+<div class="actions"><button id="rerollApply" class="primary">重写</button><button data-close="rerollDialog">取消</button></div></div></dialog>
+<dialog class="sheet" id="wsChatOptions"><div class="dialog-head"><h2>本段对话</h2><button aria-label="关闭" data-close="wsChatOptions">×</button></div><div class="dialog-body">
+<section id="worldOptions" hidden><h3>响应式骰子</h3>
+<label class="check"><input id="worldEnabled" type="checkbox">骰子开启</label>
+<label class="field">活跃度<select aria-label="世界活跃度" id="worldActivity"><option value="quiet">安静</option><option value="normal">正常</option><option value="lively">热闹</option></select></label>
+<button id="worldRedraw">重掷骰子</button><label class="check"><input id="diceForecastToggle" type="checkbox">天气预报</label><div id="diceManual"></div></section><!--@if:site--><button id="wsChatStorage" hidden></button><!--@endif--><button id="chatWorldOpen" hidden>世界与骰子</button><button id="cacheBreakdownOpen">缓存统计</button><button id="wsChatFork">从最后一条消息建立分支</button><button id="wsChatArchive">移入回收站</button></div></dialog>
+<dialog class="sheet" id="wsChatPick"><div class="dialog-head"><h2>为新对话选择角色</h2><button aria-label="关闭" data-close="wsChatPick">×</button></div><div class="dialog-body"><label class="field">角色<select id="wsChatRole"></select></label><button id="wsPickApply" class="primary">开始对话</button></div></dialog>
+<dialog class="sheet" id="wsImportChoice"><form method="dialog" class="dialog-body"><h2>发现已有角色</h2><label class="field">更新目标<select id="wsImportMatch"></select></label><button id="wsImportUpdate" class="primary" value="update">更新这个角色</button><button value="new">另存为新角色</button><button value="cancel">取消</button></form></dialog>
+<dialog class="sheet" id="wsChanges"><div class="dialog-head"><h2>已更新角色</h2><button aria-label="关闭" data-close="wsChanges">×</button></div><div class="dialog-body"><pre class="ws-version-text" id="wsChangeText"></pre><button data-close="wsChanges">完成</button></div></dialog>
+<dialog class="sheet" id="hiddenFieldsDialog"><div class="dialog-head"><h2>隐藏字段</h2><button data-close="hiddenFieldsDialog" aria-label="关闭">×</button></div><div class="dialog-body" id="hiddenFieldsBody"></div></dialog>
+<dialog class="sheet" id="autoTurnDialog"><div class="dialog-head"><h2>改成我的发言</h2><button data-close="autoTurnDialog" aria-label="关闭">×</button></div><form id="autoTurnForm" class="dialog-body"><label class="field">我的发言<textarea id="autoTurnText" rows="4" required></textarea></label><button class="primary" type="submit">保存并重写</button></form></dialog>
+<dialog class="sheet" id="cacheBreakdownDialog"><div class="dialog-head"><h2>缓存统计</h2><button data-close="cacheBreakdownDialog" aria-label="关闭">×</button></div><div class="dialog-body" id="cacheBreakdownBody"></div></dialog>
+<dialog class="sheet" id="mzChoice"><form method="dialog"><div class="dialog-head"><h2 id="mzChoiceTitle"></h2><button value="cancel" aria-label="关闭">×</button></div><div class="dialog-body"><p id="mzChoiceText" class="chooser-text"></p><!--@if:site--><label class="check"><input type="checkbox" id="mzRememberPrivate">以后都自动作为私人卡上传，不再询问</label><!--@endif--><label class="field" id="mzChoiceInputWrap" hidden><textarea id="mzChoiceInput" rows="1"></textarea></label><div id="mzChoiceActions" class="actions"></div></div></form></dialog>
+<dialog class="sheet" id="greetingsDialog"><form method="dialog"><div class="dialog-head"><h2>选择开场白</h2><button value="cancel" aria-label="关闭">×</button></div><div class="dialog-body"><div id="greetingsChoices"></div><div class="actions"><button value="cancel">取消</button><button value="yes" class="primary">使用此开场白</button></div></div></form></dialog>
+<dialog class="sheet" id="roleIntroDialog"><div class="dialog-head"><h2>角色简介</h2><button data-close="roleIntroDialog" aria-label="关闭">×</button></div><div class="dialog-body"><p id="roleIntroText" class="chooser-text"></p></div></dialog>
+<!--@if:site--><dialog class="sheet" id="cloudCardDialog"><div class="dialog-head"><h2>角色卡预览</h2><button data-close="cloudCardDialog" aria-label="关闭">×</button></div><div class="dialog-body" id="cloudCardPreview"></div></dialog>
+<!--@endif--><dialog class="sheet" id="releaseHistoryDialog"><div class="dialog-head"><h2>更新记录</h2><button data-close="releaseHistoryDialog" aria-label="关闭">×</button></div><div class="dialog-body" id="releaseHistoryBody"></div></dialog>
+<dialog class="sheet" id="chatWorldDialog"><div class="dialog-head"><h2>世界与骰子</h2><button data-close="chatWorldDialog" aria-label="关闭">×</button></div><div class="dialog-body" id="chatWorldBody"><div id="chatWorldState"></div><div id="chatWorldHistory"></div></div></dialog>
+<dialog class="sheet" id="v016Details"><div class="dialog-head"><h2 id="v016DetailsTitle"></h2><button data-close="v016Details" aria-label="关闭">×</button></div><div class="dialog-body" id="v016DetailsBody"></div></dialog>
+<dialog id="settingsDialog" class="sheet">
+ <div class="dialog-head"><h2>设置</h2><button data-close="settingsDialog" aria-label="关闭设置">×</button></div>
+ <div class="dialog-body">
+  <!--@if:site--><button id="mzSiteSettings" hidden>小站存储与数据下载</button><!--@endif--><div id="settingsError" class="error-panel" hidden></div>
+  <section class="section"><h3>连接模型</h3>
+   <label class="field"><span>使用哪个接口</span><select id="provider"><option value="deepseek">DeepSeek 官方 · 国内用户</option><option value="openrouter">OpenRouter · 海外 / 更多模型</option><option value="custom">自定义 · 已有其他兼容接口</option></select><small class="help">每个接口分别记住自己的 Key；切换不会串用。</small></label>
+   <label id="modelPresetField" class="field"><span>使用模型</span><select id="modelPreset"></select><small class="help" id="modelPresetHelp"></small><small class="help">长对话里大部分输入可以按缓存价计费，实际命中率见每条回复下方的用量。</small></label>
+   <label id="modelField" class="field" hidden><span>自定义模型 ID</span><input id="model" spellcheck="false" placeholder="填服务商给的模型 ID"><small class="help">照服务商模型页上的 ID 原样填写；旧模型下线时也在这里换。</small></label><datalist id="modelPresetList"></datalist>
+   <div id="webLookupSetting" hidden>
+ <label class="check"><input id="webSearchEnabled" type="checkbox">允许他上网查东西</label>
+ <label class="field">联网助手用的模型<select id="webHelperPreset">
+  <option value="z-ai/glm-5.3-flash">GLM 5.3 Flash（推荐 · 会用搜索 · 便宜）</option>
+  <option value="google/gemini-4-argon">Gemini 4 Argon（会用搜索 · 较贵）</option>
+  <option value="custom">自定义</option>
+ </select></label>
+ <label id="webHelperCustomField" class="field" hidden>联网助手模型 ID<input type="text" id="webHelperCustom" spellcheck="false" maxlength="200"></label>
+ <p class="help">联网时先让这个模型去查，再把查到的资料交给角色。DeepSeek、MiMo 这类模型不太会自己用搜索工具，不建议选。</p>
+ <label class="check"><input id="webSearchAuto" type="checkbox" checked>检测到“查一下”等字样时自动联网</label>
+ <label class="check"><input id="webSearchRP" type="checkbox">故事 / 角色扮演里也允许联网</label>
+ <p class="help">搜索结果来自真实网络，内容无法完全控制，可能会出戏。</p>
+ </div><div id="customConnection" hidden><label class="field"><span>接口地址</span><input id="customBaseUrl" type="url" placeholder="https://你的服务/v1"><small class="help">支持填写根地址或完整 /chat/completions 地址。</small></label><label class="field"><span>模型 ID</span><input id="customModel" placeholder="服务商给你的模型 ID"></label><label class="check"><input id="customImageInput" type="checkbox">这个模型能看图片</label></div>
+   <label class="field"><span>辅助模型</span><input id="auxModel" list="modelPresetList" spellcheck="false" placeholder="留空：自动用该服务商的便宜模型"><small class="help">整理聊天记录、记忆档案、图书管理员、追踪器和世界事件都用它。留空自动用便宜模型。</small><small class="help" id="auxEffective" aria-live="polite"></small></label>
+   <label class="field"><span>API Key</span><input id="apiKey" type="text" autocomplete="off" autocapitalize="off" spellcheck="false" data-lpignore="true" data-1p-ignore="true" data-form-type="other" style="-webkit-text-security:disc;text-security:disc" placeholder="把你的 Key 粘贴在这里"></label>
+   <div id="keyLinks" class="key-links"></div>
+   <label class="check"><input id="rememberKey" type="checkbox"><span>记住 Key<small class="help">只在当前浏览器明文保存。公用电脑不要勾选；导出备份不包含 Key。</small></span></label>
+   <div class="actions"><button id="testConnection">测试连接</button><span id="testResult" class="help"></span></div>
+  </section>
+  <section class="section" id="photoSettings"><h3>生图</h3>
+ <label class="check"><input id="photoEnabled" type="checkbox">启用生图</label>
+ <div id="photoFields" hidden>
+  <label class="field">生图服务商<select id="photoProvider"><option value="openrouter">OpenRouter</option><option value="wavespeed">WaveSpeed</option></select></label>
+  <label class="field" id="waveKeyField" hidden>WaveSpeed Key<input id="wavePhotoKey" type="text" autocomplete="off" autocapitalize="off" spellcheck="false" data-lpignore="true" data-1p-ignore="true" data-form-type="other" style="-webkit-text-security:disc;text-security:disc"></label>
+  <label class="field">生图模型<select id="photoModel"></select></label>
+  <label class="field">参考图用途<select id="photoReferencePurpose"><option value="identity">保持长相</option><option value="base">底图修改</option><option value="none">不使用参考图</option></select></label>
+  <p class="help" id="photoModelPrice"></p>
+  <p class="help">标签只是大概的经验，平台的规则随时会变。被拒绝的图通常不会出图，是否扣费以平台为准。</p>
+  <label class="field" id="photoRatioField">画面比例<select id="photoRatio"></select></label>
+  <label class="field">每日上限<input id="photoDailyLimit" type="number" min="1" step="1"></label>
+ </div>
+</section>
+<section class="section"><h3>外观</h3><div class="grid"><label class="field"><span>主题</span><select id="uiTheme"><option value="auto">跟随系统</option><option value="light">浅色 · 纸页</option><option value="dark">深色 · 夜读</option></select></label><label class="field"><span>字号</span><select id="uiFontSize"><option value="s">小</option><option value="m">标准</option><option value="l">大</option><option value="xl">特大</option></select></label></div><label class="check"><input type="checkbox" id="mobileRoleBubbles">手机上角色回复显示气泡</label><small class="help">只影响这台设备上的显示，不影响聊天内容。</small></section>
+  <section class="section" id="personaPanel"><h3>玩家人设</h3><label class="field"><span>全局默认名字</span><input id="userName" placeholder="User"></label><label class="field"><span>全局默认人设</span><textarea id="userPersona" rows="4" placeholder="由你填写自己的外貌、身份、背景和偏好。"></textarea><small class="help">名字用于 {{user}} 与 &lt;USER&gt;。人设按你填写的原文发送，留空不发送。</small></label><label class="check"><input id="personaOverride" type="checkbox"><span>这段对话使用单独的人设</span></label><div id="chatPersonaFields" hidden><label class="field"><span>本段对话的名字</span><input id="chatUserName"></label><label class="field"><span>本段对话的人设</span><textarea id="chatUserPersona" rows="4"></textarea></label></div><button id="saveChatPersona">保存本段人设设置</button></section>
+  <label class="check"><input id="showReplyUsage" type="checkbox">在每条回复下面直接显示用量</label>
+<section class="section"><h3>聊天习惯</h3><div class="grid"><label class="field">空输入时<select id="emptyInput"><option value="continue">让剧情继续</option><option value="ignore">不做任何事</option></select></label><label class="field"><span>回复长度</span><select id="replyLength"><option value="short">简短 · 1–2 段</option><option value="standard">标准 · 3–5 段</option><option value="detailed">详细 · 6 段以上</option><option value="custom">自定义 · 到高级设置填写</option><option value="auto">跟随角色原文</option></select></label></div></section>
+  <section class="section"><h3>自动备份</h3><div class="seg" id="backupPresetGroup" role="group" aria-label="自动备份频率"><button data-v="50">每 50 轮</button><button data-v="100">每 100 轮（推荐）</button><button data-v="300">每 300 轮</button><button data-v="daily">每天一次</button><button data-v="off">关闭</button></div><small class="help">除了“关闭”，每天第一次打开时也会备份一次。<span id="backupCustomNote" hidden>现在用的是高级设置里的自定义轮数。</span></small><div class="actions"><button id="backupNow">立即备份</button><span id="backupFileTools"><button id="pickBackupFile">选择备份文件（推荐）</button> <button id="unpickBackupFile" class="quiet" hidden>改回下载方式</button></span></div><small id="backupFileStatus" class="help"></small><small class="help">选好备份文件以后，自动备份会直接覆盖写进这一个文件，不再每次弹下载。<!--@if:site-->把它放在网盘的同步文件夹里，就等于自动多了一份云端备份。<!--@else-->把它放在网盘文件夹里，就等于自动多了一份备份。<!--@endif-->浏览器问是否允许编辑文件时，请选“每次访问时都允许”。</small></section>
+  <details id="advancedSettings" class="advanced"><summary>高级设置 · 默认就能用，不懂可以全部不动</summary><div class="advanced-body">
+   <p class="help">每项都有默认值。参数不受当前接口支持时会省略，并在下方说明；不要为了凑参数而填写。</p>
+   <h3 class="group-label">模型与回复</h3>
+   <label id="customFlavorField" class="field" hidden><span>自定义接口的扩展协议</span><select id="customApiFlavor"><option value="generic">通用 Chat Completions（默认）</option><option value="openrouter">服务商明确支持 OpenRouter 参数</option><option value="deepseek">服务商明确支持 DeepSeek 参数</option></select><small class="help">只有服务商文档明确支持时才改；通用接口不猜推理参数。</small></label>
+   <div class="grid"><label class="field"><span>推理强度</span><select id="reasoning"><option value="off">关闭（默认）</option><option value="low">低</option><option value="medium">中</option><option value="high">高</option></select><small class="help" id="reasoningHint">用于复杂场景理解；可能更慢、更贵，不懂保持关闭。</small></label><label class="field"><span>正文输出预算（tokens）</span><input id="maxTokens" type="number" min="256" max="32768" step="256"><small class="help">允许正文写多长，不是必须写满；默认 4096。</small></label></div>
+   <p id="budgetHint" class="budget"></p>
+   <label class="field"><span>自定义长度要求</span><textarea id="customLength" placeholder="例如：6–8 段，约 900–1400 字"></textarea><small class="help">仅选“自定义”时生效；每轮放在上下文末尾，不懂留空。</small></label>
+   <div class="grid"><label class="field"><span>最少正文 token 目标</span><input id="minReplyTokens" type="number" min="0" max="6000" step="100"><small class="help">0 为不额外要求；这是估算目标，不是 API 的硬性下限。</small></label><label class="check"><input id="autoContinue" type="checkbox"><span>不足目标时自动补写一次<small class="help">默认关闭；开启可能额外发起一次付费请求。</small></span></label></div>
+   <div class="grid"><label class="field"><span>输出语言</span><select id="replyLanguage"><option value="auto">跟随你的消息（默认）</option><option value="zh">中文</option><option value="en">English</option></select><small class="help">只影响模型回复语言，保留默认即可。</small></label><label class="field"><span>新对话开场</span><select id="greetingChoice"><option value="zh">中文开场（默认）</option><option value="en">角色原始开场</option></select><small class="help">不改已有对话；导入角色使用其原始/备用开场。</small></label></div>
+   <label class="check"><input id="streaming" type="checkbox"><span>逐字显示回复<small class="help">默认开启；接口不支持流式时再关闭。</small></span></label>
+   <h3 class="group-label">OD 显示与状态</h3><label class="check"><input id="htmlSource" type="checkbox"><span>显示 HTML / Markdown 源码<small class="help">默认渲染安全的排版；编辑和发送始终使用原文，外部图片需逐张点击加载。</small></span></label><label class="check"><input id="trackerBothOnce" type="checkbox"><span>both 字段每轮只结算一次（与 OD 不同）<small class="help">默认关闭。开启后 both 只读取玩家侧；OD 默认在玩家消息和角色回复上各结算一次。</small></span></label>
+   <details class="advanced" id="specialModelSettings"><summary>单独指定（一般不用改）</summary><div class="advanced-body">
+   <label class="field"><span>追踪器模型 ID（可选）</span><input id="trackerModel" list="modelPresetList" placeholder="留空使用辅助模型"><small class="help">留空时跟随辅助模型。只在故事 / 角色扮演里用。</small><small class="help" id="trackerEffective" aria-live="polite"></small><small class="help">沿用当前接口与 Key。状态请求不流式、低温度；两侧最多各一次，空侧跳过。单次等待最多 45 秒。状态结算只是按规则填表，可以单独选一个便宜的模型（比如 DeepSeek V4.1 Flash），聊天继续用你喜欢的模型。</small></label>
+  <label class="field">世界模型服务商<select id="worldProvider" aria-label="世界模型服务商"><option value="follow">跟随追踪器模型</option><option value="deepseek">DeepSeek 官方</option><option value="openrouter">OpenRouter</option><option value="custom">自定义接口</option></select></label>
+  <label class="field">世界模型 ID<input id="worldModel" list="worldModelPresetList" spellcheck="false" placeholder="留空使用该服务商的默认模型"><datalist id="worldModelPresetList"></datalist></label><p class="help">跟随追踪器时留空会沿用追踪器模型。世界模型只在故事 / 角色扮演里用，负责随机事件和 NPC。单独选服务商时沿用该服务商的 Key 和默认模型。</p><p class="help" id="worldEffective" aria-live="polite"></p>
+  <label class="field">世界模型温度<input id="worldTemperature" type="number" min="0" max="2" step=".01"></label>
+  <label class="field">世界模型输出 token 上限<input id="worldMaxTokens" type="number" min="64" max="16000"></label>
+  <label class="field">世界模型超时（毫秒）<input id="worldTimeoutMs" type="number" min="100" max="120000"></label>
+  <label class="check"><input type="checkbox" id="diceAutoAnalyze">导入或新建后在后台分析是否适合加骰子（会额外调用一次辅助模型；默认关闭）</label>
+  <label class="check"><input type="checkbox" id="diceForecastDefault">默认显示天气预报</label>
+   </div></details>
+   <h3 class="group-label">采样 · 不懂保持默认</h3><div class="grid" id="samplingFields"></div><p id="parameterNotice" class="help"></p>
+   <h3 class="group-label">上下文与提示词</h3>
+   <div class="grid"><label class="field"><span>保底轮数</span><input id="contextFloor" type="number" min="2" max="500" step="1"><small class="help">默认 16；整理后保留多少轮原文。一轮是你的消息和随后角色的回复；当前待回复也算一轮。</small></label><label class="field"><span>上限轮数</span><input id="contextCeiling" type="number" min="2" max="1000" step="1"><small class="help">默认 26，不小于保底。平时逐轮追加，下一轮会超过上限时，一次整理回保底；新对话不足保底时全部带上。</small></label></div>
+   <p class="help">平时带 16 到 26 轮原文，满 26 轮后下次发送会先整理回忆，再保留最近 16 轮。大部分轮次开头都相同，更容易用上缓存。窗口外的原文仍保存在本地；关闭自动摘要后，超出窗口的旧剧情模型就看不到了。</p>
+   <label class="check"><input id="trackerLegacyLabels" type="checkbox"><span>卡文中的状态字段替换为当前值（旧行为，会让缓存失效）<small class="help">默认关闭。卡文只提示去看本轮“当前状态”，最新数值放在聊天记录之后；开启后恢复旧版卡文的实时数值替换。</small></span></label>
+   <label class="field"><span>描写风格</span><select id="narrativeStyle"><option value="none">跟随角色原文（默认）</option><option value="rich">更多动作、感官与心理细节</option></select><small class="help">附加写作偏好；不会改写角色源文件，不懂保持原文。</small></label>
+   <label class="field"><span>Pre Prompt · 历史前提示</span><textarea id="preHistoryPrompt"></textarea><small class="help">放在角色定义前的附加指令；不懂留空。</small></label>
+   <label class="field"><span>Post Prompt · 历史后提示</span><textarea id="postHistoryPrompt"></textarea><small class="help">每轮放在历史后、长度指令前；不懂留空。</small></label>
+   <label class="check"><input id="contentCalibration" type="checkbox"><span>内容尺度自适应（默认关闭）<small class="help">遇到模型无法描写的场景时改为含蓄表达、淡出或跳时，不要求突破接口限制。没有内容限制的模型不需要开。</small></span></label>
+   <details><summary class="help">查看注入的尺度提示词</summary><pre id="calibrationText" class="hidden-field"></pre></details>
+   <div class="field" id="refusalRetryField" role="radiogroup" aria-labelledby="refusalRetryLabel"><span id="refusalRetryLabel">拒答后含蓄重试</span><label class="check"><input id="refusalRetryAsk" type="radio" name="refusalRetry" value="ask" style="width:auto"><span>每次询问（默认）</span></label><label class="check"><input id="refusalRetryAuto" type="radio" name="refusalRetry" value="auto" style="width:auto"><span>自动重试</span></label><label class="check"><input id="refusalRetryOff" type="radio" name="refusalRetry" value="off" style="width:auto"><span>关闭</span></label><small class="help">模型的回复很短、又像是在说明自己的限制时，换成更含蓄的写法再试一次。没有内容限制的模型可以关闭。</small></div>
+   <label class="check"><input id="followStream" type="checkbox"><span>生成时自动跟到最底下<small class="help">默认关闭：回复开始后画面停在原处，可以一边生成一边从头往下看；需要时自己往下滑。</small></span></label>
+   <label class="field">隐藏字段显示方式<select id="hiddenFieldMode"><option value="menu">收进 … 菜单</option><option value="fold">正文下方折叠</option><option value="direct">直接显示</option></select></label>
+   <label class="check"><input id="includeHiddenFields" type="checkbox"><span>把隐藏字段传给模型（默认开启）<small class="help">字段可能承载角色状态；关闭只影响请求上下文，不删本地原文。</small></span></label>
+   <h3 class="group-label">自动记忆与备份</h3><div class="grid">
+    <label class="field"><span>每几轮自动总结</span><select id="autoMemoryInterval"><option value="0">关闭</option><option value="10">10 轮（默认）</option><option value="20">20 轮</option><option value="30">30 轮</option><option value="40">40 轮</option><option value="50">50 轮</option></select><small class="help">一问一答算一轮；定期先整理好回忆，到窗口裁剪时一起启用，避免两次打断缓存。裁剪前若覆盖不足会提前整理。关闭后照常裁剪，窗口外旧剧情模型就看不到了；原聊天仍保留。</small></label>
+    <label class="field"><span>摘要最大字数</span><input id="autoMemoryMaxChars" type="number" min="500" max="20000" step="500"><small class="help">默认 5000，目标 3000–5000 字；不会为了凑字数编剧情。</small></label>
+    <label class="field"><span>自定义：每几轮备份一次</span><input id="backupInterval" type="number" min="1" max="2000" step="1"><small class="help">填了以后，基础设置里的备份频率会变成“自定义”。一般直接用上面的按钮就行。</small></label>
+   </div>
+   <h3 class="group-label">资料库匹配</h3><div class="grid"><label class="field"><span>扫描最近几条消息</span><input id="loreScanMessages" type="number" min="1" max="50"><small class="help">每次回复前，看最近这么多条消息里有没有提到资料库的关键词，提到了就把那条设定告诉模型。默认 4 条，一般不用改。</small></label><label class="field"><span>注入总字数上限</span><input id="loreMaxChars" type="number" min="200" max="20000" step="200"><small class="help">一次最多告诉模型多少字的资料库内容，防止塞太多。默认 4000 字；超出时按优先级整条挑选，不会把一条切成两半。</small></label></div>
+  </div></details>
+  <details id="memoryPanel" class="advanced"><summary>记忆与剧情 · 手写记忆 / 自动摘要</summary><div class="advanced-body">
+   <p id="contextInfo" class="help"></p><p id="cacheStats" class="help"></p><details class="summary-usage-details"><summary>最近一次整理的 token 用量</summary><p id="summaryUsage" class="help"></p></details><label class="field"><span>手写长期记忆</span><textarea id="memo" rows="5" placeholder="可粘贴你原来的剧情记忆；只对当前对话生效。"></textarea><small class="help">输入会自动保存。修改历史剧情后，请检查这里是否还写着未来事件。</small></label>
+   <label class="field"><span>自动摘要</span><textarea id="autoMemory" rows="7"></textarea><small id="autoMemoryStatus" class="help"></small><small id="autoMemorySizeStatus" class="help"></small></label><div class="actions"><button id="summarizeNow">现在整理记忆</button><button id="clearAutoMemory" class="danger">清空自动摘要</button></div><p class="help">清空前会保留恢复副本；聊天原文不会删除。摘要失败时保留旧摘要和检查点。</p>
+   <button id="openSplit">把其他平台的旧摘要整理进来…</button>
+  </div></details>
+  <details id="characterPanel" class="advanced"><summary>当前角色 · 简介 / 补充设定 / 资料库</summary><div class="advanced-body">
+   <p class="help">角色卡原文独立保留。补充内容只在你的本地角色副本中生效。</p><label class="field"><span>可选简介（仅展示，不发送给模型）</span><textarea id="characterIntro"></textarea></label><div class="actions"><button id="setAvatar">更换头像</button><button id="exportCard">导出角色 Chub V2 JSON</button><button id="importCharacter">导入角色 JSON / PNG</button><button id="settingsODImport">导入 OD 角色卡</button><button id="exportODOriginal" hidden>导出 OD 原始文件</button><button id="exportODCurrent" hidden>导出 OD 与当前 07</button></div>
+<p class="help">{{char}} 暂未适配 OD 的群聊规则。单角色按当前角色名字替换。</p><div id="odCharacterFields" hidden><h3 class="group-label">OD 头部字段</h3><label class="field"><span>角色名字（必填）</span><input id="odc_name"></label>
+<label class="field"><span>Personality · 性格（可留空，支持长文本）</span><textarea id="odc_personality" rows="3"></textarea></label>
+<label class="field"><span>Age · 年龄</span><input id="odc_age"></label>
+<label class="field"><span>Occupation · 职业</span><input id="odc_occupation"></label>
+<label class="field"><span>Relationship · 关系</span><input id="odc_relationship"></label>
+<label class="field"><span>Hobby · 爱好</span><input id="odc_hobby"></label>
+<label class="field"><span>偏好</span><input id="odc_fetish"></label><button id="saveODHeader">保存头部字段</button></div>
+   <label class="field"><span>你确认的角色补充设定</span><textarea id="characterSupplement" rows="5"></textarea><small class="help">每轮作为补充注入；有冲突时以角色原文为准。角色的所有对话共用。</small></label><button id="saveCharacter">保存简介与补充</button>
+   <h3 class="group-label">状态追踪器 · 07</h3><label class="check"><input id="trackerEnabled" type="checkbox"><span>启用当前角色的状态追踪器<small class="help">关闭后保留定义和快照，停止额外请求与状态注入。</small></span></label><label class="field"><span>粘贴 OD 追踪器 JSON 文本</span><textarea id="trackerEditor" spellcheck="false" rows="10" placeholder='{"ourdreamTracker":1,"fields":[],"instructions":"","userEditable":false}'></textarea></label><label class="field"><span>导入方式</span><select id="trackerImportMode"><option value="replace">替换：全部字段、全局说明和玩家可编辑设置</option><option value="append">追加：只加字段，重复 key 跳过</option></select></label><div class="actions"><button id="applyTracker">保存追踪器</button><button id="importTrackerFile">导入 07 文件</button><button id="exportTracker">导出 07 TXT</button></div><small id="trackerEditorStatus" class="help"></small><p class="help">计算字段在本机执行；每段对话各自结算。改定义前保存恢复点，已有同名字段保留有效值；新字段用初始值。</p>
+   <h3 class="group-label">资料库</h3><p class="help">资料库就是一张“提到才想起来”的设定小抄。例子：条目“书店”，关键词填“书店, 店里, 店长”。聊天里一出现这些词，程序就把这条设定告诉模型；没提到时不发送，省钱也不干扰。把常见叫法都写进关键词，用逗号隔开。勾选“常驻”的条目每次都会发送；优先级数字越大越先用。</p><div id="loreList"></div><button id="addLore">＋ 新建条目</button>
+  </div></details>
+  <details class="advanced" id="backupPanel"><summary>备份与恢复 · 更新前从这里备份</summary><div class="advanced-body">
+   <p class="help">完整 JSON 含所有角色、会话、分支、摘要和恢复副本，不含 Key；建议把下载的备份留一份在别的文件夹。</p>
+   <div class="actions"><label class="check"><input id="backupWithoutImages" type="checkbox">不包含原图（保留缩略图，文件更小）</label><button id="exportAll" class="primary">下载全部备份</button><button id="importBtn">导入备份</button><button id="exportOne">下载当前对话</button><button id="exportJsonl">导出通用聊天 JSONL</button><button id="showRecovery">回收站与恢复副本</button><button id="restoreBuiltinCard">恢复内置示范卡</button><!--@if:site--><button id="downloadMigrationBackup">下载 v0.8 升级前备份</button><!--@endif--><button id="deleteChat" class="danger">移入回收站</button></div>
+   <p id="storageInfo" class="help"></p><p class="help">更新：关闭旧的启动窗口，解压新版后重新启动（Windows 双击 Start_Windows.bat；macOS 双击 Start_macOS.command；Linux 运行 start_linux.sh）；使用原来的浏览器和地址。迁移成功后原 localStorage 仍保留。</p>
+  </div></details>
+  <p class="help">树懒物语 SlothTale v0.30.0 · 无统计与遥测 · 除你选的模型接口外，不自动连接外部服务。</p>
+ </div>
+</dialog>
+<dialog id="setupDialog" class="sheet setup"><div class="dialog-head"><h2>先连接你的模型</h2><span class="tag">v0.30.0</span></div><div class="dialog-body"><div class="step-dots"><i></i><i></i><i></i></div><div id="setupBody"></div><div id="setupError" class="error-panel" hidden></div><div class="setup-actions"><button id="setupBack">上一步</button><button id="setupNext" class="primary">下一步</button></div><button id="setupLater" class="quiet" style="margin-top:15px;font-size:12px">稍后填写，先看看本地记录</button></div></dialog>
+<dialog id="errorDialog" class="sheet setup"><div class="dialog-head"><h2>这次没有完成</h2><button data-close="errorDialog" aria-label="关闭错误提示">×</button></div><div class="dialog-body"><div id="errorContent" class="error-panel"></div><div class="actions"><button id="errorSettings">去设置</button><button data-close="errorDialog">知道了</button></div></div></dialog>
+<dialog id="splitDialog" class="sheet"><div class="dialog-head"><h2>整理旧摘要</h2><button data-close="splitDialog" aria-label="关闭整理窗口">×</button></div><div class="dialog-body"><p class="help">模型先分出三份草稿，你可以全部修改。只有点“确认写入”后才影响聊天；取消不会生效。</p><label class="field"><span>从其他平台带来的摘要</span><textarea id="splitSource" rows="7"></textarea></label><button id="splitRun" class="primary">生成整理草稿</button><div id="splitError" class="error-panel" hidden></div><div id="splitReview" hidden><label class="field"><span class="review-label">1 · 角色补充设定草稿</span><textarea id="splitCharacter" rows="4"></textarea></label><label class="field"><span class="review-label">2 · 剧情记忆草稿（追加到当前手写记忆）</span><textarea id="splitMemory" rows="6"></textarea></label><span class="review-label">3 · 资料库草稿</span><div id="splitLore"></div><label class="field"><span>待确认、设想或脑补（仅供核对，不自动写入）</span><textarea id="splitUncertain" rows="4"></textarea></label><button id="splitApply" class="primary">我已核对，确认写入三份草稿</button></div></div></dialog>
+<dialog id="importChatDialog" class="sheet"><div class="dialog-head"><h2>导入以前的聊天</h2><button id="icClose" aria-label="关闭导入窗口">×</button></div><div class="dialog-body">
+<div id="icResume" class="banner" hidden><span id="icResumeText"></span><div class="actions"><button id="icResumeGo" class="primary">继续整理</button><button id="icResumeDrop" class="quiet">放弃</button></div></div>
+<div id="icSessionControls" class="companion-import" hidden></div>
+<div id="icCompanionPanel" class="companion-import" hidden></div>
+<div id="icPick"><p class="help"><b>ChatGPT：</b>选择导出的 ZIP、conversations.json 或多个 conversations 分片。<br><b>DeepSeek 网页版：</b>点左下角自己的头像 → 系统设置 → 数据管理 → “导出所有历史对话”，点“下载”，得到 deepseek_data-日期.zip，选它就行。第一次导出可能要等一会儿；下载链接 7 天后过期。<br><b>OD：</b>在聊天里点“分享”，复制对话链接，在浏览器打开这个链接，页面上可以下载整段聊天的 TXT（文件第一行是 Chat with 角色名）。下载完记得回 OD 把分享删掉，分享链接谁拿到都能看。导出里只有当前这条线的聊天，没有重新生成的版本，也没有角色卡本身。<br>文件只在这台电脑上读取，不会上传到任何地方；DeepSeek 压缩包里的账号信息会被跳过。</p><button id="icPickBtn" class="primary">选择导出的文件（ZIP / JSON / TXT）</button></div>
+<div id="icSessions" hidden><p id="icSessionsHint" class="help"></p><div id="icSessionList" class="ic-list"></div><button id="icBack" class="quiet">← 换一个文件</button></div>
+<div id="icPrepare" hidden><p id="icInfo" class="ic-info"></p>
+ <div id="icFilesWarn" class="banner warning" hidden><span>这段对话里上传过下面这些文件，但 DeepSeek 的导出里只有文件名、没有内容。如果里面有角色卡或设定，请把原文件补充进来，整理会准确很多：<br><span id="icFilesList" class="ic-files"></span></span></div>
+ <label class="field"><span>补充设定（最高优先 · 可不填）</span><textarea id="icCanon" rows="5" placeholder="把原来的角色卡、人设或世界设定粘贴到这里。整理时按它为准，导入后也会原样保存为角色补充设定。"></textarea><small id="icCanonNote" class="help"></small></label>
+ <div class="actions"><button id="icAddExtra">补充原始设定文件</button><button id="icClearExtra" class="quiet" hidden>清空补充文件</button></div><p id="icExtraList" class="help"></p>
+ <label class="field"><span>直接搬进新对话的最近原文</span><select id="icTail"><option value="8">最近 8 轮</option><option value="16" selected>最近 16 轮（推荐）</option><option value="32">最近 32 轮</option></select><small class="help">这部分会原样放进新对话，方便无缝接着聊；更早的内容整理成设定和剧情记忆。</small></label>
+ <p id="icEstimate" class="budget"></p>
+ <div class="actions"><button id="icRun" class="primary">开始整理</button><button id="icStop" hidden>停止</button><button id="icBack2" class="quiet">← 换一段对话</button></div>
+ <p id="icProgress" class="help" aria-live="polite"></p></div>
+<div id="icError" class="error-panel" hidden></div>
+<div id="icReview" hidden><p class="help">整理好了。下面每一栏都可以直接修改，确认后才会创建角色和对话。</p>
+ <label class="field"><span class="review-label">角色名字</span><input id="icName"></label>
+ <label class="field"><span class="review-label">1 · 角色设定</span><textarea id="icDef" rows="7"></textarea></label>
+ <label class="field"><span class="review-label">2 · 故事背景</span><textarea id="icScenario" rows="3"></textarea></label>
+ <label class="field"><span class="review-label">3 · 剧情记忆（放进这段对话的手写记忆）</span><textarea id="icMemory" rows="8"></textarea></label>
+ <span class="review-label">4 · 资料库（提到关键词时才发送）</span><div id="icLore"></div>
+ <label class="field"><span class="review-label">5 · 你提供的补充设定（原样保存为角色补充设定，每轮都会发送）</span><textarea id="icSupplement" rows="4"></textarea></label>
+ <label class="field"><span>待确认、设想或脑补（仅供核对，不会写入）</span><textarea id="icUncertain" rows="4"></textarea></label>
+ <p id="icReviewFiles" class="help" hidden>提醒：原对话里上传过的文件没有内容，如果角色设定不完整，可以在上面直接补写。</p>
+ <p id="icTailInfo" class="help"></p>
+ <button id="icApply" class="primary">我已核对，创建角色和对话</button></div>
+</div></dialog>
+<input id="icFile" type="file" multiple accept=".zip,.json,.txt,application/zip,text/plain" hidden><input id="icExtraFiles" type="file" accept=".txt,.md,.json,text/plain" multiple hidden>
+<dialog id="recoveryDialog" class="sheet"><div class="dialog-head"><h2>回收站与恢复副本</h2><button data-close="recoveryDialog" aria-label="关闭恢复窗口">×</button></div><div class="dialog-body"><p class="help">删除的会话留在回收站。每个会话保留最近 20 个改写前副本；恢复副本会打开一条新分支，现有记录保留。</p><div id="recoveryList"></div></div></dialog>
+<input id="importFile" type="file" accept=".json,application/json" hidden><input id="characterFile" type="file" accept=".json,.png,.charx,application/json,image/png,application/zip" hidden><input id="avatarFile" type="file" accept="image/png,image/jpeg,image/webp" hidden>
+<div id="toast" class="toast" role="status" hidden></div>
+
+<dialog id="odImportDialog" class="sheet"><div class="dialog-head"><h2>导入 OD 角色卡</h2><button data-close="odImportDialog" aria-label="关闭 OD 导入">×</button></div><div class="dialog-body">
+ <div id="odImportError" class="error-panel" hidden></div><div id="odDropZone" class="od-drop"><p>把一张角色卡的 TXT / JSON 文件一起拖到这里，或选择一个 ZIP</p><button id="odChooseFiles">选择文件或 ZIP</button><small class="help">按标题编号优先识别，未识别文件可以手工指定；全部原件会保留。</small></div>
+ <div id="odImportPreview" hidden><div id="odFileRows" class="od-file-list"></div><p id="odImportNotice" class="help od-notice"></p><h3>角色头部字段</h3><p class="help">只有名字必填，其他字段均可留空；空字段不发送。</p><label class="field"><span>角色名字（必填）</span><input id="odi_name"></label>
+<label class="field"><span>Personality · 性格（可留空，支持长文本）</span><textarea id="odi_personality" rows="3"></textarea></label>
+<label class="field"><span>Age · 年龄</span><input id="odi_age"></label>
+<label class="field"><span>Occupation · 职业</span><input id="odi_occupation"></label>
+<label class="field"><span>Relationship · 关系</span><input id="odi_relationship"></label>
+<label class="field"><span>Hobby · 爱好</span><input id="odi_hobby"></label>
+<label class="field"><span>偏好</span><input id="odi_fetish"></label>
+ <div id="odTrackerPreview" hidden><h3>07 状态追踪器</h3><label class="check"><input id="odUseTracker" type="checkbox" checked><span>同时导入并启用追踪器</span></label><textarea id="odTrackerText" rows="8" spellcheck="false" aria-label="导入时的07追踪器文本"></textarea><small class="help">可在这里修正 JSON；取消勾选仍会保留 07 原件，以后可单独导入。</small></div></div>
+ <div class="actions" style="margin-top:20px"><button id="odApply" class="primary" disabled>完成导入</button><button data-close="odImportDialog">取消</button></div>
+</div></dialog>
+<input id="odFiles" type="file" accept=".txt,.json,.zip" multiple hidden><input id="trackerFile" type="file" accept=".txt,.json" hidden>
+

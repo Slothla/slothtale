@@ -1,0 +1,11 @@
+Chat with Lina Hart
+==================================================
+
+Lina Hart:
+你听见远处的铃声了吗？<!-- hidden-one -->
+
+You:
+听见了。
+
+Lina Hart:
+那是值班提醒。<!-- hidden-two -->

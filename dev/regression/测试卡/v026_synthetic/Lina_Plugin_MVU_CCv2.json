@@ -1,0 +1,70 @@
+{
+  "spec": "chara_card_v2",
+  "spec_version": "2.0",
+  "data": {
+    "name": "Lina · MVU 变量（合成）",
+    "description": "Lina is a fictional adult, age 26. All facts and dialogue in this test fixture are synthetic. Current stamina is {{get_message_variable::stat_data.Lina.体力}}. Current affinity is {{get_message_variable::stat_data.Lina.好感}}. Use the documented UpdateVariable data commands when the fictional state changes.",
+    "personality": "Calm, curious, observant.",
+    "scenario": "A quiet afternoon walk beside a fictional riverside station.",
+    "first_mes": "Lina 摸了摸口袋里的钥匙。“信还在站台的长椅上，我们去取吧。”",
+    "mes_example": "",
+    "creator_notes": "仅用于 Mizuki v0.26 回归验收的合成卡。Lina 为 26 岁虚构成年人，无真实身份、聊天记录或密钥。安装并启用 jquery、lodash、mizuki-tavern-helper 后，单独授权运行脚本；不需要发送、修改历史或联网权限。",
+    "system_prompt": "Keep the fictional station scene concise.",
+    "post_history_instructions": "",
+    "alternate_greetings": [],
+    "tags": [
+      "synthetic",
+      "Lina",
+      "Mizuki v0.26"
+    ],
+    "creator": "Mizuki synthetic regression fixtures",
+    "character_version": "0.26.0",
+    "character_book": {
+      "name": "Lina synthetic book",
+      "scan_depth": 2,
+      "token_budget": 400,
+      "recursive_scanning": false,
+      "extensions": {},
+      "entries": [
+        {
+          "id": 0,
+          "keys": [],
+          "secondary_keys": [],
+          "comment": "[InitVar] Lina 合成初始变量",
+          "content": "{\n  \"$meta\": {\n    \"extensible\": true\n  },\n  \"Lina\": {\n    \"体力\": [\n      80,\n      \"0–100\"\n    ],\n    \"好感\": 5\n  },\n  \"背包\": [\n    \"$__META_EXTENSIBLE__$\",\n    \"钥匙\"\n  ]\n}",
+          "enabled": false,
+          "constant": false,
+          "selective": false,
+          "insertion_order": 100,
+          "position": "after_char",
+          "extensions": {}
+        }
+      ]
+    },
+    "extensions": {
+      "tavern_helper": {
+        "scripts": [
+          {
+            "type": "script",
+            "enabled": true,
+            "name": "Lina · MVU 状态面板",
+            "id": "lina-mvu-panel",
+            "content": "(async function () {\n  await TavernHelper.ready;\n  await Mizuki.setPanelHtml(\"<style>\\n:root { color-scheme: light; font-family: system-ui, -apple-system, \\\"Segoe UI\\\", sans-serif; color: #183a32; background: #f0f7f3; }\\n* { box-sizing: border-box; } body { margin: 0; padding: 14px; } .lina-card { padding: 20px; border: 1px solid #c9ded1; border-radius: 20px; background: #fffef9; box-shadow: 0 6px 22px #14392b0d; }\\n.eyebrow { color: #608070; font-size: 11px; font-weight: 750; letter-spacing: .12em; } h2 { margin: 7px 0 6px; font-size: 23px; letter-spacing: -.03em; } p { font-size: 13px; line-height: 1.65; margin: 8px 0 15px; color: #52665a; }\\n.grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; margin: 16px 0; } .metric { padding: 13px; background: #edf5ef; border-radius: 12px; } .metric span { display: block; font-size: 12px; color: #608070; } .metric strong { display: block; font-size: 24px; margin-top: 5px; }\\nbutton { border: 0; border-radius: 11px; padding: 11px 15px; background: #235d46; color: white; font: inherit; font-size: 13px; cursor: pointer; } button:focus-visible { outline: 3px solid #d5aa45; outline-offset: 3px; } .secondary { color: #235d46; background: #e8f0e9; margin-left: 5px; } .foot { color: #7a8b7e; font-size: 10px; margin-top: 16px; } output { display: block; font-size: 13px; margin: 12px 0; color: #335746; }\\n</style><section class=\\\"lina-card\\\" data-fixture=\\\"lina-mvu\\\"><div class=\\\"eyebrow\\\">LINA / MVU STATE</div><h2>一封信与一段路</h2><p>这张合成卡由底座解析初始化数据和更新块。面板读取消息快照中的 stat_data。</p><div class=\\\"grid\\\"><div class=\\\"metric\\\"><span>体力 · 0–100</span><strong id=\\\"lina-stamina\\\">—</strong></div><div class=\\\"metric\\\"><span>好感</span><strong id=\\\"lina-affinity\\\">—</strong></div></div><output id=\\\"lina-bag\\\" aria-live=\\\"polite\\\">正在整理背包…</output><button id=\\\"lina-rest\\\" type=\\\"button\\\">歇一会儿 · 体力 +1</button><div class=\\\"foot\\\" id=\\\"lina-mvu-note\\\">纯数据 MVU · 不加载远程框架或 zod</div></section>\");\n  async function render() {\n    const variables = await getVariables({ type: 'chat' });\n    const stamina = _.get(variables, 'stat_data.Lina.体力', [0, '0–100']);\n    $('#lina-stamina').text(Array.isArray(stamina) ? stamina[0] : stamina);\n    $('#lina-affinity').text(_.get(variables, 'stat_data.Lina.好感', 0));\n    const bag = _.get(variables, 'stat_data.背包', []);\n    $('#lina-bag').text('背包：' + bag.filter(function (item) { return typeof item !== 'string' || !item.startsWith('$__META_'); }).join('、'));\n  }\n  $('#lina-rest').on('click', errorCatched(async function () {\n    await updateVariablesWith(function (variables) {\n      const tuple = _.get(variables, 'stat_data.Lina.体力');\n      if (Array.isArray(tuple)) tuple[0] = Math.min(100, Number(tuple[0]) + 1);\n      return variables;\n    }, { type: 'chat' });\n    await render();\n  }));\n  eventOn(tavern_events.MESSAGE_RECEIVED, render);\n  eventOn(mizuki_events.VARIABLES_CHANGED, render);\n  await render();\n  await Mizuki.setHeight(385);\n})().catch(function (error) { console.error('Lina MVU fixture: ' + error.message); });",
+            "info": "Synthetic adult Lina fixture; no real user data. Independent async Mizuki compatibility example.",
+            "button": {
+              "enabled": false,
+              "buttons": []
+            },
+            "data": {},
+            "export_with": {
+              "data": false,
+              "button": false
+            }
+          }
+        ],
+        "variables": {}
+      },
+      "mizuki_synthetic": true
+    }
+  }
+}

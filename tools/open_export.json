@@ -1,0 +1,2471 @@
+{
+  "snapshot": "7f8cb2f",
+  "suite_inputs": {
+    "note": "公开测试清单（open-tests.json）里不是导出文件的 inputs 必须登记在这里：generated 是构建时生成的目录，descriptions 是说明性文字。未登记、也不是导出文件或导出目录的 input 会让导出失败。",
+    "generated": [
+      "build/"
+    ],
+    "descriptions": [
+      "临时合成页面",
+      "套件内联的合成 SafeHTML 探测资料",
+      "本机回环转发代理（不连接上游）和合成 .test 域名",
+      "本机回环接收端和合成隔离探测用例"
+    ]
+  },
+  "files": [
+    {
+      "source": "src/shell/00001_document_head.html",
+      "target": "src/shell/00001_document_head.html",
+      "reason": "客户端或站点 Worker 的源码；去除维护者专用分支",
+      "transform": "project"
+    },
+    {
+      "source": "src/shell/00010_style_00.html",
+      "target": "src/shell/00010_style_00.html",
+      "reason": "客户端或站点 Worker 的源码；去除维护者专用分支",
+      "transform": "project"
+    },
+    {
+      "source": "src/shell/00317_style_01.html",
+      "target": "src/shell/00317_style_01.html",
+      "reason": "客户端或站点 Worker 的源码；去除维护者专用分支",
+      "transform": "project"
+    },
+    {
+      "source": "src/shell/00327_style_02.html",
+      "target": "src/shell/00327_style_02.html",
+      "reason": "客户端或站点 Worker 的源码；去除维护者专用分支",
+      "transform": "project"
+    },
+    {
+      "source": "src/shell/00333_style_03.html",
+      "target": "src/shell/00333_style_03.html",
+      "reason": "客户端或站点 Worker 的源码；去除维护者专用分支",
+      "transform": "project"
+    },
+    {
+      "source": "src/shell/00353_style_04.html",
+      "target": "src/shell/00353_style_04.html",
+      "reason": "客户端或站点 Worker 的源码；去除维护者专用分支",
+      "transform": "project"
+    },
+    {
+      "source": "src/shell/00360_style_05.html",
+      "target": "src/shell/00360_style_05.html",
+      "reason": "客户端或站点 Worker 的源码；去除维护者专用分支",
+      "transform": "project"
+    },
+    {
+      "source": "src/shell/00379_head_icons.html",
+      "target": "src/shell/00379_head_icons.html",
+      "reason": "客户端或站点 Worker 的源码；去除维护者专用分支",
+      "transform": "project"
+    },
+    {
+      "source": "src/shell/00425_style_06.html",
+      "target": "src/shell/00425_style_06.html",
+      "reason": "客户端或站点 Worker 的源码；去除维护者专用分支",
+      "transform": "project"
+    },
+    {
+      "source": "src/shell/00436_style_07.html",
+      "target": "src/shell/00436_style_07.html",
+      "reason": "客户端或站点 Worker 的源码；去除维护者专用分支",
+      "transform": "project"
+    },
+    {
+      "source": "src/shell/00457_style_08.html",
+      "target": "src/shell/00457_style_08.html",
+      "reason": "客户端或站点 Worker 的源码；去除维护者专用分支",
+      "transform": "project"
+    },
+    {
+      "source": "src/shell/00468_style_09.html",
+      "target": "src/shell/00468_style_09.html",
+      "reason": "客户端或站点 Worker 的源码；去除维护者专用分支",
+      "transform": "project"
+    },
+    {
+      "source": "src/shell/00477_style_10.html",
+      "target": "src/shell/00477_style_10.html",
+      "reason": "客户端或站点 Worker 的源码；去除维护者专用分支",
+      "transform": "project"
+    },
+    {
+      "source": "src/shell/00494_style_11.html",
+      "target": "src/shell/00494_style_11.html",
+      "reason": "客户端或站点 Worker 的源码；去除维护者专用分支",
+      "transform": "project"
+    },
+    {
+      "source": "src/shell/00500_style_12.html",
+      "target": "src/shell/00500_style_12.html",
+      "reason": "客户端或站点 Worker 的源码；去除维护者专用分支",
+      "transform": "project"
+    },
+    {
+      "source": "src/shell/00532_style_13.html",
+      "target": "src/shell/00532_style_13.html",
+      "reason": "客户端或站点 Worker 的源码；去除维护者专用分支",
+      "transform": "project"
+    },
+    {
+      "source": "src/shell/00543_style_14.html",
+      "target": "src/shell/00543_style_14.html",
+      "reason": "客户端或站点 Worker 的源码；去除维护者专用分支",
+      "transform": "project"
+    },
+    {
+      "source": "src/shell/00553_style_15.html",
+      "target": "src/shell/00553_style_15.html",
+      "reason": "客户端或站点 Worker 的源码；去除维护者专用分支",
+      "transform": "project"
+    },
+    {
+      "source": "src/shell/00564_style_16.html",
+      "target": "src/shell/00564_style_16.html",
+      "reason": "客户端或站点 Worker 的源码；去除维护者专用分支",
+      "transform": "project"
+    },
+    {
+      "source": "src/shell/00568_style_17.html",
+      "target": "src/shell/00568_style_17.html",
+      "reason": "客户端或站点 Worker 的源码；去除维护者专用分支",
+      "transform": "project"
+    },
+    {
+      "source": "src/shell/00577_style_18.html",
+      "target": "src/shell/00577_style_18.html",
+      "reason": "客户端或站点 Worker 的源码；去除维护者专用分支",
+      "transform": "project"
+    },
+    {
+      "source": "src/shell/00590_style_19.html",
+      "target": "src/shell/00590_style_19.html",
+      "reason": "客户端或站点 Worker 的源码；去除维护者专用分支",
+      "transform": "project"
+    },
+    {
+      "source": "src/shell/00608_style_20.html",
+      "target": "src/shell/00608_style_20.html",
+      "reason": "客户端或站点 Worker 的源码；去除维护者专用分支",
+      "transform": "project"
+    },
+    {
+      "source": "src/shell/00609_style_21.html",
+      "target": "src/shell/00609_style_21.html",
+      "reason": "客户端或站点 Worker 的源码；去除维护者专用分支",
+      "transform": "project"
+    },
+    {
+      "source": "src/shell/00610_style_22.html",
+      "target": "src/shell/00610_style_22.html",
+      "reason": "客户端或站点 Worker 的源码；去除维护者专用分支",
+      "transform": "project"
+    },
+    {
+      "source": "src/shell/00615_style_23.html",
+      "target": "src/shell/00615_style_23.html",
+      "reason": "客户端或站点 Worker 的源码；去除维护者专用分支",
+      "transform": "project"
+    },
+    {
+      "source": "src/shell/00626_style_24.html",
+      "target": "src/shell/00626_style_24.html",
+      "reason": "客户端或站点 Worker 的源码；去除维护者专用分支",
+      "transform": "project"
+    },
+    {
+      "source": "src/shell/00642_style_25.html",
+      "target": "src/shell/00642_style_25.html",
+      "reason": "客户端或站点 Worker 的源码；去除维护者专用分支",
+      "transform": "project"
+    },
+    {
+      "source": "src/shell/00643_style_v030_fixes.html",
+      "target": "src/shell/00643_style_v030_fixes.html",
+      "reason": "客户端或站点 Worker 的源码；去除维护者专用分支",
+      "transform": "project"
+    },
+    {
+      "source": "src/shell/00644_style_v030_fixes_b.html",
+      "target": "src/shell/00644_style_v030_fixes_b.html",
+      "reason": "客户端或站点 Worker 的源码；去除维护者专用分支",
+      "transform": "project"
+    },
+    {
+      "source": "src/shell/00646_style_v035.html",
+      "target": "src/shell/00646_style_v035.html",
+      "reason": "客户端或站点 Worker 的源码；去除维护者专用分支",
+      "transform": "project"
+    },
+    {
+      "source": "src/shell/00645_body_and_dialogs.html",
+      "target": "src/shell/00645_body_and_dialogs.html",
+      "reason": "客户端或站点 Worker 的源码；去除维护者专用分支",
+      "transform": "project"
+    },
+    {
+      "source": "src/shell/00647_style_o6.html",
+      "target": "src/shell/00647_style_o6.html",
+      "reason": "客户端或站点 Worker 的源码；去除维护者专用分支",
+      "transform": "project"
+    },
+    {
+      "source": "src/data/00898_built_in_card.html",
+      "target": "src/data/00898_built_in_card.html",
+      "reason": "客户端或站点 Worker 的源码；去除维护者专用分支",
+      "transform": "project"
+    },
+    {
+      "source": "src/data/00899_built_in_v2.html",
+      "target": "src/data/00899_built_in_v2.html",
+      "reason": "客户端或站点 Worker 的源码；去除维护者专用分支",
+      "transform": "project"
+    },
+    {
+      "source": "src/shell/00900_store_script_open.html",
+      "target": "src/shell/00900_store_script_open.html",
+      "reason": "客户端或站点 Worker 的源码；去除维护者专用分支",
+      "transform": "project"
+    },
+    {
+      "source": "src/store/00901_indexeddb.js",
+      "target": "src/store/00901_indexeddb.js",
+      "reason": "客户端或站点 Worker 的源码；去除维护者专用分支",
+      "transform": "project"
+    },
+    {
+      "source": "src/shell/01507_store_to_provider_script.html",
+      "target": "src/shell/01507_store_to_provider_script.html",
+      "reason": "客户端或站点 Worker 的源码；去除维护者专用分支",
+      "transform": "project"
+    },
+    {
+      "source": "src/providers/01509_api_transport_and_usage.js",
+      "target": "src/providers/01509_api_transport_and_usage.js",
+      "reason": "客户端或站点 Worker 的源码；去除维护者专用分支",
+      "transform": "project"
+    },
+    {
+      "source": "src/shell/02064_provider_to_content_script.html",
+      "target": "src/shell/02064_provider_to_content_script.html",
+      "reason": "客户端或站点 Worker 的源码；去除维护者专用分支",
+      "transform": "project"
+    },
+    {
+      "source": "src/content/02066_card_and_message_codec.js",
+      "target": "src/content/02066_card_and_message_codec.js",
+      "reason": "客户端或站点 Worker 的源码；去除维护者专用分支",
+      "transform": "project"
+    },
+    {
+      "source": "src/shell/02359_content_to_main_script.html",
+      "target": "src/shell/02359_content_to_main_script.html",
+      "reason": "客户端或站点 Worker 的源码；去除维护者专用分支",
+      "transform": "project"
+    },
+    {
+      "source": "src/entry/02361_strict_directive.js",
+      "target": "src/entry/02361_strict_directive.js",
+      "reason": "客户端或站点 Worker 的源码；去除维护者专用分支",
+      "transform": "project"
+    },
+    {
+      "source": "src/entry/02362_main_iife_open.js",
+      "target": "src/entry/02362_main_iife_open.js",
+      "reason": "客户端或站点 Worker 的源码；去除维护者专用分支",
+      "transform": "project"
+    },
+    {
+      "source": "src/core/cloud_hooks.js",
+      "target": "src/core/cloud_hooks.js",
+      "reason": "客户端或站点 Worker 的源码；去除维护者专用分支",
+      "transform": "project"
+    },
+    {
+      "source": "src/core/role_fields.js",
+      "target": "src/core/role_fields.js",
+      "reason": "客户端或站点 Worker 的源码；去除维护者专用分支",
+      "transform": "project"
+    },
+    {
+      "source": "src/app/role_draft.js",
+      "target": "src/app/role_draft.js",
+      "reason": "客户端或站点 Worker 的源码；去除维护者专用分支",
+      "transform": "project"
+    },
+    {
+      "source": "src/app/role_commit.js",
+      "target": "src/app/role_commit.js",
+      "reason": "客户端或站点 Worker 的源码；去除维护者专用分支",
+      "transform": "project"
+    },
+    {
+      "source": "src/app/role_editors.js",
+      "target": "src/app/role_editors.js",
+      "reason": "客户端或站点 Worker 的源码；去除维护者专用分支",
+      "transform": "project"
+    },
+    {
+      "source": "src/workshop/fields_facade.js",
+      "target": "src/workshop/fields_facade.js",
+      "reason": "客户端或站点 Worker 的源码；去除维护者专用分支",
+      "transform": "project"
+    },
+    {
+      "source": "src/workshop/model.js",
+      "target": "src/workshop/model.js",
+      "reason": "客户端或站点 Worker 的源码；去除维护者专用分支",
+      "transform": "project"
+    },
+    {
+      "source": "src/workshop/project.js",
+      "target": "src/workshop/project.js",
+      "reason": "客户端或站点 Worker 的源码；去除维护者专用分支",
+      "transform": "project"
+    },
+    {
+      "source": "src/workshop/model_gateway.js",
+      "target": "src/workshop/model_gateway.js",
+      "reason": "客户端或站点 Worker 的源码；去除维护者专用分支",
+      "transform": "project"
+    },
+    {
+      "source": "src/workshop/export_ccv2.js",
+      "target": "src/workshop/export_ccv2.js",
+      "reason": "客户端或站点 Worker 的源码；去除维护者专用分支",
+      "transform": "project"
+    },
+    {
+      "source": "src/workshop/export_od.js",
+      "target": "src/workshop/export_od.js",
+      "reason": "客户端或站点 Worker 的源码；去除维护者专用分支",
+      "transform": "project"
+    },
+    {
+      "source": "src/workshop/export_plan.js",
+      "target": "src/workshop/export_plan.js",
+      "reason": "客户端或站点 Worker 的源码；去除维护者专用分支",
+      "transform": "project"
+    },
+    {
+      "source": "src/content/workshop_card_import.js",
+      "target": "src/content/workshop_card_import.js",
+      "reason": "客户端或站点 Worker 的源码；去除维护者专用分支",
+      "transform": "project"
+    },
+    {
+      "source": "src/app/02363_context_window.js",
+      "target": "src/app/02363_context_window.js",
+      "reason": "客户端或站点 Worker 的源码；去除维护者专用分支",
+      "transform": "project"
+    },
+    {
+      "source": "src/app/02506_tracker_engine.js",
+      "target": "src/app/02506_tracker_engine.js",
+      "reason": "客户端或站点 Worker 的源码；去除维护者专用分支",
+      "transform": "project"
+    },
+    {
+      "source": "src/content/02863_od_import.js",
+      "target": "src/content/02863_od_import.js",
+      "reason": "客户端或站点 Worker 的源码；去除维护者专用分支",
+      "transform": "project"
+    },
+    {
+      "source": "src/display/03101_safe_html_base.js",
+      "target": "src/display/03101_safe_html_base.js",
+      "reason": "客户端或站点 Worker 的源码；去除维护者专用分支",
+      "transform": "project"
+    },
+    {
+      "source": "src/app/03434_state_chat_and_generation.js",
+      "target": "src/app/03434_state_chat_and_generation.js",
+      "reason": "客户端或站点 Worker 的源码；去除维护者专用分支",
+      "transform": "project"
+    },
+    {
+      "source": "src/app/04000_settings_archive_and_models.js",
+      "target": "src/app/04000_settings_archive_and_models.js",
+      "reason": "客户端或站点 Worker 的源码；去除维护者专用分支",
+      "transform": "project"
+    },
+    {
+      "source": "src/app/04113_automatic_backup.js",
+      "target": "src/app/04113_automatic_backup.js",
+      "reason": "客户端或站点 Worker 的源码；去除维护者专用分支",
+      "transform": "project"
+    },
+    {
+      "source": "src/content/04128_zip_and_chat_import.js",
+      "target": "src/content/04128_zip_and_chat_import.js",
+      "reason": "客户端或站点 Worker 的源码；去除维护者专用分支",
+      "transform": "project"
+    },
+    {
+      "source": "src/app/04432_od_tracker_runtime.js",
+      "target": "src/app/04432_od_tracker_runtime.js",
+      "reason": "客户端或站点 Worker 的源码；去除维护者专用分支",
+      "transform": "project"
+    },
+    {
+      "source": "src/app/04799_continuity_and_cloud_state.js",
+      "target": "src/app/04799_continuity_and_cloud_state.js",
+      "reason": "客户端或站点 Worker 的源码；去除维护者专用分支",
+      "transform": "project"
+    },
+    {
+      "source": "src/sync/host.js",
+      "target": "src/sync/host.js",
+      "reason": "客户端或站点 Worker 的源码；去除维护者专用分支",
+      "transform": "project"
+    },
+    {
+      "source": "src/sync/cloudflare.js",
+      "target": "src/sync/cloudflare.js",
+      "reason": "客户端或站点 Worker 的源码；去除维护者专用分支",
+      "transform": "project"
+    },
+    {
+      "source": "src/sync/github.js",
+      "target": "src/sync/github.js",
+      "reason": "客户端或站点 Worker 的源码；去除维护者专用分支",
+      "transform": "project"
+    },
+    {
+      "source": "src/cloud/04869_account_sync_workspace.js",
+      "target": "src/cloud/04869_account_sync_workspace.js",
+      "reason": "客户端或站点 Worker 的源码；去除维护者专用分支",
+      "transform": "project"
+    },
+    {
+      "source": "src/cloud/card_sync.js",
+      "target": "src/cloud/card_sync.js",
+      "reason": "客户端或站点 Worker 的源码；去除维护者专用分支",
+      "transform": "project"
+    },
+    {
+      "source": "src/cloud/05153_account_sync_continued.js",
+      "target": "src/cloud/05153_account_sync_continued.js",
+      "reason": "客户端或站点 Worker 的源码；去除维护者专用分支",
+      "transform": "project"
+    },
+    {
+      "source": "src/app/05419_role_workspace.js",
+      "target": "src/app/05419_role_workspace.js",
+      "reason": "客户端或站点 Worker 的源码；去除维护者专用分支",
+      "transform": "project"
+    },
+    {
+      "source": "src/app/05953_world_runtime.js",
+      "target": "src/app/05953_world_runtime.js",
+      "reason": "客户端或站点 Worker 的源码；去除维护者专用分支",
+      "transform": "project"
+    },
+    {
+      "source": "src/app/06129_reply_versions_and_world_helpers.js",
+      "target": "src/app/06129_reply_versions_and_world_helpers.js",
+      "reason": "客户端或站点 Worker 的源码；去除维护者专用分支",
+      "transform": "project"
+    },
+    {
+      "source": "src/app/06346_dice_actors_and_settlement.js",
+      "target": "src/app/06346_dice_actors_and_settlement.js",
+      "reason": "客户端或站点 Worker 的源码；去除维护者专用分支",
+      "transform": "project"
+    },
+    {
+      "source": "src/app/07117_npc_clocks_and_author_ui.js",
+      "target": "src/app/07117_npc_clocks_and_author_ui.js",
+      "reason": "客户端或站点 Worker 的源码；去除维护者专用分支",
+      "transform": "project"
+    },
+    {
+      "source": "src/app/08011_continuation_and_cache_ui.js",
+      "target": "src/app/08011_continuation_and_cache_ui.js",
+      "reason": "客户端或站点 Worker 的源码；去除维护者专用分支",
+      "transform": "project"
+    },
+    {
+      "source": "src/data/08199_release_changes.js",
+      "target": "src/data/08199_release_changes.js",
+      "reason": "客户端或站点 Worker 的源码；去除维护者专用分支",
+      "transform": "project"
+    },
+    {
+      "source": "src/app/08200_drafts_and_cloud_card_ui.js",
+      "target": "src/app/08200_drafts_and_cloud_card_ui.js",
+      "reason": "客户端或站点 Worker 的源码；去除维护者专用分支",
+      "transform": "project"
+    },
+    {
+      "source": "src/companion/08515_memory_core.js",
+      "target": "src/companion/08515_memory_core.js",
+      "reason": "客户端或站点 Worker 的源码；去除维护者专用分支",
+      "transform": "project"
+    },
+    {
+      "source": "src/content/09652_imports.js",
+      "target": "src/content/09652_imports.js",
+      "reason": "客户端或站点 Worker 的源码；去除维护者专用分支",
+      "transform": "project"
+    },
+    {
+      "source": "src/attachments/10451_files_and_images.js",
+      "target": "src/attachments/10451_files_and_images.js",
+      "reason": "客户端或站点 Worker 的源码；去除维护者专用分支",
+      "transform": "project"
+    },
+    {
+      "source": "src/cloud/chat_capacity.js",
+      "target": "src/cloud/chat_capacity.js",
+      "reason": "客户端或站点 Worker 的源码；去除维护者专用分支",
+      "transform": "project"
+    },
+    {
+      "source": "src/attachments/image_tools.js",
+      "target": "src/attachments/image_tools.js",
+      "reason": "客户端或站点 Worker 的源码；去除维护者专用分支",
+      "transform": "project"
+    },
+    {
+      "source": "src/companion/11659_memory_weight.js",
+      "target": "src/companion/11659_memory_weight.js",
+      "reason": "客户端或站点 Worker 的源码；去除维护者专用分支",
+      "transform": "project"
+    },
+    {
+      "source": "src/cloud/companion_sync.js",
+      "target": "src/cloud/companion_sync.js",
+      "reason": "客户端或站点 Worker 的源码；去除维护者专用分支",
+      "transform": "project"
+    },
+    {
+      "source": "src/companion/snapshots_and_import.js",
+      "target": "src/companion/snapshots_and_import.js",
+      "reason": "客户端或站点 Worker 的源码；去除维护者专用分支",
+      "transform": "project"
+    },
+    {
+      "source": "src/companion/12962_prompt_assembly.js",
+      "target": "src/companion/12962_prompt_assembly.js",
+      "reason": "客户端或站点 Worker 的源码；去除维护者专用分支",
+      "transform": "project"
+    },
+    {
+      "source": "src/cloud/companion_fields.js",
+      "target": "src/cloud/companion_fields.js",
+      "reason": "客户端或站点 Worker 的源码；去除维护者专用分支",
+      "transform": "project"
+    },
+    {
+      "source": "src/companion/field_settings.js",
+      "target": "src/companion/field_settings.js",
+      "reason": "客户端或站点 Worker 的源码；去除维护者专用分支",
+      "transform": "project"
+    },
+    {
+      "source": "src/cloud/13933_source_identity_and_import_display.js",
+      "target": "src/cloud/13933_source_identity_and_import_display.js",
+      "reason": "客户端或站点 Worker 的源码；去除维护者专用分支",
+      "transform": "project"
+    },
+    {
+      "source": "src/display/14073_windowed_chat_and_message_actions.js",
+      "target": "src/display/14073_windowed_chat_and_message_actions.js",
+      "reason": "客户端或站点 Worker 的源码；去除维护者专用分支",
+      "transform": "project"
+    },
+    {
+      "source": "src/entry/14207_tavern_feature_flags.js",
+      "target": "src/entry/14207_tavern_feature_flags.js",
+      "reason": "客户端或站点 Worker 的源码；去除维护者专用分支",
+      "transform": "project"
+    },
+    {
+      "source": "src/tavern/macros/14209_engine.js",
+      "target": "src/tavern/macros/14209_engine.js",
+      "reason": "客户端或站点 Worker 的源码；去除维护者专用分支",
+      "transform": "project"
+    },
+    {
+      "source": "src/tavern/regex/14587_factory_prefix_and_sync.js",
+      "target": "src/tavern/regex/14587_factory_prefix_and_sync.js",
+      "reason": "客户端或站点 Worker 的源码；去除维护者专用分支",
+      "transform": "project"
+    },
+    {
+      "source": "src/tavern/regex/14792_worker_source.js",
+      "target": "src/tavern/regex/14792_worker_source.js",
+      "reason": "客户端或站点 Worker 的源码；去除维护者专用分支",
+      "transform": "project"
+    },
+    {
+      "source": "src/tavern/regex/14793_worker_and_factory_tail.js",
+      "target": "src/tavern/regex/14793_worker_and_factory_tail.js",
+      "reason": "客户端或站点 Worker 的源码；去除维护者专用分支",
+      "transform": "project"
+    },
+    {
+      "source": "src/display/14879_tavern_safe_html.js",
+      "target": "src/display/14879_tavern_safe_html.js",
+      "reason": "客户端或站点 Worker 的源码；去除维护者专用分支",
+      "transform": "project"
+    },
+    {
+      "source": "src/tavern/worldbook/15000_engine_and_rules.js",
+      "target": "src/tavern/worldbook/15000_engine_and_rules.js",
+      "reason": "客户端或站点 Worker 的源码；去除维护者专用分支",
+      "transform": "project"
+    },
+    {
+      "source": "src/tavern/assembly/15377_runtime_and_prompt.js",
+      "target": "src/tavern/assembly/15377_runtime_and_prompt.js",
+      "reason": "客户端或站点 Worker 的源码；去除维护者专用分支",
+      "transform": "project"
+    },
+    {
+      "source": "src/tavern/settings/15730_editors_and_flags.js",
+      "target": "src/tavern/settings/15730_editors_and_flags.js",
+      "reason": "客户端或站点 Worker 的源码；去除维护者专用分支",
+      "transform": "project"
+    },
+    {
+      "source": "src/compat/plugins/15924_metadata.js",
+      "target": "src/compat/plugins/15924_metadata.js",
+      "reason": "客户端或站点 Worker 的源码；去除维护者专用分支",
+      "transform": "project"
+    },
+    {
+      "source": "src/mvu/16006_data_interpreter.js",
+      "target": "src/mvu/16006_data_interpreter.js",
+      "reason": "客户端或站点 Worker 的源码；去除维护者专用分支",
+      "transform": "project"
+    },
+    {
+      "source": "src/mvu/16641_lifecycle.js",
+      "target": "src/mvu/16641_lifecycle.js",
+      "reason": "客户端或站点 Worker 的源码；去除维护者专用分支",
+      "transform": "project"
+    },
+    {
+      "source": "src/cloud/card_ui.js",
+      "target": "src/cloud/card_ui.js",
+      "reason": "客户端或站点 Worker 的源码；去除维护者专用分支",
+      "transform": "project"
+    },
+    {
+      "source": "src/cloud/appearance_protocol.js",
+      "target": "src/cloud/appearance_protocol.js",
+      "reason": "客户端或站点 Worker 的源码；去除维护者专用分支",
+      "transform": "project"
+    },
+    {
+      "source": "src/sandbox/16924_factory_open.js",
+      "target": "src/sandbox/16924_factory_open.js",
+      "reason": "客户端或站点 Worker 的源码；去除维护者专用分支",
+      "transform": "project"
+    },
+    {
+      "source": "src/sandbox/16937_classify_mvu_bundle.js",
+      "target": "src/sandbox/16937_classify_mvu_bundle.js",
+      "reason": "客户端或站点 Worker 的源码；去除维护者专用分支",
+      "transform": "project"
+    },
+    {
+      "source": "src/sandbox/16945_shared_core.js",
+      "target": "src/sandbox/16945_shared_core.js",
+      "reason": "客户端或站点 Worker 的源码；去除维护者专用分支",
+      "transform": "project"
+    },
+    {
+      "source": "src/vendor/17105_acorn_factory.js",
+      "target": "src/vendor/17105_acorn_factory.js",
+      "reason": "客户端或站点 Worker 的源码；去除维护者专用分支",
+      "transform": "project"
+    },
+    {
+      "source": "src/sandbox/17119_module_loader.js",
+      "target": "src/sandbox/17119_module_loader.js",
+      "reason": "客户端或站点 Worker 的源码；去除维护者专用分支",
+      "transform": "project"
+    },
+    {
+      "source": "src/vendor/17192_zod_factory.js",
+      "target": "src/vendor/17192_zod_factory.js",
+      "reason": "客户端或站点 Worker 的源码；去除维护者专用分支",
+      "transform": "project"
+    },
+    {
+      "source": "src/sandbox/17220_mvu_schema.js",
+      "target": "src/sandbox/17220_mvu_schema.js",
+      "reason": "客户端或站点 Worker 的源码；去除维护者专用分支",
+      "transform": "project"
+    },
+    {
+      "source": "src/sandbox/17250_host_contract_and_helpers.js",
+      "target": "src/sandbox/17250_host_contract_and_helpers.js",
+      "reason": "客户端或站点 Worker 的源码；去除维护者专用分支",
+      "transform": "project"
+    },
+    {
+      "source": "src/sandbox/17401_serialized_bootstrap.js",
+      "target": "src/sandbox/17401_serialized_bootstrap.js",
+      "reason": "客户端或站点 Worker 的源码；去除维护者专用分支",
+      "transform": "project"
+    },
+    {
+      "source": "src/sandbox/17650_host_create_and_factory_close.js",
+      "target": "src/sandbox/17650_host_create_and_factory_close.js",
+      "reason": "客户端或站点 Worker 的源码；去除维护者专用分支",
+      "transform": "project"
+    },
+    {
+      "source": "src/scripts/17909_adapter_and_hooks.js",
+      "target": "src/scripts/17909_adapter_and_hooks.js",
+      "reason": "客户端或站点 Worker 的源码；去除维护者专用分支",
+      "transform": "project"
+    },
+    {
+      "source": "src/scripts/18161_permission_and_settings.js",
+      "target": "src/scripts/18161_permission_and_settings.js",
+      "reason": "客户端或站点 Worker 的源码；去除维护者专用分支",
+      "transform": "project"
+    },
+    {
+      "source": "src/tavern/settings/18334_hub_and_defaults.js",
+      "target": "src/tavern/settings/18334_hub_and_defaults.js",
+      "reason": "客户端或站点 Worker 的源码；去除维护者专用分支",
+      "transform": "project"
+    },
+    {
+      "source": "src/tavern/worldbook/18433_budget_and_display_helpers.js",
+      "target": "src/tavern/worldbook/18433_budget_and_display_helpers.js",
+      "reason": "客户端或站点 Worker 的源码；去除维护者专用分支",
+      "transform": "project"
+    },
+    {
+      "source": "src/display/role_writes.js",
+      "target": "src/display/role_writes.js",
+      "reason": "客户端或站点 Worker 的源码；去除维护者专用分支",
+      "transform": "project"
+    },
+    {
+      "source": "src/cloud/appearance_sync.js",
+      "target": "src/cloud/appearance_sync.js",
+      "reason": "客户端或站点 Worker 的源码；去除维护者专用分支",
+      "transform": "project"
+    },
+    {
+      "source": "src/display/18525_legacy_display_and_compat_ui.js",
+      "target": "src/display/18525_legacy_display_and_compat_ui.js",
+      "reason": "客户端或站点 Worker 的源码；去除维护者专用分支",
+      "transform": "project"
+    },
+    {
+      "source": "src/scripts/18697_shared_host.js",
+      "target": "src/scripts/18697_shared_host.js",
+      "reason": "客户端或站点 Worker 的源码；去除维护者专用分支",
+      "transform": "project"
+    },
+    {
+      "source": "src/mvu/18916_transactions.js",
+      "target": "src/mvu/18916_transactions.js",
+      "reason": "客户端或站点 Worker 的源码；去除维护者专用分支",
+      "transform": "project"
+    },
+    {
+      "source": "src/mvu/19013_archive_and_replay.js",
+      "target": "src/mvu/19013_archive_and_replay.js",
+      "reason": "客户端或站点 Worker 的源码；去除维护者专用分支",
+      "transform": "project"
+    },
+    {
+      "source": "src/mvu/19164_auxiliary_requests_and_ui.js",
+      "target": "src/mvu/19164_auxiliary_requests_and_ui.js",
+      "reason": "客户端或站点 Worker 的源码；去除维护者专用分支",
+      "transform": "project"
+    },
+    {
+      "source": "src/display/19292_async_render.js",
+      "target": "src/display/19292_async_render.js",
+      "reason": "客户端或站点 Worker 的源码；去除维护者专用分支",
+      "transform": "project"
+    },
+    {
+      "source": "src/ui/19405_appearance_guard.js",
+      "target": "src/ui/19405_appearance_guard.js",
+      "reason": "客户端或站点 Worker 的源码；去除维护者专用分支",
+      "transform": "project"
+    },
+    {
+      "source": "src/cloud/19458_owned_card_directory.js",
+      "target": "src/cloud/19458_owned_card_directory.js",
+      "reason": "客户端或站点 Worker 的源码；去除维护者专用分支",
+      "transform": "project"
+    },
+    {
+      "source": "src/app/role_merge.js",
+      "target": "src/app/role_merge.js",
+      "reason": "客户端或站点 Worker 的源码；去除维护者专用分支",
+      "transform": "project"
+    },
+    {
+      "source": "src/app/builtin_restore.js",
+      "target": "src/app/builtin_restore.js",
+      "reason": "客户端或站点 Worker 的源码；去除维护者专用分支",
+      "transform": "project"
+    },
+    {
+      "source": "src/cloud/19624_role_identity_and_move.js",
+      "target": "src/cloud/19624_role_identity_and_move.js",
+      "reason": "客户端或站点 Worker 的源码；去除维护者专用分支",
+      "transform": "project"
+    },
+    {
+      "source": "src/ui/19777_presentation_layout.js",
+      "target": "src/ui/19777_presentation_layout.js",
+      "reason": "客户端或站点 Worker 的源码；去除维护者专用分支",
+      "transform": "project"
+    },
+    {
+      "source": "src/content/19966_import_identity.js",
+      "target": "src/content/19966_import_identity.js",
+      "reason": "客户端或站点 Worker 的源码；去除维护者专用分支",
+      "transform": "project"
+    },
+    {
+      "source": "src/entry/20033_v029_flags.js",
+      "target": "src/entry/20033_v029_flags.js",
+      "reason": "客户端或站点 Worker 的源码；去除维护者专用分支",
+      "transform": "project"
+    },
+    {
+      "source": "src/cache/20036_layout_engine.js",
+      "target": "src/cache/20036_layout_engine.js",
+      "reason": "客户端或站点 Worker 的源码；去除维护者专用分支",
+      "transform": "project"
+    },
+    {
+      "source": "src/cache/20231_runtime_and_observation.js",
+      "target": "src/cache/20231_runtime_and_observation.js",
+      "reason": "客户端或站点 Worker 的源码；去除维护者专用分支",
+      "transform": "project"
+    },
+    {
+      "source": "src/cache/20479_settings_statistics_and_import.js",
+      "target": "src/cache/20479_settings_statistics_and_import.js",
+      "reason": "客户端或站点 Worker 的源码；去除维护者专用分支",
+      "transform": "project"
+    },
+    {
+      "source": "src/providers/20723_routing_settings.js",
+      "target": "src/providers/20723_routing_settings.js",
+      "reason": "客户端或站点 Worker 的源码；去除维护者专用分支",
+      "transform": "project"
+    },
+    {
+      "source": "src/cloud/20775_stub_restore_and_hide.js",
+      "target": "src/cloud/20775_stub_restore_and_hide.js",
+      "reason": "客户端或站点 Worker 的源码；去除维护者专用分支",
+      "transform": "project"
+    },
+    {
+      "source": "src/sync/github_binding.js",
+      "target": "src/sync/github_binding.js",
+      "reason": "客户端或站点 Worker 的源码；去除维护者专用分支",
+      "transform": "project"
+    },
+    {
+      "source": "src/sync/github_recovery.js",
+      "target": "src/sync/github_recovery.js",
+      "reason": "客户端或站点 Worker 的源码；去除维护者专用分支",
+      "transform": "project"
+    },
+    {
+      "source": "src/sync/github_ui.js",
+      "target": "src/sync/github_ui.js",
+      "reason": "客户端或站点 Worker 的源码；去除维护者专用分支",
+      "transform": "project"
+    },
+    {
+      "source": "src/app/chat_selection_boundary.js",
+      "target": "src/app/chat_selection_boundary.js",
+      "reason": "客户端或站点 Worker 的源码；去除维护者专用分支",
+      "transform": "project"
+    },
+    {
+      "source": "src/tavern/regex/21056_prompt_worker_integration.js",
+      "target": "src/tavern/regex/21056_prompt_worker_integration.js",
+      "reason": "客户端或站点 Worker 的源码；去除维护者专用分支",
+      "transform": "project"
+    },
+    {
+      "source": "src/ui/21108_status_and_reference_images.js",
+      "target": "src/ui/21108_status_and_reference_images.js",
+      "reason": "客户端或站点 Worker 的源码；去除维护者专用分支",
+      "transform": "project"
+    },
+    {
+      "source": "src/scripts/21262_mirror_coalescing.js",
+      "target": "src/scripts/21262_mirror_coalescing.js",
+      "reason": "客户端或站点 Worker 的源码；去除维护者专用分支",
+      "transform": "project"
+    },
+    {
+      "source": "src/ui/21291_model_region_hints.js",
+      "target": "src/ui/21291_model_region_hints.js",
+      "reason": "客户端或站点 Worker 的源码；去除维护者专用分支",
+      "transform": "project"
+    },
+    {
+      "source": "src/cloud/install_hooks.js",
+      "target": "src/cloud/install_hooks.js",
+      "reason": "客户端或站点 Worker 的源码；去除维护者专用分支",
+      "transform": "project"
+    },
+    {
+      "source": "src/entry/21318_main_iife_close.js",
+      "target": "src/entry/21318_main_iife_close.js",
+      "reason": "客户端或站点 Worker 的源码；去除维护者专用分支",
+      "transform": "project"
+    },
+    {
+      "source": "src/shell/21321_main_script_close_and_dialog.html",
+      "target": "src/shell/21321_main_script_close_and_dialog.html",
+      "reason": "客户端或站点 Worker 的源码；去除维护者专用分支",
+      "transform": "project"
+    },
+    {
+      "source": "src/data/21332_attachment_pdf_engine.html",
+      "target": "src/data/21332_attachment_pdf_engine.html",
+      "reason": "客户端或站点 Worker 的源码；去除维护者专用分支",
+      "transform": "project"
+    },
+    {
+      "source": "src/shell/21333_postlude_dialogs.html",
+      "target": "src/shell/21333_postlude_dialogs.html",
+      "reason": "客户端或站点 Worker 的源码；去除维护者专用分支",
+      "transform": "project"
+    },
+    {
+      "source": "src/site/worker.mjs",
+      "target": "src/site/worker.mjs",
+      "reason": "客户端或站点 Worker 的源码；去除维护者专用分支",
+      "transform": "project"
+    },
+    {
+      "source": "src/manifest.json",
+      "target": "src/manifest.json",
+      "reason": "按公开源码重新计算片段和保护区坐标",
+      "transform": "manifest"
+    },
+    {
+      "source": "src/sandbox-v026.html",
+      "target": "src/sandbox-v026.html",
+      "reason": "组装输入和依赖许可说明"
+    },
+    {
+      "source": "src/vendor/README.md",
+      "target": "src/vendor/README.md",
+      "reason": "组装输入和依赖许可说明"
+    },
+    {
+      "source": "src/app/README.md",
+      "target": "src/app/README.md",
+      "reason": "源码目录说明：这个目录放什么、片段清单、包装链"
+    },
+    {
+      "source": "src/attachments/README.md",
+      "target": "src/attachments/README.md",
+      "reason": "源码目录说明：这个目录放什么、片段清单、包装链"
+    },
+    {
+      "source": "src/cache/README.md",
+      "target": "src/cache/README.md",
+      "reason": "源码目录说明：这个目录放什么、片段清单、包装链"
+    },
+    {
+      "source": "src/cloud/README.md",
+      "target": "src/cloud/README.md",
+      "reason": "源码目录说明：这个目录放什么、片段清单、包装链"
+    },
+    {
+      "source": "src/companion/README.md",
+      "target": "src/companion/README.md",
+      "reason": "源码目录说明：这个目录放什么、片段清单、包装链"
+    },
+    {
+      "source": "src/compat/README.md",
+      "target": "src/compat/README.md",
+      "reason": "源码目录说明：这个目录放什么、片段清单、包装链"
+    },
+    {
+      "source": "src/content/README.md",
+      "target": "src/content/README.md",
+      "reason": "源码目录说明：这个目录放什么、片段清单、包装链"
+    },
+    {
+      "source": "src/data/README.md",
+      "target": "src/data/README.md",
+      "reason": "源码目录说明：这个目录放什么、片段清单、包装链"
+    },
+    {
+      "source": "src/display/README.md",
+      "target": "src/display/README.md",
+      "reason": "源码目录说明：这个目录放什么、片段清单、包装链"
+    },
+    {
+      "source": "src/entry/README.md",
+      "target": "src/entry/README.md",
+      "reason": "源码目录说明：这个目录放什么、片段清单、包装链"
+    },
+    {
+      "source": "src/mvu/README.md",
+      "target": "src/mvu/README.md",
+      "reason": "源码目录说明：这个目录放什么、片段清单、包装链"
+    },
+    {
+      "source": "src/providers/README.md",
+      "target": "src/providers/README.md",
+      "reason": "源码目录说明：这个目录放什么、片段清单、包装链"
+    },
+    {
+      "source": "src/sandbox/README.md",
+      "target": "src/sandbox/README.md",
+      "reason": "源码目录说明：这个目录放什么、片段清单、包装链"
+    },
+    {
+      "source": "src/scripts/README.md",
+      "target": "src/scripts/README.md",
+      "reason": "源码目录说明：这个目录放什么、片段清单、包装链"
+    },
+    {
+      "source": "src/shell/README.md",
+      "target": "src/shell/README.md",
+      "reason": "源码目录说明：这个目录放什么、片段清单、包装链"
+    },
+    {
+      "source": "src/store/README.md",
+      "target": "src/store/README.md",
+      "reason": "源码目录说明：这个目录放什么、片段清单、包装链"
+    },
+    {
+      "source": "src/sync/README.md",
+      "target": "src/sync/README.md",
+      "reason": "源码目录说明：这个目录放什么、片段清单、包装链"
+    },
+    {
+      "source": "src/tavern/README.md",
+      "target": "src/tavern/README.md",
+      "reason": "源码目录说明：这个目录放什么、片段清单、包装链"
+    },
+    {
+      "source": "src/ui/README.md",
+      "target": "src/ui/README.md",
+      "reason": "源码目录说明：这个目录放什么、片段清单、包装链"
+    },
+    {
+      "source": "src/profiles/public.json",
+      "target": "src/profiles/public.json",
+      "reason": "组装输入和依赖许可说明"
+    },
+    {
+      "source": "src/profiles/local.json",
+      "target": "src/profiles/local.json",
+      "reason": "组装输入和依赖许可说明"
+    },
+    {
+      "source": "examples/README.md",
+      "target": "examples/README.md",
+      "reason": "可公开的示范卡"
+    },
+    {
+      "source": "examples/advanced/Sola_Vale/01_APD.txt",
+      "target": "examples/advanced/Sola_Vale/01_APD.txt",
+      "reason": "可公开的示范卡"
+    },
+    {
+      "source": "examples/advanced/Sola_Vale/02_ED.txt",
+      "target": "examples/advanced/Sola_Vale/02_ED.txt",
+      "reason": "可公开的示范卡"
+    },
+    {
+      "source": "examples/advanced/Sola_Vale/03_Scenario.txt",
+      "target": "examples/advanced/Sola_Vale/03_Scenario.txt",
+      "reason": "可公开的示范卡"
+    },
+    {
+      "source": "examples/advanced/Sola_Vale/03_Scenario_SlowBurn.txt",
+      "target": "examples/advanced/Sola_Vale/03_Scenario_SlowBurn.txt",
+      "reason": "可公开的示范卡"
+    },
+    {
+      "source": "examples/advanced/Sola_Vale/04_Intro.txt",
+      "target": "examples/advanced/Sola_Vale/04_Intro.txt",
+      "reason": "可公开的示范卡"
+    },
+    {
+      "source": "examples/advanced/Sola_Vale/05_Greeting_EN.txt",
+      "target": "examples/advanced/Sola_Vale/05_Greeting_EN.txt",
+      "reason": "可公开的示范卡"
+    },
+    {
+      "source": "examples/advanced/Sola_Vale/05_Greeting_ZH.txt",
+      "target": "examples/advanced/Sola_Vale/05_Greeting_ZH.txt",
+      "reason": "可公开的示范卡"
+    },
+    {
+      "source": "examples/advanced/Sola_Vale/07_Tracker.txt",
+      "target": "examples/advanced/Sola_Vale/07_Tracker.txt",
+      "reason": "可公开的示范卡"
+    },
+    {
+      "source": "examples/starter/Zhou_Chi/01_APD.txt",
+      "target": "examples/starter/Zhou_Chi/01_APD.txt",
+      "reason": "可公开的示范卡"
+    },
+    {
+      "source": "examples/starter/Zhou_Chi/02_ED.txt",
+      "target": "examples/starter/Zhou_Chi/02_ED.txt",
+      "reason": "可公开的示范卡"
+    },
+    {
+      "source": "examples/starter/Zhou_Chi/03_Scenario.txt",
+      "target": "examples/starter/Zhou_Chi/03_Scenario.txt",
+      "reason": "可公开的示范卡"
+    },
+    {
+      "source": "examples/starter/Zhou_Chi/04_Intro.txt",
+      "target": "examples/starter/Zhou_Chi/04_Intro.txt",
+      "reason": "可公开的示范卡"
+    },
+    {
+      "source": "examples/starter/Zhou_Chi/05_Greeting.txt",
+      "target": "examples/starter/Zhou_Chi/05_Greeting.txt",
+      "reason": "可公开的示范卡"
+    },
+    {
+      "source": "examples/starter/Zhou_Chi/05_Greeting_ZH.txt",
+      "target": "examples/starter/Zhou_Chi/05_Greeting_ZH.txt",
+      "reason": "可公开的示范卡"
+    },
+    {
+      "source": "examples/starter/Zhou_Chi/07_State_Tracker.txt",
+      "target": "examples/starter/Zhou_Chi/07_State_Tracker.txt",
+      "reason": "可公开的示范卡"
+    },
+    {
+      "source": "plugins-v026/LICENSE.txt",
+      "target": "plugins-v026/LICENSE.txt",
+      "reason": "原始插件及其声明"
+    },
+    {
+      "source": "plugins-v026/README.md",
+      "target": "plugins-v026/README.md",
+      "reason": "原始插件及其声明"
+    },
+    {
+      "source": "plugins-v026/THIRD_PARTY_NOTICES.txt",
+      "target": "plugins-v026/THIRD_PARTY_NOTICES.txt",
+      "reason": "原始插件及其声明"
+    },
+    {
+      "source": "plugins-v026/dependency-sources.json",
+      "target": "plugins-v026/dependency-sources.json",
+      "reason": "原始插件及其声明"
+    },
+    {
+      "source": "plugins-v026/jquery-3.7.1.js",
+      "target": "plugins-v026/jquery-3.7.1.js",
+      "reason": "原始插件及其声明"
+    },
+    {
+      "source": "plugins-v026/lodash-4.18.1.js",
+      "target": "plugins-v026/lodash-4.18.1.js",
+      "reason": "原始插件及其声明"
+    },
+    {
+      "source": "plugins-v026/mizuki-tavern-helper.js",
+      "target": "plugins-v026/mizuki-tavern-helper.js",
+      "reason": "原始插件及其声明"
+    },
+    {
+      "source": "plugins-v026/plugins.json",
+      "target": "plugins-v026/plugins.json",
+      "reason": "原始插件及其声明"
+    },
+    {
+      "source": "packaging/launcher/Start_Windows.bat",
+      "target": "packaging/launcher/Start_Windows.bat",
+      "reason": "跨平台启动器和编码清单"
+    },
+    {
+      "source": "packaging/launcher/Start_macOS.command",
+      "target": "packaging/launcher/Start_macOS.command",
+      "reason": "跨平台启动器和编码清单",
+      "executable": true
+    },
+    {
+      "source": "packaging/launcher/launcher-files.json",
+      "target": "packaging/launcher/launcher-files.json",
+      "reason": "跨平台启动器和编码清单"
+    },
+    {
+      "source": "packaging/launcher/local-server.ps1",
+      "target": "packaging/launcher/local-server.ps1",
+      "reason": "跨平台启动器和编码清单"
+    },
+    {
+      "source": "packaging/launcher/local_server.py",
+      "target": "packaging/launcher/local_server.py",
+      "reason": "跨平台启动器和编码清单"
+    },
+    {
+      "source": "packaging/launcher/start_linux.sh",
+      "target": "packaging/launcher/start_linux.sh",
+      "reason": "跨平台启动器和编码清单",
+      "executable": true
+    },
+    {
+      "source": "site-public/schema.sql",
+      "target": "site-template/schema.sql",
+      "reason": "自部署所需的示例配置、数据库、依赖和部署说明"
+    },
+    {
+      "source": "site-public/wrangler.jsonc",
+      "target": "site-template/wrangler.jsonc",
+      "reason": "自部署所需的示例配置、数据库、依赖和部署说明"
+    },
+    {
+      "source": "site-public/package.json",
+      "target": "site-template/package.json",
+      "reason": "自部署所需的示例配置、数据库、依赖和部署说明"
+    },
+    {
+      "source": "site-public/package-lock.json",
+      "target": "site-template/package-lock.json",
+      "reason": "自部署所需的示例配置、数据库、依赖和部署说明"
+    },
+    {
+      "source": "site-public/public/_headers",
+      "target": "site-template/public/_headers",
+      "reason": "自部署所需的示例配置、数据库、依赖和部署说明"
+    },
+    {
+      "source": "site-public/部署说明.txt",
+      "target": "site-template/部署说明.txt",
+      "reason": "自部署所需的示例配置、数据库、依赖和部署说明"
+    },
+    {
+      "source": "site-public/migrations/0001_companion_archives.sql",
+      "target": "site-template/migrations/0001_companion_archives.sql",
+      "reason": "自部署所需的示例配置、数据库、依赖和部署说明"
+    },
+    {
+      "source": "dev/vendor/v0291/Acorn-LICENSE.txt",
+      "target": "licenses/Acorn-LICENSE.txt",
+      "reason": "上游许可证完整原文"
+    },
+    {
+      "source": "dev/vendor/v0291/Zod-LICENSE.txt",
+      "target": "licenses/Zod-LICENSE.txt",
+      "reason": "上游许可证完整原文"
+    },
+    {
+      "source": "dev/vendor/pdfjs-6.5.438/LICENSE",
+      "target": "licenses/PDFjs-LICENSE.txt",
+      "reason": "上游许可证完整原文"
+    },
+    {
+      "source": "dev/lucide-LICENSE.txt",
+      "target": "licenses/Lucide-Feather.txt",
+      "reason": "上游许可证完整原文"
+    },
+    {
+      "source": "tools/open_export.json",
+      "target": "tools/open_export.json",
+      "reason": "构建、打包和可复跑校验所需"
+    },
+    {
+      "source": "tools/scan_open.py",
+      "target": "tools/scan_open.py",
+      "reason": "构建、打包和可复跑校验所需"
+    },
+    {
+      "source": "tools/test_scan_open.py",
+      "target": "tools/test_scan_open.py",
+      "reason": "构建、打包和可复跑校验所需"
+    },
+    {
+      "source": "tools/package_release.py",
+      "target": "tools/package_release.py",
+      "reason": "构建、打包和可复跑校验所需"
+    },
+    {
+      "source": "tools/open_package_integrity.py",
+      "target": "tools/open_package_integrity.py",
+      "reason": "构建、打包和可复跑校验所需"
+    },
+    {
+      "source": "tools/test_open_package.py",
+      "target": "tools/test_open_package.py",
+      "reason": "两个下载包（client、site）必需资源、禁止目录和启动器格式的正负向对照测试"
+    },
+    {
+      "source": "dev/regression/run-open.py",
+      "target": "dev/regression/run-open.py",
+      "reason": "构建、打包和可复跑校验所需"
+    },
+    {
+      "source": "dev/regression/requirements-browser.txt",
+      "target": "dev/regression/requirements-browser.txt",
+      "reason": "本地浏览器回归套件的 Python 依赖清单"
+    },
+    {
+      "source": "dev/test-version.json",
+      "target": "dev/test-version.json",
+      "reason": "构建、打包和可复跑校验所需"
+    },
+    {
+      "source": "dev/script-sandbox-v0291.js",
+      "target": "dev/script-sandbox-v0291.js",
+      "reason": "构建、打包和可复跑校验所需"
+    },
+    {
+      "source": "dev/test_version.py",
+      "target": "dev/test_version.py",
+      "reason": "构建、打包和可复跑校验所需"
+    },
+    {
+      "source": "dev/regression/open-tests.json",
+      "target": "dev/regression/open-tests.json",
+      "reason": "公开测试运行清单",
+      "transform": "open-inventory"
+    },
+    {
+      "source": "dev/cloud-tests/companion-sync.test.cjs",
+      "target": "dev/cloud-tests/companion-sync.test.cjs",
+      "reason": "公开测试的运行时依赖"
+    },
+    {
+      "source": "dev/companion-memory-v021.js",
+      "target": "dev/companion-memory-v021.js",
+      "reason": "公开测试的运行时依赖"
+    },
+    {
+      "source": "dev/sync.js",
+      "target": "dev/sync.js",
+      "reason": "公开测试的运行时依赖"
+    },
+    {
+      "source": "dev/cloud-tests/sync.test.cjs",
+      "target": "dev/cloud-tests/sync.test.cjs",
+      "reason": "公开测试的运行时依赖"
+    },
+    {
+      "source": "dev/cloud-tests/github-adapter.test.cjs",
+      "target": "dev/cloud-tests/github-adapter.test.cjs",
+      "reason": "GitHub 私库同步适配器的 Node 套件；只用本机回环模拟服务和合成令牌"
+    },
+    {
+      "source": "dev/cloud-tests/mock_github.py",
+      "target": "dev/cloud-tests/mock_github.py",
+      "reason": "GitHub Git Data 接口的本机回环模拟服务；全部是合成数据"
+    },
+    {
+      "source": "dev/cloud-tests/mock_site.py",
+      "target": "dev/cloud-tests/mock_site.py",
+      "reason": "GitHub 浏览器套件引用的离线模型应答模拟"
+    },
+    {
+      "source": "packaging/open/dev/cloud-tests/github-ui.py",
+      "target": "dev/cloud-tests/github-ui.py",
+      "reason": "公开测试输入适配：默认页面和截图目录改为公开构建路径；断言不变",
+      "upstream": "dev/cloud-tests/github-ui.py",
+      "upstream_sha256": "b01cde2ba358ce482094d5128bb2303b29cc1ab9f5c4bac037ac8e0cdc026883"
+    },
+    {
+      "source": "packaging/open/dev/cloud-tests/github-browser.py",
+      "target": "dev/cloud-tests/github-browser.py",
+      "reason": "公开测试输入适配：默认页面和截图目录改为公开构建路径；断言不变",
+      "upstream": "dev/cloud-tests/github-browser.py",
+      "upstream_sha256": "cc212b567e03f6ba63151ceb322fd475905bbf431fd8b13f2152152ba7219db9"
+    },
+    {
+      "source": "packaging/open/dev/regression/tests/actors-core.test.cjs",
+      "target": "dev/regression/tests/actors-core.test.cjs",
+      "reason": "断言原样，引用迁入测试卡目录的合成资料",
+      "upstream": "dev/regression/tests/actors-core.test.cjs",
+      "upstream_sha256": "290cb8e2384e4f9251e3ba39a17f243ac58e1410dcc8518cb94a9b0341c61c0a"
+    },
+    {
+      "source": "dev/regression/tests/fixtures/lina-dice-v2.json",
+      "target": "dev/regression/测试卡/Lina_cases/lina-dice-v2.json",
+      "reason": "Lina 合成输入，原始字节不变"
+    },
+    {
+      "source": "dev/actors-core.js",
+      "target": "dev/actors-core.js",
+      "reason": "公开测试的运行时依赖"
+    },
+    {
+      "source": "dev/actors-runtime.js",
+      "target": "dev/actors-runtime.js",
+      "reason": "公开测试的运行时依赖"
+    },
+    {
+      "source": "dev/reactive-core.js",
+      "target": "dev/reactive-core.js",
+      "reason": "公开测试的运行时依赖"
+    },
+    {
+      "source": "dev/reactive-runtime.js",
+      "target": "dev/reactive-runtime.js",
+      "reason": "公开测试的运行时依赖"
+    },
+    {
+      "source": "dev/regression/tests/actors-helpers.test.cjs",
+      "target": "dev/regression/tests/actors-helpers.test.cjs",
+      "reason": "公开测试的运行时依赖"
+    },
+    {
+      "source": "dev/world-core.js",
+      "target": "dev/world-core.js",
+      "reason": "公开测试的运行时依赖"
+    },
+    {
+      "source": "dev/companion-feedback-v021.js",
+      "target": "dev/companion-feedback-v021.js",
+      "reason": "公开测试的运行时依赖"
+    },
+    {
+      "source": "dev/companion-ui-v021.js",
+      "target": "dev/companion-ui-v021.js",
+      "reason": "公开测试的运行时依赖"
+    },
+    {
+      "source": "dev/regression/tests/companion-feedback-v021.test.cjs",
+      "target": "dev/regression/tests/companion-feedback-v021.test.cjs",
+      "reason": "公开测试的运行时依赖"
+    },
+    {
+      "source": "dev/review-v023.js",
+      "target": "dev/review-v023.js",
+      "reason": "公开测试的运行时依赖"
+    },
+    {
+      "source": "dev/test-version.cjs",
+      "target": "dev/test-version.cjs",
+      "reason": "公开测试的运行时依赖"
+    },
+    {
+      "source": "dev/regression/tests/app-harness.cjs",
+      "target": "dev/regression/tests/app-harness.cjs",
+      "reason": "公开测试的运行时依赖"
+    },
+    {
+      "source": "dev/regression/tests/o1-builtin-card.test.cjs",
+      "target": "dev/regression/tests/o1-builtin-card.test.cjs",
+      "reason": "内置示范卡与 examples/ 的一致性套件；读取 examples/ 和当前构建，原样导出"
+    },
+    {
+      "source": "dev/regression/tests/companion-memory-v021.test.cjs",
+      "target": "dev/regression/tests/companion-memory-v021.test.cjs",
+      "reason": "公开测试的运行时依赖"
+    },
+    {
+      "source": "dev/regression/测试卡/Lina_Hart/01_APD.txt",
+      "target": "dev/regression/测试卡/Lina_Hart/01_APD.txt",
+      "reason": "公开测试的运行时依赖"
+    },
+    {
+      "source": "dev/regression/测试卡/Lina_Hart/02_ED.txt",
+      "target": "dev/regression/测试卡/Lina_Hart/02_ED.txt",
+      "reason": "公开测试的运行时依赖"
+    },
+    {
+      "source": "dev/regression/测试卡/Lina_Hart/03_Scenario.txt",
+      "target": "dev/regression/测试卡/Lina_Hart/03_Scenario.txt",
+      "reason": "公开测试的运行时依赖"
+    },
+    {
+      "source": "dev/regression/测试卡/Lina_Hart/04_Intro.txt",
+      "target": "dev/regression/测试卡/Lina_Hart/04_Intro.txt",
+      "reason": "公开测试的运行时依赖"
+    },
+    {
+      "source": "dev/regression/测试卡/Lina_Hart/05_Greeting.txt",
+      "target": "dev/regression/测试卡/Lina_Hart/05_Greeting.txt",
+      "reason": "公开测试的运行时依赖"
+    },
+    {
+      "source": "dev/regression/测试卡/Lina_Hart/05_Greeting_zh.txt",
+      "target": "dev/regression/测试卡/Lina_Hart/05_Greeting_zh.txt",
+      "reason": "公开测试的运行时依赖"
+    },
+    {
+      "source": "dev/regression/测试卡/Lina_Hart/06_Notes.txt",
+      "target": "dev/regression/测试卡/Lina_Hart/06_Notes.txt",
+      "reason": "公开测试的运行时依赖"
+    },
+    {
+      "source": "dev/regression/测试卡/Lina_Hart/07_Tracker.json",
+      "target": "dev/regression/测试卡/Lina_Hart/07_Tracker.json",
+      "reason": "公开测试的运行时依赖"
+    },
+    {
+      "source": "dev/regression/build/context-window.js",
+      "target": "dev/regression/build/context-window.js",
+      "reason": "公开测试的运行时依赖"
+    },
+    {
+      "source": "dev/regression/build/overrides-v082.js",
+      "target": "dev/regression/build/overrides-v082.js",
+      "reason": "公开测试的运行时依赖"
+    },
+    {
+      "source": "dev/regression/build/runtime-v082.js",
+      "target": "dev/regression/build/runtime-v082.js",
+      "reason": "公开测试的运行时依赖"
+    },
+    {
+      "source": "dev/regression/tests/context-runtime.test.cjs",
+      "target": "dev/regression/tests/context-runtime.test.cjs",
+      "reason": "公开测试的运行时依赖"
+    },
+    {
+      "source": "dev/regression/tests/context-window.test.cjs",
+      "target": "dev/regression/tests/context-window.test.cjs",
+      "reason": "公开测试的运行时依赖"
+    },
+    {
+      "source": "dev/regression/tests/core-regression.test.cjs",
+      "target": "dev/regression/tests/core-regression.test.cjs",
+      "reason": "公开测试的运行时依赖"
+    },
+    {
+      "source": "dev/regression/tests/dialogs-v022.test.cjs",
+      "target": "dev/regression/tests/dialogs-v022.test.cjs",
+      "reason": "公开测试的运行时依赖"
+    },
+    {
+      "source": "dev/import-images-v022.js",
+      "target": "dev/import-images-v022.js",
+      "reason": "公开测试的运行时依赖"
+    },
+    {
+      "source": "dev/regression/tests/import-images-v022.test.cjs",
+      "target": "dev/regression/tests/import-images-v022.test.cjs",
+      "reason": "公开测试的运行时依赖"
+    },
+    {
+      "source": "dev/memory-v023.js",
+      "target": "dev/memory-v023.js",
+      "reason": "公开测试的运行时依赖"
+    },
+    {
+      "source": "dev/regression/tests/memory-v023.test.cjs",
+      "target": "dev/regression/tests/memory-v023.test.cjs",
+      "reason": "公开测试的运行时依赖"
+    },
+    {
+      "source": "dev/regression/tests/od-greeting-v022.test.cjs",
+      "target": "dev/regression/tests/od-greeting-v022.test.cjs",
+      "reason": "公开测试的运行时依赖"
+    },
+    {
+      "source": "dev/regression/tests/fixtures/lina-world.json",
+      "target": "dev/regression/测试卡/Lina_cases/lina-world.json",
+      "reason": "Lina 合成输入，原始字节不变"
+    },
+    {
+      "source": "packaging/open/dev/regression/tests/reactive-dice.test.cjs",
+      "target": "dev/regression/tests/reactive-dice.test.cjs",
+      "reason": "断言原样，引用迁入测试卡目录的合成资料",
+      "upstream": "dev/regression/tests/reactive-dice.test.cjs",
+      "upstream_sha256": "ec533f58bbf4c4a1daae94f1311102db8a82bf87777c2a8725f64806841ecc82"
+    },
+    {
+      "source": "dev/regression/tests/usage-assertions.cjs",
+      "target": "dev/regression/tests/usage-assertions.cjs",
+      "reason": "公开测试的运行时依赖"
+    },
+    {
+      "source": "dev/regression/tests/usage-hooks.test.cjs",
+      "target": "dev/regression/tests/usage-hooks.test.cjs",
+      "reason": "公开测试的运行时依赖"
+    },
+    {
+      "source": "dev/regression/tests/usage-ui-integration.test.cjs",
+      "target": "dev/regression/tests/usage-ui-integration.test.cjs",
+      "reason": "公开测试的运行时依赖"
+    },
+    {
+      "source": "dev/companion-options-v021.js",
+      "target": "dev/companion-options-v021.js",
+      "reason": "公开测试的运行时依赖"
+    },
+    {
+      "source": "dev/regression/tests/v021-options.test.cjs",
+      "target": "dev/regression/tests/v021-options.test.cjs",
+      "reason": "公开测试的运行时依赖"
+    },
+    {
+      "source": "dev/continue-v022.js",
+      "target": "dev/continue-v022.js",
+      "reason": "公开测试的运行时依赖"
+    },
+    {
+      "source": "dev/regression/tests/v022-continue.test.cjs",
+      "target": "dev/regression/tests/v022-continue.test.cjs",
+      "reason": "公开测试的运行时依赖"
+    },
+    {
+      "source": "dev/regression/tests/v022-reroll-lifecycle.test.cjs",
+      "target": "dev/regression/tests/v022-reroll-lifecycle.test.cjs",
+      "reason": "公开测试的运行时依赖"
+    },
+    {
+      "source": "dev/regression/tests/v022-reroll.test.cjs",
+      "target": "dev/regression/tests/v022-reroll.test.cjs",
+      "reason": "公开测试的运行时依赖"
+    },
+    {
+      "source": "dev/reroll-v022.js",
+      "target": "dev/reroll-v022.js",
+      "reason": "公开测试的运行时依赖"
+    },
+    {
+      "source": "dev/regression/tests/v025-budget.test.cjs",
+      "target": "dev/regression/tests/v025-budget.test.cjs",
+      "reason": "公开测试的运行时依赖"
+    },
+    {
+      "source": "dev/regression/tests/v025-macros.test.cjs",
+      "target": "dev/regression/tests/v025-macros.test.cjs",
+      "reason": "公开测试的运行时依赖"
+    },
+    {
+      "source": "dev/tavern-macros-v025.js",
+      "target": "dev/tavern-macros-v025.js",
+      "reason": "公开测试的运行时依赖"
+    },
+    {
+      "source": "dev/regression/tests/v025-quick-replies.test.cjs",
+      "target": "dev/regression/tests/v025-quick-replies.test.cjs",
+      "reason": "公开测试的运行时依赖"
+    },
+    {
+      "source": "dev/tavern-quick-replies-v025.js",
+      "target": "dev/tavern-quick-replies-v025.js",
+      "reason": "公开测试的运行时依赖"
+    },
+    {
+      "source": "dev/regression/tests/v025-regex.test.cjs",
+      "target": "dev/regression/tests/v025-regex.test.cjs",
+      "reason": "公开测试的运行时依赖"
+    },
+    {
+      "source": "dev/tavern-regex-v025.js",
+      "target": "dev/tavern-regex-v025.js",
+      "reason": "公开测试的运行时依赖"
+    },
+    {
+      "source": "dev/tavern-html-v025.js",
+      "target": "dev/tavern-html-v025.js",
+      "reason": "SafeHTML 渲染模块的独立源文件；browser_v025_html 直接加载它做净化回归"
+    },
+    {
+      "source": "dev/regression/tests/v025-runtime.test.cjs",
+      "target": "dev/regression/tests/v025-runtime.test.cjs",
+      "reason": "公开测试的运行时依赖"
+    },
+    {
+      "source": "dev/regression/tests/v025-worldbook-lifecycle.test.cjs",
+      "target": "dev/regression/tests/v025-worldbook-lifecycle.test.cjs",
+      "reason": "公开测试的运行时依赖"
+    },
+    {
+      "source": "dev/regression/tests/v025-worldbook.test.cjs",
+      "target": "dev/regression/tests/v025-worldbook.test.cjs",
+      "reason": "公开测试的运行时依赖"
+    },
+    {
+      "source": "dev/tavern-worldbook-v027.js",
+      "target": "dev/tavern-worldbook-v027.js",
+      "reason": "公开测试的运行时依赖"
+    },
+    {
+      "source": "dev/mvu-runtime-v026.js",
+      "target": "dev/mvu-runtime-v026.js",
+      "reason": "公开测试的运行时依赖"
+    },
+    {
+      "source": "dev/mvu-v026.js",
+      "target": "dev/mvu-v026.js",
+      "reason": "公开测试的运行时依赖"
+    },
+    {
+      "source": "dev/plugins-v026.js",
+      "target": "dev/plugins-v026.js",
+      "reason": "公开测试的运行时依赖"
+    },
+    {
+      "source": "dev/regression/tests/v026-host-history.test.cjs",
+      "target": "dev/regression/tests/v026-host-history.test.cjs",
+      "reason": "公开测试的运行时依赖"
+    },
+    {
+      "source": "dev/scripts-runtime-v026.js",
+      "target": "dev/scripts-runtime-v026.js",
+      "reason": "公开测试的运行时依赖"
+    },
+    {
+      "source": "dev/tavern-runtime-v025.js",
+      "target": "dev/tavern-runtime-v025.js",
+      "reason": "公开测试的运行时依赖"
+    },
+    {
+      "source": "dev/regression/tests/v026-mvu.test.cjs",
+      "target": "dev/regression/tests/v026-mvu.test.cjs",
+      "reason": "公开测试的运行时依赖"
+    },
+    {
+      "source": "dev/regression/测试卡/v026_synthetic/mvu/expected-after.json",
+      "target": "dev/regression/测试卡/v026_synthetic/mvu/expected-after.json",
+      "reason": "公开测试的运行时依赖"
+    },
+    {
+      "source": "dev/regression/测试卡/v026_synthetic/mvu/init-json.json",
+      "target": "dev/regression/测试卡/v026_synthetic/mvu/init-json.json",
+      "reason": "公开测试的运行时依赖"
+    },
+    {
+      "source": "dev/regression/测试卡/v026_synthetic/mvu/init-yaml.yaml",
+      "target": "dev/regression/测试卡/v026_synthetic/mvu/init-yaml.yaml",
+      "reason": "公开测试的运行时依赖"
+    },
+    {
+      "source": "dev/regression/测试卡/v026_synthetic/mvu/updates-jsonpatch.txt",
+      "target": "dev/regression/测试卡/v026_synthetic/mvu/updates-jsonpatch.txt",
+      "reason": "公开测试的运行时依赖"
+    },
+    {
+      "source": "dev/regression/测试卡/v026_synthetic/mvu/updates-legacy.txt",
+      "target": "dev/regression/测试卡/v026_synthetic/mvu/updates-legacy.txt",
+      "reason": "公开测试的运行时依赖"
+    },
+    {
+      "source": "dev/regression/tests/v026-plugin-format.test.cjs",
+      "target": "dev/regression/tests/v026-plugin-format.test.cjs",
+      "reason": "公开测试的运行时依赖"
+    },
+    {
+      "source": "dev/regression/tests/v026-plugin.test.cjs",
+      "target": "dev/regression/tests/v026-plugin.test.cjs",
+      "reason": "公开测试的运行时依赖"
+    },
+    {
+      "source": "dev/regression/tests/v026-sandbox.test.cjs",
+      "target": "dev/regression/tests/v026-sandbox.test.cjs",
+      "reason": "公开测试的运行时依赖"
+    },
+    {
+      "source": "dev/script-sandbox-v026.js",
+      "target": "dev/script-sandbox-v026.js",
+      "reason": "公开测试的运行时依赖"
+    },
+    {
+      "source": "dev/regression/tests/v027-tuple.test.cjs",
+      "target": "dev/regression/tests/v027-tuple.test.cjs",
+      "reason": "公开测试的运行时依赖"
+    },
+    {
+      "source": "dev/regression/tests/v028-appearance-ui.test.cjs",
+      "target": "dev/regression/tests/v028-appearance-ui.test.cjs",
+      "reason": "公开测试的运行时依赖"
+    },
+    {
+      "source": "dev/regression/tests/v028-cloud-merge.test.cjs",
+      "target": "dev/regression/tests/v028-cloud-merge.test.cjs",
+      "reason": "公开测试的运行时依赖"
+    },
+    {
+      "source": "dev/role-identity-v028.js",
+      "target": "dev/role-identity-v028.js",
+      "reason": "公开测试的运行时依赖"
+    },
+    {
+      "source": "dev/regression/tests/v028-h-aux.test.cjs",
+      "target": "dev/regression/tests/v028-h-aux.test.cjs",
+      "reason": "公开测试的运行时依赖"
+    },
+    {
+      "source": "dev/display-runtime-v028.js",
+      "target": "dev/display-runtime-v028.js",
+      "reason": "公开测试的运行时依赖"
+    },
+    {
+      "source": "dev/regression/tests/v028-h-display.test.cjs",
+      "target": "dev/regression/tests/v028-h-display.test.cjs",
+      "reason": "公开测试的运行时依赖"
+    },
+    {
+      "source": "dev/tavern-regex-v028.js",
+      "target": "dev/tavern-regex-v028.js",
+      "reason": "公开测试的运行时依赖"
+    },
+    {
+      "source": "dev/mvu-runtime-v028.js",
+      "target": "dev/mvu-runtime-v028.js",
+      "reason": "公开测试的运行时依赖"
+    },
+    {
+      "source": "dev/mvu-v028.js",
+      "target": "dev/mvu-v028.js",
+      "reason": "公开测试的运行时依赖"
+    },
+    {
+      "source": "dev/regression/tests/v028-h-mvu.test.cjs",
+      "target": "dev/regression/tests/v028-h-mvu.test.cjs",
+      "reason": "公开测试的运行时依赖"
+    },
+    {
+      "source": "dev/import-identity-v028.js",
+      "target": "dev/import-identity-v028.js",
+      "reason": "公开测试的运行时依赖"
+    },
+    {
+      "source": "dev/regression/tests/v028-import-identity.test.cjs",
+      "target": "dev/regression/tests/v028-import-identity.test.cjs",
+      "reason": "公开测试的运行时依赖"
+    },
+    {
+      "source": "dev/regression/tests/v028-shared-host.test.cjs",
+      "target": "dev/regression/tests/v028-shared-host.test.cjs",
+      "reason": "公开测试的运行时依赖"
+    },
+    {
+      "source": "dev/script-sandbox-v028.js",
+      "target": "dev/script-sandbox-v028.js",
+      "reason": "公开测试的运行时依赖"
+    },
+    {
+      "source": "dev/scripts-runtime-v028.js",
+      "target": "dev/scripts-runtime-v028.js",
+      "reason": "公开测试的运行时依赖"
+    },
+    {
+      "source": "dev/scripts-shared-v028.js",
+      "target": "dev/scripts-shared-v028.js",
+      "reason": "公开测试的运行时依赖"
+    },
+    {
+      "source": "dev/regression/tests/v028-shared.test.cjs",
+      "target": "dev/regression/tests/v028-shared.test.cjs",
+      "reason": "公开测试的运行时依赖"
+    },
+    {
+      "source": "dev/shared-core-v028.js",
+      "target": "dev/shared-core-v028.js",
+      "reason": "公开测试的运行时依赖"
+    },
+    {
+      "source": "dev/regression/tests/v029-cache-boundaries.test.cjs",
+      "target": "dev/regression/tests/v029-cache-boundaries.test.cjs",
+      "reason": "公开测试的运行时依赖"
+    },
+    {
+      "source": "dev/cache-layout-v029.js",
+      "target": "dev/cache-layout-v029.js",
+      "reason": "公开测试的运行时依赖"
+    },
+    {
+      "source": "dev/regression/tests/v029-cache-layout.test.cjs",
+      "target": "dev/regression/tests/v029-cache-layout.test.cjs",
+      "reason": "公开测试的运行时依赖"
+    },
+    {
+      "source": "dev/regression/测试卡/v029_synthetic/Lina_v029_large_worldbook_synthetic.json",
+      "target": "dev/regression/测试卡/v029_synthetic/Lina_v029_large_worldbook_synthetic.json",
+      "reason": "公开测试的运行时依赖"
+    },
+    {
+      "source": "packaging/open/dev/regression/tests/v029-cache-ui.test.cjs",
+      "target": "dev/regression/tests/v029-cache-ui.test.cjs",
+      "reason": "公开测试输入适配；保留用例断言及合成资料",
+      "upstream": "dev/regression/tests/v029-cache-ui.test.cjs",
+      "upstream_sha256": "e59f4e3fb92414e0a6e75dd3277b3d001e003c131f451764291a73afdd475efa"
+    },
+    {
+      "source": "dev/prompt-regex-v029.js",
+      "target": "dev/prompt-regex-v029.js",
+      "reason": "公开测试的运行时依赖"
+    },
+    {
+      "source": "dev/regression/tests/v029-prompt-regex.test.cjs",
+      "target": "dev/regression/tests/v029-prompt-regex.test.cjs",
+      "reason": "公开测试的运行时依赖"
+    },
+    {
+      "source": "dev/tavern-regex-v029.js",
+      "target": "dev/tavern-regex-v029.js",
+      "reason": "公开测试的运行时依赖"
+    },
+    {
+      "source": "dev/regression/tests/v029-ui.test.cjs",
+      "target": "dev/regression/tests/v029-ui.test.cjs",
+      "reason": "公开测试的运行时依赖"
+    },
+    {
+      "source": "dev/regression/tests/v0291-hotfix.test.cjs",
+      "target": "dev/regression/tests/v0291-hotfix.test.cjs",
+      "reason": "公开测试的运行时依赖"
+    },
+    {
+      "source": "packaging/open/dev/regression/tests/v030-github-binding.test.cjs",
+      "target": "dev/regression/tests/v030-github-binding.test.cjs",
+      "reason": "公开测试输入适配；保留用例断言及合成资料",
+      "upstream": "dev/regression/tests/v030-github-binding.test.cjs",
+      "upstream_sha256": "8d243553264bde19db23129d8654c5947c0f4cdf974020c86c4165fdabbd47e5"
+    },
+    {
+      "source": "dev/regression/tests/v030-o8-reply-hints.test.cjs",
+      "target": "dev/regression/tests/v030-o8-reply-hints.test.cjs",
+      "reason": "公开测试的运行时依赖"
+    },
+    {
+      "source": "dev/regression/tests/v030-p9-blind.test.cjs",
+      "target": "dev/regression/tests/v030-p9-blind.test.cjs",
+      "reason": "公开测试的运行时依赖"
+    },
+    {
+      "source": "dev/regression/tests/v030-stage3_5c-fields.test.cjs",
+      "target": "dev/regression/tests/v030-stage3_5c-fields.test.cjs",
+      "reason": "公开测试的运行时依赖"
+    },
+    {
+      "source": "dev/regression/tests/v030-workshop-export.test.cjs",
+      "target": "dev/regression/tests/v030-workshop-export.test.cjs",
+      "reason": "公开测试的运行时依赖"
+    },
+    {
+      "source": "dev/regression/tests/v030-workshop-import.test.cjs",
+      "target": "dev/regression/tests/v030-workshop-import.test.cjs",
+      "reason": "公开测试的运行时依赖"
+    },
+    {
+      "source": "dev/regression/tests/v030-workshop-model.test.cjs",
+      "target": "dev/regression/tests/v030-workshop-model.test.cjs",
+      "reason": "公开测试的运行时依赖"
+    },
+    {
+      "source": "dev/regression/tests/v030-workshop-project.test.cjs",
+      "target": "dev/regression/tests/v030-workshop-project.test.cjs",
+      "reason": "公开测试的运行时依赖"
+    },
+    {
+      "source": "dev/regression/tests/fixtures/not_od.txt",
+      "target": "dev/regression/测试卡/Lina_cases/not_od.txt",
+      "reason": "Lina 合成输入，原始字节不变"
+    },
+    {
+      "source": "dev/regression/tests/fixtures/od_no_canon.txt",
+      "target": "dev/regression/测试卡/Lina_cases/od_no_canon.txt",
+      "reason": "Lina 合成输入，原始字节不变"
+    },
+    {
+      "source": "dev/regression/tests/fixtures/od_with_canon.txt",
+      "target": "dev/regression/测试卡/Lina_cases/od_with_canon.txt",
+      "reason": "Lina 合成输入，原始字节不变"
+    },
+    {
+      "source": "packaging/open/dev/regression/tests/v081-import-regression.test.cjs",
+      "target": "dev/regression/tests/v081-import-regression.test.cjs",
+      "reason": "断言原样，引用迁入测试卡目录的合成资料",
+      "upstream": "dev/regression/tests/v081-import-regression.test.cjs",
+      "upstream_sha256": "681e6b84f9edc111d1838d2d0f7321da1ae80a88cdfc3213bfb508ee315544ec"
+    },
+    {
+      "source": "packaging/open/dev/regression/tests/world-dice.test.cjs",
+      "target": "dev/regression/tests/world-dice.test.cjs",
+      "reason": "断言原样，引用迁入测试卡目录的合成资料",
+      "upstream": "dev/regression/tests/world-dice.test.cjs",
+      "upstream_sha256": "33a86708d49f1f3b7ed5ac13efc4fdd28de4bafe215aa266b9c358f627cb0760"
+    },
+    {
+      "source": "packaging/open/dev/regression/tests/browser_t1.py",
+      "target": "dev/regression/tests/browser_t1.py",
+      "reason": "浏览器套件及其实际引用的辅助函数",
+      "upstream": "dev/regression/tests/browser_t1.py",
+      "upstream_sha256": "29500b9560be5da61e7e57f5a213e32015ac3a604d41a335a1ccf102f906f7d1"
+    },
+    {
+      "source": "dev/regression/tests/browser_mock.py",
+      "target": "dev/regression/tests/browser_mock.py",
+      "reason": "浏览器套件及其实际引用的辅助函数"
+    },
+    {
+      "source": "packaging/open/dev/regression/tests/browser_common.py",
+      "target": "dev/regression/tests/browser_common.py",
+      "reason": "公开测试输入适配；保留用例断言及合成资料",
+      "upstream": "dev/regression/tests/browser_common.py",
+      "upstream_sha256": "0d69917c981ec6894e90448a8efa1e5e2c24acabd52d04bf8cb92fcdbfd6e21b"
+    },
+    {
+      "source": "dev/regression/tests/browser_t2.py",
+      "target": "dev/regression/tests/browser_t2.py",
+      "reason": "浏览器套件及其实际引用的辅助函数"
+    },
+    {
+      "source": "dev/regression/tests/browser_v082.py",
+      "target": "dev/regression/tests/browser_v082.py",
+      "reason": "浏览器套件及其实际引用的辅助函数"
+    },
+    {
+      "source": "dev/regression/tests/browser_v010.py",
+      "target": "dev/regression/tests/browser_v010.py",
+      "reason": "浏览器套件及其实际引用的辅助函数"
+    },
+    {
+      "source": "dev/regression/tests/browser_v0131.py",
+      "target": "dev/regression/tests/browser_v0131.py",
+      "reason": "浏览器套件及其实际引用的辅助函数"
+    },
+    {
+      "source": "packaging/open/dev/regression/tests/browser_v014.py",
+      "target": "dev/regression/tests/browser_v014.py",
+      "reason": "浏览器套件及其实际引用的辅助函数",
+      "upstream": "dev/regression/tests/browser_v014.py",
+      "upstream_sha256": "60ce5e1f480b1e697f7cf30cfe768571ed30886f8e311e76f1ef9e334f13d478"
+    },
+    {
+      "source": "dev/regression/tests/browser_v0141.py",
+      "target": "dev/regression/tests/browser_v0141.py",
+      "reason": "浏览器套件及其实际引用的辅助函数"
+    },
+    {
+      "source": "dev/regression/tests/browser_v016_extras.py",
+      "target": "dev/regression/tests/browser_v016_extras.py",
+      "reason": "浏览器套件及其实际引用的辅助函数"
+    },
+    {
+      "source": "packaging/open/dev/regression/tests/browser_v016.py",
+      "target": "dev/regression/tests/browser_v016.py",
+      "reason": "浏览器套件及其实际引用的辅助函数",
+      "upstream": "dev/regression/tests/browser_v016.py",
+      "upstream_sha256": "1d9c0179eb09746f74cdd9cd3de8f130586985a91a2b981a7daf3514c18ceae2"
+    },
+    {
+      "source": "packaging/open/dev/regression/tests/browser_actors.py",
+      "target": "dev/regression/tests/browser_actors.py",
+      "reason": "浏览器套件及其实际引用的辅助函数",
+      "upstream": "dev/regression/tests/browser_actors.py",
+      "upstream_sha256": "dae8704a8a822f36779e6a2a344725ca68257624d1597beb0e711271a37cd4ac"
+    },
+    {
+      "source": "packaging/open/dev/regression/tests/browser_reactive.py",
+      "target": "dev/regression/tests/browser_reactive.py",
+      "reason": "浏览器套件及其实际引用的辅助函数",
+      "upstream": "dev/regression/tests/browser_reactive.py",
+      "upstream_sha256": "e2103a9d01d11e28a97753b93040b8fa5bf02c106f1ff135dd79400fb4e5cb2b"
+    },
+    {
+      "source": "dev/regression/tests/browser_feedback_v021.py",
+      "target": "dev/regression/tests/browser_feedback_v021.py",
+      "reason": "浏览器套件及其实际引用的辅助函数"
+    },
+    {
+      "source": "dev/regression/tests/browser_v022_dialogs.py",
+      "target": "dev/regression/tests/browser_v022_dialogs.py",
+      "reason": "浏览器套件及其实际引用的辅助函数"
+    },
+    {
+      "source": "dev/regression/tests/browser_v022_reroll.py",
+      "target": "dev/regression/tests/browser_v022_reroll.py",
+      "reason": "浏览器套件及其实际引用的辅助函数"
+    },
+    {
+      "source": "dev/regression/tests/browser_v023_ui.py",
+      "target": "dev/regression/tests/browser_v023_ui.py",
+      "reason": "浏览器套件及其实际引用的辅助函数"
+    },
+    {
+      "source": "packaging/open/dev/regression/tests/browser_v022_images.py",
+      "target": "dev/regression/tests/browser_v022_images.py",
+      "reason": "浏览器套件及其实际引用的辅助函数",
+      "upstream": "dev/regression/tests/browser_v022_images.py",
+      "upstream_sha256": "9fa3ebc3f17db65889d871ae18411af70d159f9b4a2630abaa329c9bb53e99ec"
+    },
+    {
+      "source": "dev/regression/tests/browser_v025_cache.py",
+      "target": "dev/regression/tests/browser_v025_cache.py",
+      "reason": "浏览器套件及其实际引用的辅助函数"
+    },
+    {
+      "source": "dev/regression/tests/browser_v025_depth.py",
+      "target": "dev/regression/tests/browser_v025_depth.py",
+      "reason": "浏览器套件及其实际引用的辅助函数"
+    },
+    {
+      "source": "dev/regression/tests/browser_v025_quick_ui.py",
+      "target": "dev/regression/tests/browser_v025_quick_ui.py",
+      "reason": "浏览器套件及其实际引用的辅助函数"
+    },
+    {
+      "source": "dev/regression/tests/browser_v025_worldbook.py",
+      "target": "dev/regression/tests/browser_v025_worldbook.py",
+      "reason": "浏览器套件及其实际引用的辅助函数"
+    },
+    {
+      "source": "dev/regression/tests/browser_v0261_phone.py",
+      "target": "dev/regression/tests/browser_v0261_phone.py",
+      "reason": "浏览器套件及其实际引用的辅助函数"
+    },
+    {
+      "source": "dev/regression/tests/browser_v026_host.py",
+      "target": "dev/regression/tests/browser_v026_host.py",
+      "reason": "浏览器套件及其实际引用的辅助函数"
+    },
+    {
+      "source": "packaging/open/dev/regression/tests/browser_v026_support.py",
+      "target": "dev/regression/tests/browser_v026_support.py",
+      "reason": "公开测试输入适配；保留用例断言及合成资料",
+      "upstream": "dev/regression/tests/browser_v026_support.py",
+      "upstream_sha256": "2c32fe150241cfb753105f2db49941f3ee06bdbe08c931656d202b2d07140fa6"
+    },
+    {
+      "source": "dev/regression/tests/browser_v026_security.py",
+      "target": "dev/regression/tests/browser_v026_security.py",
+      "reason": "安全回归套件：只用本机回环服务、被拦截的 .test 域名和合成资料"
+    },
+    {
+      "source": "dev/regression/tests/browser_v026_network.py",
+      "target": "dev/regression/tests/browser_v026_network.py",
+      "reason": "安全回归套件：只用本机回环服务、被拦截的 .test 域名和合成资料"
+    },
+    {
+      "source": "dev/regression/tests/browser_v025_html.py",
+      "target": "dev/regression/tests/browser_v025_html.py",
+      "reason": "安全回归套件：只用本机回环服务、被拦截的 .test 域名和合成资料"
+    },
+    {
+      "source": "dev/regression/tests/browser_v026_mvu.py",
+      "target": "dev/regression/tests/browser_v026_mvu.py",
+      "reason": "浏览器套件及其实际引用的辅助函数"
+    },
+    {
+      "source": "dev/regression/tests/browser_v0271_fixes.py",
+      "target": "dev/regression/tests/browser_v0271_fixes.py",
+      "reason": "浏览器套件及其实际引用的辅助函数"
+    },
+    {
+      "source": "packaging/open/dev/regression/tests/browser_v026_plugins.py",
+      "target": "dev/regression/tests/browser_v026_plugins.py",
+      "reason": "浏览器套件及其实际引用的辅助函数",
+      "upstream": "dev/regression/tests/browser_v026_plugins.py",
+      "upstream_sha256": "78b66ec8226544e917086c44b9ea6d33514b07d297f7a2e20d7e9e6e4d76d635"
+    },
+    {
+      "source": "dev/regression/tests/browser_v027_card.py",
+      "target": "dev/regression/tests/browser_v027_card.py",
+      "reason": "浏览器套件及其实际引用的辅助函数"
+    },
+    {
+      "source": "dev/regression/tests/browser_v027_trust.py",
+      "target": "dev/regression/tests/browser_v027_trust.py",
+      "reason": "浏览器套件及其实际引用的辅助函数"
+    },
+    {
+      "source": "dev/regression/tests/browser_v0281_drop.py",
+      "target": "dev/regression/tests/browser_v0281_drop.py",
+      "reason": "浏览器套件及其实际引用的辅助函数"
+    },
+    {
+      "source": "dev/regression/tests/browser_v0282_panel.py",
+      "target": "dev/regression/tests/browser_v0282_panel.py",
+      "reason": "合成测试资料或辅助模块，原样导出"
+    },
+    {
+      "source": "dev/regression/tests/browser_v028_h_mvu.py",
+      "target": "dev/regression/tests/browser_v028_h_mvu.py",
+      "reason": "浏览器套件及其实际引用的辅助函数"
+    },
+    {
+      "source": "dev/regression/tests/browser_v028_shared.py",
+      "target": "dev/regression/tests/browser_v028_shared.py",
+      "reason": "浏览器套件及其实际引用的辅助函数"
+    },
+    {
+      "source": "dev/regression/tests/fixture_v028_shared.py",
+      "target": "dev/regression/tests/fixture_v028_shared.py",
+      "reason": "合成测试资料或辅助模块，原样导出"
+    },
+    {
+      "source": "dev/regression/tests/browser_v028_ui.py",
+      "target": "dev/regression/tests/browser_v028_ui.py",
+      "reason": "浏览器套件及其实际引用的辅助函数"
+    },
+    {
+      "source": "dev/regression/tests/browser_v0291_hotfix.py",
+      "target": "dev/regression/tests/browser_v0291_hotfix.py",
+      "reason": "浏览器套件及其实际引用的辅助函数"
+    },
+    {
+      "source": "dev/regression/tests/browser_v0291_render.py",
+      "target": "dev/regression/tests/browser_v0291_render.py",
+      "reason": "浏览器套件及其实际引用的辅助函数"
+    },
+    {
+      "source": "dev/regression/tests/browser_v029_cache.py",
+      "target": "dev/regression/tests/browser_v029_cache.py",
+      "reason": "浏览器套件及其实际引用的辅助函数"
+    },
+    {
+      "source": "dev/regression/tests/browser_v029_prompt_regex.py",
+      "target": "dev/regression/tests/browser_v029_prompt_regex.py",
+      "reason": "浏览器套件及其实际引用的辅助函数"
+    },
+    {
+      "source": "dev/regression/tests/browser_v029_routing.py",
+      "target": "dev/regression/tests/browser_v029_routing.py",
+      "reason": "浏览器套件及其实际引用的辅助函数"
+    },
+    {
+      "source": "dev/regression/tests/browser_v029_ui.py",
+      "target": "dev/regression/tests/browser_v029_ui.py",
+      "reason": "浏览器套件及其实际引用的辅助函数"
+    },
+    {
+      "source": "dev/regression/tests/browser_v030_fixes_b.py",
+      "target": "dev/regression/tests/browser_v030_fixes_b.py",
+      "reason": "浏览器套件及其实际引用的辅助函数"
+    },
+    {
+      "source": "packaging/open/dev/regression/tests/browser_v030_stage3_5c_sync.py",
+      "target": "dev/regression/tests/browser_v030_stage3_5c_sync.py",
+      "reason": "公开测试输入适配；保留用例断言及合成资料",
+      "upstream": "dev/regression/tests/browser_v030_stage3_5c_sync.py",
+      "upstream_sha256": "2f6e0fa1af317061dffdba71248d0c060cf6833eb6d98dded50dafbdcc2d1154"
+    },
+    {
+      "source": "packaging/open/dev/regression/tests/browser_v030_stage3_5c_save.py",
+      "target": "dev/regression/tests/browser_v030_stage3_5c_save.py",
+      "reason": "公开测试输入适配；保留用例断言及合成资料",
+      "upstream": "dev/regression/tests/browser_v030_stage3_5c_save.py",
+      "upstream_sha256": "9ee060f688f8bd662a567e14749dd91637d1936c89884c3cd38b45da2f41735e"
+    },
+    {
+      "source": "dev/regression/tests/browser_v030_stage3_5c_atomic.py",
+      "target": "dev/regression/tests/browser_v030_stage3_5c_atomic.py",
+      "reason": "浏览器套件及其实际引用的辅助函数"
+    },
+    {
+      "source": "packaging/open/dev/regression/tests/browser_v030_workshop_import.py",
+      "target": "dev/regression/tests/browser_v030_workshop_import.py",
+      "reason": "公开测试输入适配；保留用例断言及合成资料",
+      "upstream": "dev/regression/tests/browser_v030_workshop_import.py",
+      "upstream_sha256": "72643b49af1ed33292c5f216bbe129a65b24b3773d6d335941bbd163ce42064d"
+    },
+    {
+      "source": "packaging/open/dev/regression/tests/browser_v030_launcher.py",
+      "target": "dev/regression/tests/browser_v030_launcher.py",
+      "reason": "公开测试输入适配；保留用例断言及合成资料",
+      "upstream": "dev/regression/tests/browser_v030_launcher.py",
+      "upstream_sha256": "bd7f63d8780adfa79f668d5edc35ff8dd4745b96f95a556a4f11d1a056015039"
+    },
+    {
+      "source": "packaging/open/dev/regression/tests/browser_v030_o5_refusal_ask.py",
+      "target": "dev/regression/tests/browser_v030_o5_refusal_ask.py",
+      "reason": "公开测试输入适配；保留用例断言及合成资料",
+      "upstream": "dev/regression/tests/browser_v030_o5_refusal_ask.py",
+      "upstream_sha256": "65bd9468bb5da2344a8b64406b2c456a02b1bdb178dcbe601c1e65d2c24dc1de"
+    },
+    {
+      "source": "packaging/open/dev/regression/tests/browser_v030_o1_builtin.py",
+      "target": "dev/regression/tests/browser_v030_o1_builtin.py",
+      "reason": "公开测试输入适配；保留用例断言及合成资料",
+      "upstream": "dev/regression/tests/browser_v030_o1_builtin.py",
+      "upstream_sha256": "6e63ecd4837dfc0bc5e0eb465f3c7acc61af3f15ebada3c8deea85a1af1b424b"
+    },
+    {
+      "source": "packaging/open/dev/regression/tests/browser_v030_local.py",
+      "target": "dev/regression/tests/browser_v030_local.py",
+      "reason": "公开测试输入适配；保留用例断言及合成资料",
+      "upstream": "dev/regression/tests/browser_v030_local.py",
+      "upstream_sha256": "8f27f8d0f97333515311c68db65658393a4a3563f3577c8a30953b9217b89c0b"
+    },
+    {
+      "source": "dev/regression/测试卡/workshop_synthetic/合成Lina_W2.stcard.json",
+      "target": "dev/regression/测试卡/workshop_synthetic/合成Lina_W2.stcard.json",
+      "reason": "Lina 合成测试输入"
+    },
+    {
+      "source": "dev/regression/测试卡/v025_synthetic/Lina_Regex_Export.json",
+      "target": "dev/regression/测试卡/v025_synthetic/Lina_Regex_Export.json",
+      "reason": "Lina 合成测试输入"
+    },
+    {
+      "source": "dev/regression/测试卡/v025_synthetic/Lina_All_Features_CCv2.json",
+      "target": "dev/regression/测试卡/v025_synthetic/Lina_All_Features_CCv2.json",
+      "reason": "合成测试资料或辅助模块，原样导出"
+    },
+    {
+      "source": "dev/regression/测试卡/v025_synthetic/Lina_Worldbook_Export.json",
+      "target": "dev/regression/测试卡/v025_synthetic/Lina_Worldbook_Export.json",
+      "reason": "Lina 合成测试输入"
+    },
+    {
+      "source": "dev/regression/测试卡/v025_synthetic/Lina_QuickReply_Set.json",
+      "target": "dev/regression/测试卡/v025_synthetic/Lina_QuickReply_Set.json",
+      "reason": "Lina 合成测试输入"
+    },
+    {
+      "source": "dev/regression/测试卡/v029_synthetic/fixture-manifest.json",
+      "target": "dev/regression/测试卡/v029_synthetic/fixture-manifest.json",
+      "reason": "Lina 合成测试输入"
+    },
+    {
+      "source": "dev/regression/测试卡/v026_synthetic/Lina_Plugin_MVU_CCv2.json",
+      "target": "dev/regression/测试卡/v026_synthetic/Lina_Plugin_MVU_CCv2.json",
+      "reason": "Lina 合成测试输入"
+    },
+    {
+      "source": "dev/regression/测试卡/v026_synthetic/Lina_Plugin_Frontend_CCv2.json",
+      "target": "dev/regression/测试卡/v026_synthetic/Lina_Plugin_Frontend_CCv2.json",
+      "reason": "Lina 合成测试输入"
+    },
+    {
+      "source": "dev/regression/测试卡/v026_synthetic/Lina_Plugin_Status_CCv2.json",
+      "target": "dev/regression/测试卡/v026_synthetic/Lina_Plugin_Status_CCv2.json",
+      "reason": "Lina 合成测试输入"
+    },
+    {
+      "source": "dev/regression/测试卡/v026_synthetic/Lina_MVU_Response.txt",
+      "target": "dev/regression/测试卡/v026_synthetic/Lina_MVU_Response.txt",
+      "reason": "Lina 合成测试输入"
+    },
+    {
+      "source": "dev/regression/测试卡/Lina_Hart/08_HTML测试样例.txt",
+      "target": "dev/regression/测试卡/Lina_Hart/08_HTML测试样例.txt",
+      "reason": "Lina 合成测试输入"
+    },
+    {
+      "source": "dev/regression/测试卡/v028_synthetic/Lina_Shared_CCv2.json",
+      "target": "dev/regression/测试卡/v028_synthetic/Lina_Shared_CCv2.json",
+      "reason": "合成测试资料或辅助模块，原样导出"
+    },
+    {
+      "source": "packaging/open/.gitattributes",
+      "target": ".gitattributes",
+      "reason": "公开树专用构建、校验、使用说明或授权文件"
+    },
+    {
+      "source": "packaging/open/.github/workflows/ci.yml",
+      "target": ".github/workflows/ci.yml",
+      "reason": "公开树专用构建、校验、使用说明或授权文件"
+    },
+    {
+      "source": "packaging/open/.gitignore",
+      "target": ".gitignore",
+      "reason": "公开树专用构建、校验、使用说明或授权文件"
+    },
+    {
+      "source": "packaging/open/CONTRIBUTING.md",
+      "target": "CONTRIBUTING.md",
+      "reason": "公开树专用构建、校验、使用说明或授权文件"
+    },
+    {
+      "source": "packaging/open/ARCHITECTURE.md",
+      "target": "ARCHITECTURE.md",
+      "reason": "公开架构说明：片段和清单、两种构建和两个下载包、包装链、目录速查、冻结区"
+    },
+    {
+      "source": "packaging/open/LICENSE",
+      "target": "LICENSE",
+      "reason": "公开树专用构建、校验、使用说明或授权文件"
+    },
+    {
+      "source": "packaging/open/README.md",
+      "target": "README.md",
+      "reason": "公开树专用构建、校验、使用说明或授权文件"
+    },
+    {
+      "source": "packaging/open/THIRD_PARTY_NOTICES.md",
+      "target": "THIRD_PARTY_NOTICES.md",
+      "reason": "公开树专用构建、校验、使用说明或授权文件"
+    },
+    {
+      "source": "packaging/open/licenses/jquery.txt",
+      "target": "licenses/jquery.txt",
+      "reason": "公开树专用构建、校验、使用说明或授权文件"
+    },
+    {
+      "source": "packaging/open/licenses/lodash.txt",
+      "target": "licenses/lodash.txt",
+      "reason": "公开树专用构建、校验、使用说明或授权文件"
+    },
+    {
+      "source": "packaging/open/licenses/jose.txt",
+      "target": "licenses/jose.txt",
+      "reason": "公开树专用构建、校验、使用说明或授权文件"
+    },
+    {
+      "source": "packaging/open/tools/assemble.py",
+      "target": "tools/assemble.py",
+      "reason": "公开树专用构建、校验、使用说明或授权文件"
+    },
+    {
+      "source": "packaging/open/tools/profile_checks.py",
+      "target": "tools/profile_checks.py",
+      "reason": "公开树专用构建、校验、使用说明或授权文件"
+    },
+    {
+      "source": "packaging/open/tools/verify_source.py",
+      "target": "tools/verify_source.py",
+      "reason": "公开树专用构建、校验、使用说明或授权文件"
+    },
+    {
+      "source": "packaging/open/tools/test_open_verify.py",
+      "target": "tools/test_open_verify.py",
+      "reason": "公开校验器保护区引用完整性的正负向对照测试"
+    },
+    {
+      "source": "packaging/open/tools/refresh_manifest.py",
+      "target": "tools/refresh_manifest.py",
+      "reason": "公开树的清单刷新工具：改完片段后重算 src/manifest.json，打印冻结清单签名"
+    },
+    {
+      "source": "packaging/open/tools/test_refresh_manifest.py",
+      "target": "tools/test_refresh_manifest.py",
+      "reason": "清单刷新工具的正负向对照测试：合成小树和本检出副本"
+    },
+    {
+      "source": "packaging/open/使用说明.md",
+      "target": "packaging/使用说明.md",
+      "reason": "公开树专用构建、校验、使用说明或授权文件"
+    },
+    {
+      "source": "packaging/open/release-requirements.json",
+      "target": "packaging/release-requirements.json",
+      "reason": "独立维护的两个下载包（client、site）必需资源清单"
+    },
+    {
+      "source": "dev/regression/tests/fixtures/lina-world-v3.json",
+      "target": "dev/regression/测试卡/Lina_cases/lina-world-v3.json",
+      "reason": "浏览器角色与世界设定用例所需的 Lina 合成输入"
+    },
+    {
+      "source": "dev/regression/tests/browser_v028_origin_probe.py",
+      "target": "dev/regression/tests/browser_v028_origin_probe.py",
+      "reason": "读取当前沙箱或纯合成页面，检查浏览器不透明来源及文档生命周期"
+    },
+    {
+      "source": "dev/regression/tests/browser_v028_shared_limits.py",
+      "target": "dev/regression/tests/browser_v028_shared_limits.py",
+      "reason": "读取当前沙箱或纯合成页面，检查浏览器不透明来源及文档生命周期"
+    }
+  ]
+}

@@ -1,0 +1,66 @@
+树懒物语 SlothTale v0.30.0 ｜ 自部署说明
+
+以下命令在包含 package.json 的站点目录运行。需要 Cloudflare 账号、已接入该账号的域名，以及受支持的 Node.js LTS 和 npm。本说明使用 chat.example.com 示例，操作时填入你自己的域名。
+
+一、安装依赖并核对账号
+
+  node --version
+  npm --version
+  npm ci
+  npx wrangler login
+  npx wrangler whoami
+
+在 Cloudflare 后台核对账号和域名。开通 R2 Object Storage。让桶保持私有，Worker 通过绑定访问。
+
+二、准备 D1 与 R2
+
+全新站点创建资源：
+
+  npx wrangler d1 create mz-db
+  npx wrangler r2 bucket create mz-data
+
+记录数据库命令返回的 ID。在 wrangler.jsonc 中设置 Worker 名称，将 d1_databases[0].database_id 的全零 UUID 换为该数据库 ID。数据库名和桶名应与创建的资源一致。DB、BUCKET 和 ASSETS 是 Worker 使用的绑定名，按模板填写。
+
+只对全新空库执行初始化：
+
+  npx wrangler d1 execute mz-db --remote --file=./schema.sql
+
+已有站点沿用原域名和资源。先备份 D1、R2、配置及浏览器数据，再使用本包的 Worker 和静态资源。schema.sql 与随包的历史迁移文件沿用原版，本版没有新增迁移。早于 v0.21 的旧库由维护者核对并完成既有的陪伴档案迁移，再连接到此版本。
+
+三、先配置 Cloudflare Access
+
+1. 在 Zero Trust 记录团队域名，例如 https://YOUR-TEAM.cloudflareaccess.com。设置所需身份提供商，例如 One-time PIN。
+2. 新建 Self-hosted 应用，填入 chat.example.com，路径留空以保护整个域名。在 Allow 策略的 Emails 条件里维护允许登录的完整邮箱地址。
+3. 在应用的 Additional settings 中找到 Application Audience (AUD) Tag。在 wrangler.jsonc 的 vars 中填写团队 HTTPS 地址（TEAM_DOMAIN）和应用 AUD，也可以在 Cloudflare 后台配置这两项。keep_vars: true 会在部署时保留后台单独配置的变量。若在后台填写 TEAM_DOMAIN 或 AUD，请从 vars 删除对应占位项，以免部署覆盖后台值。若在本地填写，请勿将含真实值的 wrangler.jsonc 提交到公开仓库。
+4. 保持 workers_dev 和 preview_urls 均为 false。在 wrangler.jsonc 顶层添加与 Access 应用相同的自定义域名，例如：
+
+   "routes": [{ "pattern": "chat.example.com", "custom_domain": true }]
+
+四、发布与核对
+
+确认 public/ 内保留 index.html、sandbox-v026.html、_headers 和完整的 plugins/，并核对前文的域名与资源设置。然后在准备好的账号下执行：
+
+  npx wrangler deploy
+
+用新无痕窗口打开 HTTPS 域名，确认先出现 Access 登录页。登录后检查页面版本和当前账号。打开站点后，在浏览器开发者工具的网络面板查看 /api/me 请求，直接在地址栏访问会返回 403。另用未列入策略的邮箱验证访问受限。新建一个测试角色检查上传和另一设备的下载，升级时保留原网址以继续使用该浏览器的原数据。
+
+本地包地址和 HTTPS 站点各有独立的 IndexedDB。需要迁移本机数据时，先在原地址导出，再到新地址导入并确认。
+
+五、插件、备份与故障定位
+
+- public/plugins/ 提供插件清单与脚本，并附许可证。浏览器可从设置安装、管理和更新插件。离线时可继续使用本机已安装的插件。
+- 检查 /sandbox-v026 和 /sandbox-v026.html 响应均带 Connection-Allowlist: () 与 Cross-Origin-Resource-Policy: cross-origin。卡内脚本仍运行在不带 allow-same-origin 的外层 iframe 中。
+- 通过 Access 后 /api/me 仍失败时，核对 TEAM_DOMAIN 与 AUD 对应同一个 Access 应用。
+- 删除被云端对话引用的角色卡前，先处理相关云端对话。保留需要的本机副本。
+- 整站备份应包含 D1 索引、R2 正文和配置。本机资料可另从应用内导出。移除登录权限时，更新 Access 策略并撤销现有会话。
+- 回退应用时恢复原前端和 Worker，并沿用原配置与资源。本版无需回退数据库迁移。
+
+云端内容保存在你部署的服务器上，服务器管理员技术上可以看到。API Key 和设置永远只保存在这台设备上。
+
+官方资料
+
+Wrangler 安装：https://developers.cloudflare.com/workers/wrangler/install-and-update/
+D1 入门：https://developers.cloudflare.com/d1/get-started/
+R2 创建桶：https://developers.cloudflare.com/r2/buckets/create-buckets/
+Access 自托管应用：https://developers.cloudflare.com/cloudflare-one/access-controls/applications/http-apps/self-hosted-public-app/
+Worker 自定义域名：https://developers.cloudflare.com/workers/configuration/routing/custom-domains/

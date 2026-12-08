@@ -1,0 +1,12 @@
+Lina 带着钥匙来到码头，收下一封信。
+<UpdateVariable>
+<JSONPatch>
+[
+  {"op":"replace", "path":"/Lina/体力", "value":75},
+  {"op":"delta", "path":"/Lina/好感", "value":2},
+  {"op":"replace", "path":"/Lina/地点", "value":"码头"},
+  {"op":"add", "path":"/背包/-", "value":"信"},
+  {"op":"remove", "path":"/背包/0"}
+]
+</JSONPatch>
+</UpdateVariable>

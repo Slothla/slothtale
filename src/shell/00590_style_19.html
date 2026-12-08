@@ -1,0 +1,18 @@
+<style>
+/* Explicitly hide the closed popover so the normal-flow fallback cannot flash. */
+.message-actions[popover]:not(:popover-open){display:none}
+.message-actions:popover-open{display:grid;grid-template-columns:minmax(0,1fr);grid-auto-rows:max-content;justify-items:stretch;overflow-x:hidden}
+.message-actions:popover-open :is(button,p,summary,details,section,div){box-sizing:border-box;min-width:0;max-width:100%;overflow-wrap:anywhere;white-space:normal}
+.message-actions:popover-open .menu-more-v024{width:100%;min-width:0}
+.message-actions:popover-open .menu-more-v024[open]>summary{margin-bottom:.35rem}
+.message-actions:popover-open .menu-more-v024>button{margin:0 0 .25rem}
+.message-actions:popover-open .menu-more-v024>p{margin:.35rem .2rem}
+.message-actions:popover-open .usage-details{width:100%;margin:.3rem 0}
+.message-actions:popover-open .usage-breakdown{display:block;max-height:none;overflow:visible}
+.message-actions:popover-open .usage-section{width:100%;padding:.4rem 0}
+.message-actions:popover-open :is(.usage-section h4,.usage-entry p){margin:.2rem 0}
+.message-actions:popover-open .mvu-report-v026{margin-top:.3rem}
+.message-actions:popover-open .mvu-missing-v027 p{margin:.25rem .4rem}
+.tavern-hub-v027>summary{cursor:pointer;font-size:1.15em;font-weight:600}
+.tavern-hub-v027>.actions{margin:.7rem 0}
+</style>

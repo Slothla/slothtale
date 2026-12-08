@@ -1,0 +1,16 @@
+/* v0.29 display-only additions. Inline status roots keep their chat width. */
+.status-inline-v029{position:static;width:100%;max-height:none;overflow:visible}
+.status-inline-v029>summary{position:static}
+.status-inline-v029>[data-status-panel-v028]{width:100%;min-width:0}
+/* A fit-content bubble squeezed inline game UIs to their intrinsic width; the bubble takes the full row when it holds one. */
+.bubble:has(>.content>.status-inline-v029:not([hidden])){width:100%}
+.photo-reference-row-v029{display:flex;align-items:center;gap:12px;margin:10px 0;min-width:0}
+.photo-reference-row-v029>label.check{flex:1;min-width:0;margin:0;overflow-wrap:anywhere;align-items:center}
+.photo-reference-preview-v029{padding:3px;border:1px solid var(--line);border-radius:11px;background:var(--panel);flex:none;cursor:zoom-in}
+.photo-reference-preview-v029:hover{border-color:var(--accent)}
+.photo-reference-preview-v029:focus-visible{outline:2px solid var(--accent);outline-offset:3px}
+.photo-reference-preview-v029 .photo-ref-thumb-v0283{display:block;width:72px;height:72px;margin:0;border:0;border-radius:7px;object-fit:cover}
+#attachmentPreviewBody .photo-reference-full-v029{max-height:76vh;max-width:100%;object-fit:contain}
+@media(max-width:480px){.photo-reference-row-v029{gap:9px}.photo-reference-preview-v029 .photo-ref-thumb-v0283{width:64px;height:64px}}
+
+</style>

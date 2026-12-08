@@ -1,0 +1,23 @@
+<style>
+.sync-state-paused { --sync-state-color: var(--user-accent); }
+.sync-state-readonly { --sync-state-color: var(--danger); }
+#syncGithubSettings [role=status].sync-state-ready { color: var(--text); }
+#syncGithubSettings [role=status]:is(.sync-state-paused,.sync-state-readonly) {
+  color: var(--sync-state-color);
+}
+#syncGithubSettings .sync-github-readonly-help { white-space: pre-line; }
+#wsNavItems [data-path=settings]:is(.sync-state-paused,.sync-state-readonly) {
+  position: relative;
+}
+#wsNavItems [data-path=settings]:is(.sync-state-paused,.sync-state-readonly)::after {
+  content: "";
+  position: absolute;
+  top: .3rem;
+  right: .3rem;
+  width: .44rem;
+  height: .44rem;
+  border-radius: 50%;
+  background: var(--sync-state-color);
+  pointer-events: none;
+}
+</style>

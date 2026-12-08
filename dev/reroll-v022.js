@@ -1,0 +1,133 @@
+/* v0.22 B: an explicit one-request profile, with reply versions in the chat. */
+function rerollTargetProfile(modelId='',current=profile()) {
+ const next=clone(current),model=String(modelId||'').trim();
+ if(model)next.model=model;
+ return next;
+}
+function rerollModelLabel(model,provider) {
+ if(!model)return '';
+ const lists=provider?[MODEL_PRESETS[provider]||[]]:Object.values(MODEL_PRESETS);
+ const preset=lists.flat().find(item=>item.id===model);
+ return (preset?.label||String(model).split('/').at(-1)).replace(/（默认）/gu,'').replace(/^Claude\s+/u,'').trim();
+}
+function replyVersionEntries(message) {
+ const raw=Array.isArray(message?.replyVersions)?message.replyVersions:[];
+ const entries=raw.filter(item=>item&&item.role==='assistant'&&typeof item.content==='string');
+ const bare=clone(message||{});delete bare.replyVersions;
+ if(bare.role==='assistant'&&typeof bare.content==='string'){
+  const index=entries.findIndex(item=>item.id===bare.id);
+  if(index<0)entries.push(bare);else entries[index]=bare;
+ }
+ return entries.map(item=>{const out=clone(item);delete out.replyVersions;return out;});
+}
+const replyVersionUserFields=['content','auto','trackerRound','world','dice','entities','clocks','webMode','webHelper','webHelperUsage'];
+function captureReplyVersionState(user,pending) {
+ const state={userId:user?.id||'',user:{}};
+ for(const key of replyVersionUserFields)if(Object.hasOwn(user||{},key))state.user[key]=clone(user[key]);
+ if(pending)state.pending=clone(pending);
+ return state;
+}
+function rememberReplyVersion(previous,next,previousState,nextState) {
+ if(!previous||!next||next.role!=='assistant')return;
+ const prior=clone(previous);
+ if(previousState)prior.replyVersionState=clone(previousState);
+ if(nextState)next.replyVersionState=clone(nextState);
+ const versions=replyVersionEntries(prior),bare=clone(next);delete bare.replyVersions;
+ const index=versions.findIndex(item=>item.id===bare.id);
+ if(index<0)versions.push(bare);else versions[index]=bare;
+ next.replyVersions=versions;
+}
+function showReplyModel(parent,model) {
+ if(!model)return;
+ const label=wsEl(parent,'span',rerollModelLabel(model),'tag reply-model');
+ label.title=model;label.tabIndex=0;label.setAttribute('role','button');
+ label.setAttribute('aria-label','回复模型：'+model);
+ const reveal=()=>showToast('模型 ID：'+model);
+ label.onclick=reveal;label.onkeydown=e=>{if(e.key==='Enter'||e.key===' '){e.preventDefault();reveal()}};
+ let timer;
+ label.addEventListener('pointerdown',event=>{if(event.pointerType!=='mouse')timer=setTimeout(reveal,500)});
+ for(const event of ['pointerup','pointercancel','pointerleave'])label.addEventListener(event,()=>clearTimeout(timer));
+}
+function renderReplyVersions(parent,message) {
+ if(message.role!=='assistant'||message.kind==='greeting'||!Array.isArray(message.replyVersions)||message.replyVersions.length<2)return;
+ const versions=replyVersionEntries(message),current=versions.findIndex(item=>item.id===message.id);
+ const group=wsEl(parent,'details',null,'reply-versions');
+ wsEl(group,'summary','回复版本 '+(current+1)+' / '+versions.length);
+ for(const [index,entry] of versions.entries()){
+  const button=wsButton(group,'第 '+(index+1)+' 版'+(entry.model?' · '+rerollModelLabel(entry.model):'')+(entry.id===message.id?'（当前）':''),()=>selectReplyVersion(message.id,entry.id));
+  button.title=entry.model||'';button.disabled=loading||entry.id===message.id;
+ }
+}
+async function selectReplyVersion(messageId,versionId) {
+ if(!idle()||!currentChat||currentChat.sourceTranscript)return;
+ await flushEdits();const source=currentChat,index=source.messages.findIndex(item=>item.id===messageId);
+ if(index<0)return;
+ const message=source.messages[index],versions=replyVersionEntries(message),choice=versions.find(item=>item.id===versionId);
+ if(!choice||choice.id===message.id)return;
+ const historical=index<source.messages.length-1;
+ if(historical&&!await siteConfirm('这条之后已有对话。切换回复时会创建独立分支，保留原来的后续对话。','切换回复版本','创建分支并切换'))return;
+ const target=historical?await forkAt(messageId,{silent:true}):source;
+ if(!target)return;
+ await db.snapshotChat(target,'切换回复版本前');
+ const at=target.messages.findIndex(item=>item.id===messageId);if(at<0)return;
+ rewindMemoryBeforeIndex(target,at);
+ const state=choice.replyVersionState;
+ if(state?.user&&state.userId){
+  const userIndex=target.messages.findIndex(item=>item.id===state.userId&&item.role==='user');
+  if(userIndex>=0&&userIndex<at)for(const key of replyVersionUserFields){
+   if(Object.hasOwn(state.user,key))target.messages[userIndex][key]=clone(state.user[key]);
+   else delete target.messages[userIndex][key];
+  }
+ }
+ target.messages[at]={...clone(choice),replyVersions:versions};
+ delete target.messages[at].partial;
+ if(choice.partial)target.messages[at].partial=true;
+ repairMemory(target);repairContextWindow(target,at+1);restoreTrackerAt(target);diceInvalidate(target);worldReplay(target);
+ if(state?.pending)target.pending=clone(state.pending);
+ target.updatedAt=iso();await persistChat(target);renderAll();
+ showToast(historical?'已在新分支中切换回复版本，原对话保留。':'已切换回复版本。');
+}
+function rerollSelectedModel() {
+ const selected=$('rerollModel').value;
+ return selected==='__current'?'':selected==='__custom'?$('rerollModelId').value.trim():selected;
+}
+function renderRerollModelChoices(keep=false) {
+ const select=$('rerollModel'),previous=keep?select.value:'__current';
+ select.replaceChildren();select.add(new Option('当前模型（默认） · '+rerollModelLabel(profile().model,profile().id),'__current'));
+ for(const item of MODEL_PRESETS[profile().id]||[])select.add(new Option(item.label,item.id));
+ select.add(new Option('其他模型 ID…','__custom'));
+ select.value=[...select.options].some(option=>option.value===previous)?previous:'__current';
+ if(!keep)$('rerollModelId').value='';
+ updateRerollModelHints();
+}
+function updateRerollModelHints() {
+ const selected=$('rerollModel').value,custom=selected==='__custom',model=rerollSelectedModel();
+ $('rerollModelIdField').hidden=!custom;
+ $('rerollCacheHint').hidden=!model||model===profile().model;
+ const target=rerollTargetProfile(model),hint=$('rerollModelCapabilities');
+ if(custom&&!model){hint.textContent='填写当前服务商提供的完整模型 ID。';return}
+ try{
+  const config=API.buildRequest({profile:target,settings:clone(state.settings),kind:'chat',messages:[{role:'user',content:'…'}]});
+  hint.textContent=config.warnings.join(' ');
+ }catch(error){hint.textContent=error.message||'请检查模型 ID。'}
+}
+let rerollPanelChat='',rerollPanelRetry=false;
+async function applyRerollModel() {
+ if(!idle())return;
+ const note=World.limit($('rerollInput').value.trim(),1000),model=rerollSelectedModel();
+ if($('rerollModel').value==='__custom'&&!model){$('rerollModelId').focus();showToast('请填写这次重写使用的模型 ID。',true);return}
+ if(model.length>200||/[\u0000-\u0020\u007f]/u.test(model)){showToast('模型 ID 不应含空格或控制字符，长度不能超过 200。',true);return}
+ $('rerollFailure').hidden=true;$('rerollFailure').replaceChildren();$('rerollDialog').close();
+ let outcome;
+ try{outcome=await reroll(note,false,undefined,model)}finally{
+  rerollPanelRetry=outcome!=='sent';
+  if(rerollPanelRetry&&currentChat?.id===rerollPanelChat){
+   const failure=$('rerollFailure');failure.hidden=false;
+   if($('errorDialog').open){
+    failure.replaceChildren(...[...$('errorContent').childNodes].map(node=>node.cloneNode(true)));
+    $('errorDialog').close();
+   }else failure.textContent='这次重写没有完成，重写要求和模型选择已保留。';
+   renderRerollModelChoices(true);$('rerollDialog').showModal();$('rerollInput').focus();
+  }
+ }
+}

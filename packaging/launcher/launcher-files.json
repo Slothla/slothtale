@@ -1,0 +1,14 @@
+{
+  "schema": 1,
+  "version": "v0.30.0",
+  "address": "http://127.0.0.1:18771/",
+  "serves_from_same_folder": ["index.html", "sandbox-v026.html"],
+  "serves_from_plugins_folder": ["plugins.json", "the files plugins.json registers"],
+  "files": [
+    {"name": "Start_Windows.bat", "platforms": ["windows"], "executable": false, "role": "entry", "line_endings": "crlf", "encoding": "utf-8"},
+    {"name": "local-server.ps1", "platforms": ["windows"], "executable": false, "role": "server", "line_endings": "crlf", "encoding": "utf-8-bom"},
+    {"name": "Start_macOS.command", "platforms": ["macos"], "executable": true, "role": "entry", "line_endings": "lf", "encoding": "utf-8"},
+    {"name": "start_linux.sh", "platforms": ["linux"], "executable": true, "role": "entry", "line_endings": "lf", "encoding": "utf-8"},
+    {"name": "local_server.py", "platforms": ["macos", "linux"], "executable": false, "role": "server", "line_endings": "lf", "encoding": "utf-8"}
+  ]
+}

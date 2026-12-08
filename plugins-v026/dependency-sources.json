@@ -1,0 +1,40 @@
+{
+  "retrieved": "2026-12-03",
+  "method": "Official npm registry version metadata and tarball; SHA-512 npm integrity verified before extraction. No official TavernHelper implementation is copied into this project or package.",
+  "sources": [
+    {
+      "package": "jquery",
+      "version": "3.7.1",
+      "license": "MIT",
+      "registry": "https://registry.npmjs.org/jquery/3.7.1",
+      "tarball": "https://registry.npmjs.org/jquery/-/jquery-3.7.1.tgz",
+      "npmIntegrity": "sha512-m4avr8yL8kmFN8psrbFFFmB/If14iN5o9nw/NgnnM+kybDJpRsAynV2BsfpTYrTRysYUdADVD7CkUUizgkpLfg==",
+      "tarballSha256": "68a9f787516da47c680e09c187bcbac4536b6f85d90eb882844e12919e583f53",
+      "sourceMember": "package/dist/jquery.min.js",
+      "sourceSha256": "fc9a93dd241f6b045cbff0481cf4e1901becd0e12fb45166a8f17f95823f0b1a",
+      "sourceBytes": 87533,
+      "licenseMember": "package/LICENSE.txt",
+      "licenseSha256": "d4db9ebe6f29f5168eac45ad713f055623ac5d0dcd5ba92da23d650ae012020d",
+      "file": "jquery-3.7.1.js",
+      "pluginSha256": "f98eacdf812e8548fc0a6abe145bc605d21f49933e1c600a8288437f1200a9ea",
+      "pluginBytes": 87802
+    },
+    {
+      "package": "lodash",
+      "version": "4.18.1",
+      "license": "MIT",
+      "registry": "https://registry.npmjs.org/lodash/4.18.1",
+      "tarball": "https://registry.npmjs.org/lodash/-/lodash-4.18.1.tgz",
+      "npmIntegrity": "sha512-dMInicTPVE8d1e5otfwmmjlxkZoUpiVLwyeTdUsi/Caj/gfzzblBcCE5sRHV/AsjuCmxWrte2TNGSYuCeCq+0Q==",
+      "tarballSha256": "696942c2a488c9d7428e9ca5f12ccf03b52de01dcdbfe4d4751d392f0491ae16",
+      "sourceMember": "package/lodash.min.js",
+      "sourceSha256": "a8d7e6291ad80256f976ace90824a71018d2f706992c9107b20bdced97bee27b",
+      "sourceBytes": 73234,
+      "licenseMember": "package/LICENSE",
+      "licenseSha256": "f71e8ed126b46346494aad5486874cd8f0aafe95092ed67d2e3cb6110f939abc",
+      "file": "lodash-4.18.1.js",
+      "pluginSha256": "d7a5bd22e185d17d548d7a31757de59a702d3c780bdd3b9680e45f60a384f4e2",
+      "pluginBytes": 73505
+    }
+  ]
+}
