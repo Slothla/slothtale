@@ -458,6 +458,18 @@ function photoAppearance(role) {
  const a=role?.photoAppearance;
  return {description:safe(a?.description),style:safe(a?.style),references:Array.isArray(a?.references)?a.references.filter(ref=>ref&&typeof ref==='object'):[]};
 }
+function applyPhotoAppearanceEdits(role,edits) {
+ const current=photoAppearance(role);
+ for(const {field,before,after} of edits){
+  if(RoleFieldsC1.stable(current[field])!==RoleFieldsC1.stable(before))
+   throw appError('外貌设定已改变，请重新打开角色卡后再编辑。');
+  current[field]=after;
+ }
+ role.photoAppearance={...role.photoAppearance,...current};
+ const time=Date.parse(safe(role.photoReferenceStamp).split('#')[0]);
+ role.photoReferenceStamp=new Date(Math.max(Date.now(),Number.isFinite(time)?time+1:0)).toISOString()+'#'+uid();
+ assertReferenceRoleSize(role);
+}
 function stripPhotoRole(role) {
  for(const ref of photoAppearance(role).references)delete ref.data;
  return role;
@@ -485,7 +497,12 @@ function renderPhotoAppearance(host,role,draft=null) {
  pick.type='file';pick.accept='image/png,image/jpeg,image/webp,image/gif';pick.multiple=true;pick.hidden=true;
  const currentRefs=()=>photoAppearance(RoleDraftC6.view(draft)).references;
  const setRefs=rows=>RoleEditorsC6.value(draft,'photoAppearance.references',rows,[]);
- let isCurrent;
+ let isCurrent,reading=false;
+ async function appendPhotos(read){
+  reading=true;
+  try{const photos=await read();if(area.isConnected){refs.push(...photos);render();}}
+  finally{reading=false;}
+ }
  function editRef(ref,change){
   if(!isCurrent())return;
   const rows=currentRefs();
@@ -510,7 +527,7 @@ function renderPhotoAppearance(host,role,draft=null) {
    if(src){const img=wsEl(item,'img');img.src=src;img.alt=a.name;}
    const label=wsEl(wsEl(item,'label','参考照标签','field'),'input');label.maxLength=50;label.value=a.label||'';
    label.oninput=()=>{
-    if(!draft){a.label=label.value.trim();return;}
+   if(!draft){a.label=label.value.trim();return;}
     editRef(a,(_,latest)=>{latest.label=label.value;if(!latest.id){latest.id=uid();a.id=latest.id;}});
    };
    wsEl(item,'span',a.name);wsButton(item,'移除参考图',()=>{
@@ -522,7 +539,7 @@ function renderPhotoAppearance(host,role,draft=null) {
  const addFiles=files=>runUI(async()=>{
   if((draft?currentRefs():refs).length+files.length>3)throw appError('最多添加 3 张参考图。');
   if(draft){if(isCurrent())await appendDraftPhotos(()=>Promise.all(files.map(readReferencePhoto)));return;}
-  refs.push(...await Promise.all(files.map(readReferencePhoto)));render();
+   await appendPhotos(()=>Promise.all(files.map(readReferencePhoto)));
  });
  pick.onchange=()=>{const files=[...pick.files];pick.value='';if(files.length)void addFiles(files);};
  const drop=wsEl(area,'p','▧ 拖放参考照到这里\n也可以点击下方按钮添加（最多 3 张）','help photo-reference-drop-v027');drop.setAttribute('aria-label','参考照拖放区');
@@ -549,22 +566,28 @@ function renderPhotoAppearance(host,role,draft=null) {
    });
    return;
   }
-  const blob=await (await fetch(latest.avatar)).blob();
-  refs.push(await readReferencePhoto(new File([blob],'头像.jpg',{type:blob.type})));render();
+   await appendPhotos(async()=>{
+    const blob=await (await fetch(latest.avatar)).blob();
+    return [await readReferencePhoto(new File([blob],'头像.jpg',{type:blob.type}))];
+   });
  });
  if(draft){isCurrent=RoleEditorsC6.photoView(draft,area,render);render();return;}
+ function changes(){
+  const current={description:appearance.value,style:style.value,references:refs};
+  return Object.keys(current).filter(field=>RoleFieldsC1.stable(settings[field])!==RoleFieldsC1.stable(current[field]))
+   .map(field=>({field,before:settings[field],after:current[field]}));
+ }
+ function saved(edits){for(const {field,after} of edits)settings[field]=after;}
  wsButton(area,'保存外貌设定',async()=>{
-  const latest=await roleWriteV027(role.id,current=>{
-   current.photoAppearance={description:appearance.value,style:style.value,references:refs};
-   const time=Date.parse(safe(current.photoReferenceStamp).split('#')[0]);
-   current.photoReferenceStamp=new Date(Math.max(Date.now(),Number.isFinite(time)?time+1:0)).toISOString()+'#'+uid();
-   assertReferenceRoleSize(current);
-  },'appearance-save');
+  const edits=clone(changes());if(!edits.length)return;
+  const latest=await roleWriteV027(role.id,current=>applyPhotoAppearanceEdits(current,edits),'appearance-save');
   if(!latest)throw appError('找不到这张角色卡。');
+  saved(edits);
   await reloadCharacters();showToast('外貌设定已保存。');
   SlothCloud.afterAppearanceSaved(role.id);
  });
  render();
+ return {changes,saved,dirty:()=>area.isConnected&&(reading||changes().length>0)};
 }
 function openPhotoDialog(selected) {
  $('photoDialogTitle').textContent=photoActionLabelV030();

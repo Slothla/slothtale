@@ -611,7 +611,7 @@
       ]);
       const archives = (await Promise.all(characters.map(async c=>[c.id,await this.getMeta('companion:'+c.id)]))).filter(([,value])=>value);
       return {
-        format: 'mizuki-local-chat-backup', version: 2, appVersion: 'v0.30.1', exportedAt: now(),
+        format: 'mizuki-local-chat-backup', version: 2, appVersion: 'v0.30.2', exportedAt: now(),
         settings: withoutCredentials(settingsRecord?.value || {}),
         activeId: activeRecord?.value || null, activeCharacterId: activeCharacterRecord?.value || null,
         characters, chats, recoverySnapshots:recoverySnapshots.filter(record=>record.kind!=='companion'),

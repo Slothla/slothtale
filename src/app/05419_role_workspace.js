@@ -33,6 +33,8 @@ async function roleSave(before,next,source,note='',writeOptions={}){
  }
  await flushEdits();
  const changes=roleChangesV027(before,next);
+ const appearanceEdits=writeOptions.appearanceEdits||[];
+ const writeSource=appearanceEdits.length?'role-edit':source==='恢复版本'?'version-restore':source==='导入更新'?'card-import':'card-save';
  const saved=await db.updateCharacter(next.id,(current,history,storedOriginals)=>{
   if(writeOptions.expectedRole&&RoleFieldsC1.stable(current)!==RoleFieldsC1.stable(writeOptions.expectedRole))
    throw appError('角色内容已改变，请重新预览版本。');
@@ -42,6 +44,7 @@ async function roleSave(before,next,source,note='',writeOptions={}){
   SlothCloud.beforeRoleVersionWrite(current,entries,source);
   const previous=current.cardV2?clone(current):null;
   for(const {path,value} of changes)cloudSetV024(current,path,value);
+  if(appearanceEdits.length)applyPhotoAppearanceEdits(current,appearanceEdits);
   if(previous){
    // A local file update supplies an already assembled OD/V2 pair, including its import version.
    if(!writeOptions.expectedHistory&&source!=='导入更新')RoleFieldsC1.reconcile(previous,current);
@@ -54,7 +57,11 @@ async function roleSave(before,next,source,note='',writeOptions={}){
   if(entries.some(row=>row.observedStamps))entry.observedStamps=RoleFieldsC1.observed(entries);
   current.cardVersion=entry.number;current.updatedAt=entry.at;
   return [entries[0],...entries.slice(1).slice(-29),entry];
- },roleHistoryKey(next.id),SlothCloud.roleWriteSource(source,source==='恢复版本'?'version-restore':source==='导入更新'?'card-import':'card-save'),{...writeOptions,validate:(prior,result)=>RoleFieldsC1.assertSafe(prior,result)});
+ },roleHistoryKey(next.id),SlothCloud.roleWriteSource(source,writeSource),{
+  ...writeOptions,
+  appearanceFields:appearanceEdits.length?appearanceEdits.map(edit=>edit.field):writeOptions.appearanceFields,
+  validate:(prior,result)=>RoleFieldsC1.assertSafe(prior,result)
+ });
  if(!saved)throw appError('找不到这张角色卡。');
  if(currentCharacter?.id===saved.id){
   currentCharacter=saved;
@@ -70,7 +77,7 @@ function roleOD(c){
  return {version:1,header:{name:c.name},fields:{apd:CARD.apd,ed:CARD.ed,scenario:CARD.scenario,intro:c.intro||CARD.intro,notes:''},
   greetings:[{language:'en',text:CARD.greeting_en},{language:'zh',text:CARD.greeting_zh}],sources:[],mapping:{}};
 }
-function roleEditor(container,c,draft=null){
+function roleEditor(container,c,draft=null,photoEditor=null){
  if(draft)c=RoleDraftC6.view(draft);
  const od=roleOD(c),next=clone(c),data=next.cardV2.data;
  const count=(str)=>Array.from(str||'').length;
@@ -121,8 +128,11 @@ function roleEditor(container,c,draft=null){
   }else data.name=title;
   updateRoleGreetings(next.cardV2,greetings);
   next.cardEdited=true;
-  const updated=await roleSave(c,next,'手动编辑',note.value.trim());if(c.versionSource==='新建空白'&&!c.cardEdited)diceAnalyze(updated);
-  wsDirty=false;await wsRender();showToast('角色卡已保存。');
+  const appearanceEdits=photoEditor?clone(photoEditor.changes()):[];
+  const updated=await roleSave(c,next,'手动编辑',note.value.trim(),{appearanceEdits});
+  if(appearanceEdits.length){photoEditor.saved(appearanceEdits);SlothCloud.afterAppearanceSaved(c.id);}
+  if(c.versionSource==='新建空白'&&!c.cardEdited)diceAnalyze(updated);
+  wsDirty=false;if(!photoEditor?.dirty())await wsRender();showToast('角色卡已保存。');
  },'primary');
 }
 function roleVersionNote(c){
@@ -181,9 +191,12 @@ async function roleImport(c){
  c.sourceId=source||null;c.cardVersion=1;c.versionSource='初次导入';
  if(worldBookSource(c))await addWorldBook(c,worldBookSource(c),tavernWorldBookTitleV027(c),true);
  if(c.mode!=='companion'&&!(await cacheReviewImportV029(c)))return null;
+ const saved=await saveNewImportedRole(c);diceAnalyze(c);return saved;
+}
+async function saveNewImportedRole(c){
  const note=roleVersionNote(c);
  await db.putRoleVersion(c,roleHistoryKey(c.id),[{...roleInitial(c,'初次导入'),note}],'card-import');
- await reloadCharacters();await wsSelectRoleAfterImport(c.id);diceAnalyze(c);return c;
+ await reloadCharacters();await wsSelectRoleAfterImport(c.id);return c;
 }
 function roleOriginV028(role){
  const revision=role ? role.cardVersion||1 : null;
@@ -334,6 +347,7 @@ function roleCurrentOD(c){
 
 const workspaceNav=[['chats','≡','聊天'],['characters','📚','我的角色'],['create','＋','创建/导入'],['settings','⚙','设置']];
 let wsReady=false,wsPage='',wsDirty=false,wsRendering=0;
+let wsPhotoEditor=null;
 let wsRoleSort='recent';
 const wsExpanded=new Set(),wsQueries={chats:'',characters:''};
 function wsEl(parent,tag,text,klass){
@@ -344,7 +358,8 @@ function wsButton(parent,label,action,klass){
  const b=wsEl(parent,'button',label,klass);b.type='button';b.onclick=()=>runUI(action);return b;
 }
 function wsPath(){return location.hash.replace(/^#\/?/,'')||'chats'}
-async function wsCanLeave(){return !wsDirty||(await siteConfirm('角色卡还有未保存的修改。放弃修改并离开？'))}
+function wsHasUnsavedEdits(){return wsDirty||!!wsPhotoEditor?.dirty();}
+async function wsCanLeave(){return !wsHasUnsavedEdits()||(await siteConfirm('角色卡还有未保存的修改。放弃修改并离开？'))}
 // P9-B1：从错误框点“去设置”时记下当前对话。设置页顶部给一个返回按钮；还没发过消息的新对话在这段时间里不丢。
 let settingsReturnChatV030=null;
 async function wsGo(path){
@@ -358,7 +373,7 @@ function wsChatSelected(id){
  if(!wsReady)return;
  const path='chat/'+encodeURIComponent(id);
  if(wsPath()!==path)history.pushState(null,'','#/'+path);
- if(wsPage!==path){wsDirty=false;wsShowChat(path)}
+ if(wsPage!==path){wsDirty=false;wsPhotoEditor=null;wsShowChat(path)}
 }
 function wsShell(path,chat=false){
  if(chat&&(homeVisible||!String(wsPage||'').startsWith('chat/')))globalThis.__mizukiPinRearmV0281=true;wsPage=path;$('app').dataset.wsPage=chat?'chat':path.split('/')[0];
@@ -556,7 +571,12 @@ async function wsRolePage(root,c,tab,all,draft=null){
  if(tab==='memory'&&c.mode==='companion')await renderCompanionArchive(body,c);
  else if(tab==='compat')tavernRenderRoleTabV027(body,c);
  else if(tab==='assembly'){if(c.mode==='companion')await renderCompanionAssembly(body,c);else await tavernRenderAssemblyV025(body,c);}
- else if(tab==='card'){if(c.mode==='companion')await renderRolePersonaDraft(body,c);renderRoleVoice(body,c,draft);renderPhotoAppearance(body,c,draft);roleEditor(body,c,draft);}
+ else if(tab==='card'){
+  if(c.mode==='companion')await renderRolePersonaDraft(body,c);
+  renderRoleVoice(body,c,draft);
+  wsPhotoEditor=renderPhotoAppearance(body,c,draft);
+  roleEditor(body,c,draft,wsPhotoEditor);
+ }
  else if(tab==='history')roleHistoryView(body,c,history);
  else if(tab==='supplement'){roleSupplementTab(body,draft);if(!draft)renderWorldBookActions(body,c);renderReferenceSettings(body,c,draft);}
  else if(tab==='tracker')roleTrackerTab(body,c);
@@ -617,7 +637,7 @@ async function wsRender(){
  if(seq!==wsRendering||path!==wsPath())return;
  rolePanels();
  if($('characterPanel').parentNode!==$('wsParking'))$('wsParking').append($('characterPanel'));
- root.replaceChildren();wsShell(path);setHome(true);
+  root.replaceChildren();wsPhotoEditor=null;wsShell(path);setHome(true);
  if(route==='settings'){await wsSettings();return}
  if(route==='chats'&&!loading)setTimeout(scheduleRPChapters,500);
  if(route==='chats'){
@@ -628,6 +648,9 @@ async function wsRender(){
  }else if(route==='characters'){
   wsEl(root,'h1','我的角色');const bar=wsEl(root,'div',null,'ws-toolbar');
   if(await SlothCloud.renderRoleDirectory(root,bar,all))return;
+  const imports=wsEl(root,'div',null,'actions');
+  wsButton(imports,'创建 / 导入',()=>wsGo('create'));
+  wsButton(imports,'示范卡',openExampleCards);
   const grid=wsEl(root,'div',null,'ws-role-grid');wsSearch(bar,'characters',()=>wsRoleGrid(grid,all));
   const sort=wsEl(bar,'select');sort.setAttribute('aria-label','角色排序');sort.add(new Option('最近','recent'));sort.add(new Option('名字','name'));
   sort.value=wsRoleSort;sort.onchange=()=>{wsRoleSort=sort.value;wsRoleGrid(grid,all)};
@@ -702,7 +725,7 @@ async function wsInit(){
   if(!idle()||!(await wsCanLeave())){history.replaceState(null,'','#/'+wsPage);return}
   wsDirty=false;runUI(async()=>{await flushEdits();await wsRender()});
  });
- window.addEventListener('beforeunload',e=>{if(wsDirty){e.preventDefault();e.returnValue=''}});
+ window.addEventListener('beforeunload',e=>{if(wsHasUnsavedEdits()){e.preventDefault();e.returnValue=''}});
  wsReady=true;
  if(!location.hash)history.replaceState(null,'','#/chats');
  await wsRender();

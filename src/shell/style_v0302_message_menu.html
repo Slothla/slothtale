@@ -1,0 +1,27 @@
+<style>
+@media (max-width:760px) {
+ #app[data-ws-page=chat] :is(#chatScroll,#chatContent,.bubble-row,.message-tools) {
+  min-inline-size:0;
+  max-inline-size:100%;
+ }
+ .message-actions {
+  min-inline-size:0;
+  max-inline-size:100%;
+ }
+ .message-actions:popover-open {
+  inline-size:auto;
+  max-inline-size:100%;
+ }
+ .message-actions :is(.menu-more-v024,.usage-details,.usage-breakdown,.usage-section,.usage-entry) {
+  min-inline-size:0;
+  max-inline-size:100%;
+ }
+ .message-actions :is(button,p,summary,span,pre) {
+  min-inline-size:0;
+  max-inline-size:100%;
+  white-space:normal;
+  overflow-wrap:anywhere;
+ }
+ .message-actions pre { white-space:pre-wrap }
+}
+</style>

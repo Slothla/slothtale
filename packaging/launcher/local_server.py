@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 # -*- coding: utf-8 -*-
-"""SlothTale v0.30.1 - macOS / Linux local launcher. Python 3.8+, standard library only.
+"""SlothTale v0.30.2 - macOS / Linux local launcher. Python 3.8+, standard library only.
 
 Mirrors local-server.ps1 route by route. Only serves the local app on
 http://127.0.0.1:18771/ . Never receives or stores a model API key, writes no
@@ -24,7 +24,7 @@ import urllib.request
 import webbrowser
 
 APP_ID = 'mizuki-smallpack'   # protocol marker for "is the port held by me?"; not a display name
-VERSION = 'v0.30.1'
+VERSION = 'v0.30.2'
 DISPLAY_NAME = '树懒物语 SlothTale ' + VERSION
 HOST = '127.0.0.1'
 PORT = 18771

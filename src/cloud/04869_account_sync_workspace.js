@@ -28,7 +28,7 @@ function mzUpdateStatus(){
   $('mzSiteBtn').textContent=mzMe.email+' · '+mzSyncStatus();
 }
 async function mzExportData(){
-  const result={version:'v0.30.1',email:mzMe.email,chats:[],cards:[],companion:[]};
+  const result={version:'v0.30.2',email:mzMe.email,chats:[],cards:[],companion:[]};
   for(const name of ['chats','cards','companion']){
     for(const item of (await syncAdapterV030().list(name)).rows){
       if(!item.deleted&&!item.withdrawn) result[name].push(await syncAdapterV030().get(name,item.id));

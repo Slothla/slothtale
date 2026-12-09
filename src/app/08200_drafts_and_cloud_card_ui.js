@@ -170,7 +170,7 @@ async function switchDraftGreeting(chat,index){
  worldReplay(next);renderAll();
 }
 
-const APP_VERSION='v0.30.1',APP_VERSION_LINE='树懒物语 SlothTale '+APP_VERSION;
+const APP_VERSION='v0.30.2',APP_VERSION_LINE='树懒物语 SlothTale '+APP_VERSION;
 const ROLE_TABS=[
  ['overview','概览','选择开场白、开始新对话，或继续这个角色的已有对话。'],
  ['memory','记忆档案','按实际日期保存关系说明和时间档案。'],

@@ -118,9 +118,12 @@ function renderReplyUsage(parent,message,label=''){
  const primary=records.filter(r=>r.kind==='chat');
  detail.dataset.usageLabel=label;
  const totals=primary.length?primary:records.filter(r=>!r.kind||r.kind==='unknown');
- const summary=Usage.format(totals.length?totals:message.usage);
- wsEl(detail,'summary',label||summary,label?'help':'help message-usage');
- if(label)wsEl(detail,'p',summary,'help message-usage');
+ const usage=totals.length?totals:message.usage,summary=Usage.format(usage);
+ const stats=Usage.stats(usage);
+ const showSummary=label&&(stats.prompt_reported_count>0||stats.completion_reported_count>0||
+  Object.hasOwn(stats,'prompt_cache_hit_tokens')||Object.hasOwn(stats,'prompt_cache_miss_tokens'));
+ wsEl(detail,'summary',label?(showSummary?label+' · '+summary:label):summary,!label||showSummary?'help message-usage':'help');
+ if(label&&!showSummary)wsEl(detail,'p',summary,'help message-usage');
  const body=wsEl(detail,'div',null,'usage-breakdown');
  for(const [kind,label] of Object.entries(REQUEST_LABELS)){
   const list=records.filter(record=>(record.kind||'unknown')===kind);

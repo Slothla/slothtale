@@ -310,7 +310,10 @@ async def main():
                 if not menu_usage:
                     await expect(usage.locator('summary')).to_contain_text('90%')
                 await usage.locator('summary').click()
-                if menu_usage:
+                if menu_usage and at_least(await page.title(),'v0.30.2'):
+                    await expect(usage.locator('summary')).to_contain_text('用量 · ')
+                    await expect(usage.locator('summary')).to_contain_text('90%')
+                elif menu_usage:
                     await expect(usage.locator('p').first).to_contain_text('90%')
                 for kind,expected in {'chat':'90%','tracker-character':'60%','world':'20%','summary':'10%','unknown':'5%'}.items():
                     await expect(usage.locator(f'[data-kind="{kind}"]')).to_contain_text(expected)

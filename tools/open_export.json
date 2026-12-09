@@ -212,6 +212,12 @@
       "transform": "project"
     },
     {
+      "source": "src/shell/style_v0302_message_menu.html",
+      "target": "src/shell/style_v0302_message_menu.html",
+      "reason": "客户端或站点 Worker 的源码；去除维护者专用分支",
+      "transform": "project"
+    },
+    {
       "source": "src/data/00898_built_in_card.html",
       "target": "src/data/00898_built_in_card.html",
       "reason": "客户端或站点 Worker 的源码；去除维护者专用分支",
@@ -220,6 +226,12 @@
     {
       "source": "src/data/00899_built_in_v2.html",
       "target": "src/data/00899_built_in_v2.html",
+      "reason": "客户端或站点 Worker 的源码；去除维护者专用分支",
+      "transform": "project"
+    },
+    {
+      "source": "src/data/example_sola_vale.html",
+      "target": "src/data/example_sola_vale.html",
       "reason": "客户端或站点 Worker 的源码；去除维护者专用分支",
       "transform": "project"
     },
@@ -814,6 +826,12 @@
     {
       "source": "src/app/builtin_restore.js",
       "target": "src/app/builtin_restore.js",
+      "reason": "客户端或站点 Worker 的源码；去除维护者专用分支",
+      "transform": "project"
+    },
+    {
+      "source": "src/app/example_cards.js",
+      "target": "src/app/example_cards.js",
       "reason": "客户端或站点 Worker 的源码；去除维护者专用分支",
       "transform": "project"
     },
@@ -2039,7 +2057,7 @@
       "target": "dev/regression/tests/browser_v014.py",
       "reason": "浏览器套件及其实际引用的辅助函数",
       "upstream": "dev/regression/tests/browser_v014.py",
-      "upstream_sha256": "60ce5e1f480b1e697f7cf30cfe768571ed30886f8e311e76f1ef9e334f13d478"
+      "upstream_sha256": "98a4ed274e2b9233a963812cd97a9a02c52c4a67139b7a1f92e95634bb54cff4"
     },
     {
       "source": "dev/regression/tests/browser_v0141.py",

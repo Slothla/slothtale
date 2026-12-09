@@ -552,8 +552,8 @@ function renderCreationV023(root){
  const choices=wsEl(purpose,'div',null,'creation-grid');
  let selected='';
  for(const [id,title,help] of [
-  ['companion','人机陪伴','一个角色可以有很多段对话，共用一份长期记忆，按真实时间相处。'],
-  ['rp','角色扮演','使用剧情、追踪器、骰子和世界设定。']
+  ['rp','角色扮演','使用剧情、追踪器、骰子和世界设定。'],
+  ['companion','人机陪伴','一个角色可以有很多段对话，共用一份长期记忆，按真实时间相处。']
  ]){
   const button=wsEl(choices,'button',null,'creation-purpose-card');button.type='button';
   button.setAttribute('aria-pressed','false');

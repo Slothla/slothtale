@@ -177,7 +177,7 @@ function showAttachmentPreview(a) {
   if(original||thumb){
    const img=wsEl(body,'img');img.src=original||thumb;img.alt=a.caption||a.name;
   }
-  if(!original)wsEl(body,'p','原图只保存在发送它的设备上。','help');
+ if(!original)wsEl(body,'p','原图只保存在发送它的设备上。部分生图服务会在自己网站的后台保留一段时间的生成记录，需要原图时可以去那里找找看。','help');
  }else wsEl(body,'pre',a.text);
  dialog.showModal();
 }
