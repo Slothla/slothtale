@@ -4,6 +4,18 @@
 
 SlothTale 是浏览器里的 AI 角色扮演与长期陪伴客户端。你可以创建角色、管理聊天、导入对话和角色卡，并连接自己选择的模型服务。
 
+**在线使用**：打开 https://slothtale.com 就能用，不用安装。这是静态网站，不替你保存数据：记录在你自己的浏览器里，备份和跨设备同步需要自己操作（下载备份文件，或者绑定自己的 GitHub 私有仓库）。
+
+## 有什么不一样
+
+- **长期陪伴，不止一段对话**：陪伴模式按现实时间走，一个角色的所有对话共用一份长期记忆。每天自动整理成日记录，再归成月度记忆、专题和没做完的事。换一段新对话，它照样记得你。
+- **打开网页就能用**：不用装软件，不用配环境，电脑和手机的浏览器都行。也可以下载到本机离线用，或者部署成自己的站点。
+- **数据在你手里**：记录存在你自己的浏览器里，没有账号，没有统计和遥测。API Key 只在本机，由浏览器直接发给你选的服务商。想跨设备，就绑定自己的 GitHub 私有仓库。
+- **卡都能搬过来**：OD 格式卡包和状态追踪器可以直接导入；酒馆卡（V1/V2/V3、PNG、CHARX）连同世界书、正则、MVU 变量一起导入，导入报告会写清楚哪些能用、哪些不支持。
+- **卡片脚本关在沙箱里**：卡里自带的脚本在隔离环境里运行，每张卡单独授权，碰不到你的 Key 和其他记录。
+- **省钱，账也看得见**：提示词按缓存友好的顺序排列，尽量让服务商的缓存命中。每条回复都能看到 token 用量、缓存命中和费用。
+- **旧聊天也能接着聊**：ChatGPT、DeepSeek、OD 的聊天记录可以导入，整理成故事记忆或长期陪伴的档案。
+
 下载包有两个：
 
 | 下载包 | 文件名 | 适用场景 |
@@ -90,6 +102,18 @@ python3 tools/verify_source.py
 ## English
 
 **Before you start**: SlothTale is a client and ships no model. Replies come from the model you connect, so what gets written depends on that model, your provider's rules and the character cards you import. Follow your provider's terms (including any age requirements) and your local laws, and only import material you have the right to use. Characters and stories are AI-generated fiction and can be wrong; keep them apart from real life. It is a browser-based AI roleplay and companion client: create characters, import cards and conversations, and connect your own model provider.
+
+**Use it online**: open https://slothtale.com, nothing to install. It is a static site and stores nothing for you: your data stays in your own browser, and backups and cross-device sync are up to you (download a backup file, or connect your own private GitHub repository).
+
+**What makes it different**
+
+- **Long-term companionship, not just one chat**: companion mode runs on real time, and all chats with a character share one long-term memory. Each day is summarised automatically and rolled into monthly memory, topics and unfinished items. Start a new chat and it still remembers you.
+- **Just open the page**: nothing to install or configure; works in desktop and mobile browsers. You can also run it locally offline or host your own site.
+- **Your data stays yours**: records live in your own browser. No account, no analytics or telemetry. Your API key stays on your device and goes straight from the browser to the provider you choose. For cross-device sync, connect your own private GitHub repository.
+- **Bring your cards**: import OD-format card packs with their state trackers, and Tavern cards (V1/V2/V3, PNG, CHARX) with world books, regex and MVU variables. The import report tells you what works and what is not supported.
+- **Card scripts stay in a sandbox**: scripts bundled with a card run in isolation, with per-card permission, and cannot reach your key or other records.
+- **Cheaper, and you can see the bill**: prompts are ordered to keep the provider's cache hitting, and every reply shows token usage, cache hits and cost.
+- **Pick up old chats**: import ChatGPT, DeepSeek and OD chat history and turn it into story memory or a companion archive.
 
 There are two downloads. The **client** (`SlothTale-<version>-client.zip`) starts on your own computer. Without a GitHub binding, your data stays in this browser only. After you bind your own private GitHub repository, it can sync across devices. The **site** package (`SlothTale-<version>-site.zip`) hosts the Worker with your own D1, R2 and access controls. Most people only need the client. Extract the entire client archive. On Windows run `Start_Windows.bat`, on macOS open `Start_macOS.command`, and on Linux run `./start_linux.sh`. macOS and Linux require Python 3. Keep the launcher open and use **http://127.0.0.1:18771/**. Export a backup before updating.
 
