@@ -146,7 +146,9 @@ function finishOpening(success){
  $('openingNotice').hidden=true;$('app').hidden=!success;$('app').inert=!success;
  document.body.removeAttribute('data-opening');
 }
-function showBlock(title,message,detail=''){ $('blockingTitle').textContent=title;$('blockingText').textContent=message;$('blockingDetail').textContent=detail;$('blockingNotice').hidden=false;finishOpening(false);}
+// 拦截页里的地址和链接原来写死成本机启动器的地址。放在 https 网站上时改成当前网站，链接变成刷新这一页。
+function blockingTargetV030(){const box=$('blockingNotice'),code=box.querySelector(':scope>div>code'),link=box.querySelector('.actions>a');if(!code||!link||location.protocol!=='https:')return;const here=location.origin+'/';code.textContent=here;link.href=here;link.textContent='刷新这一页';}
+function showBlock(title,message,detail=''){ $('blockingTitle').textContent=title;$('blockingText').textContent=message;$('blockingDetail').textContent=detail;blockingTargetV030();$('blockingNotice').hidden=false;finishOpening(false);}
 function humanize(error){if(!(error instanceof API.ApiError)&&error?.name!=='AbortError'&&/[\u3400-\u9fff]/.test(safe(error?.message)))return {title:error.code==='STORAGE'?'本地保存需要处理':error.code==='REFUSAL'?'这个场景暂时无法继续':'这次没有完成',message:error.message,actionLabel:'',actionUrl:'',detail:API.redact(error.detail||error.message)};return API.humanize(error,profile())}
 function appendError(container,error){
  const e=humanize(error);container.replaceChildren();container.hidden=false;
@@ -916,4 +918,30 @@ async function builtinImportDedupeV030(data){
  return {...data,characters:data.characters.filter(role=>!merged.has(role?.id)),chats:data.chats.map(move),
   ...(Array.isArray(data.recoverySnapshots)?{recoverySnapshots:data.recoverySnapshots.map(record=>record&&record.chat&&merged.has(record.chat.characterId)?{...record,chat:move(record.chat)}:record)}:{})};
 }
-async function importBackup(file){if(!file||!idle())return;if(file.size>500*1024*1024)throw appError('这份备份超过 500 MB，请先保留原文件并拆分后再导入。');let data;try{data=JSON.parse(await file.text())}catch{throw appError('这份文件不是完整的 JSON 备份，请重新选择下载的备份文件。')}if(!await SlothCloud.confirmBackup(`将导入备份中的 ${data.chats?.length??'?'} 段对话，作为新的独立副本，现有记录保留。继续吗？`))return;await flushEdits();const result=await db.importBackup(await builtinImportDedupeV030(data));await reloadCharacters();const first=Object.values(result.chatIdMap)[0];if(first){const c=await db.getChat(first);if(c.archivedAt)await db.restoreChat(first);await selectChat(first)}if(result.settings&&Object.keys(result.settings).length&&await SlothCloud.confirmBackup('聊天已导入。要同时恢复备份中的聊天设置吗？\n现有 Key 会留在本地，不会从文件导入。')){const old=clone(state.settings);state.settings=normalizeSettings(result.settings);for(const id of Object.keys(state.settings.profiles))state.settings.profiles[id].rememberKey=old.profiles[id]?.rememberKey||false;await persistSettings();renderSettings()}showToast(`已导入 ${result.importedCount} 段对话，原记录全部保留。`)}
+async function importBackup(file){if(!file||!idle())return;if(file.size>500*1024*1024)throw appError('这份备份超过 500 MB，请先保留原文件并拆分后再导入。');try{await importBackupStagesV0301(file)}finally{importStageV0301('')}}
+// v0.30.1：导入分阶段，阶段文字只显示在设置的备份区；读文件最多等 20 秒。
+const IMPORT_READ_TIMEOUT_V0301=20000;
+function importStageV0301(text){const el=$('importStage');if(!el)return;el.textContent=text?'正在导入备份：'+text:'';el.hidden=!text}
+// 让浏览器先把阶段文字画出来，再做会占住页面的那一步。
+function importStagePaintV0301(text){importStageV0301(text);return new Promise(resolve=>setTimeout(resolve,0))}
+function readBackupTextV0301(file,limit=IMPORT_READ_TIMEOUT_V0301){
+ let timer;
+ const timeout=new Promise((_,reject)=>{timer=setTimeout(()=>reject(appError('读取备份文件超时。请把文件复制到本机文件夹（不要放在 iCloud 等网盘文件夹里）后重新选择。')),limit)});
+ return Promise.race([file.text(),timeout]).finally(()=>clearTimeout(timer));
+}
+async function importBackupStagesV0301(file){
+ await importStagePaintV0301('读取文件……');
+ const text=await readBackupTextV0301(file);
+ let data;try{data=JSON.parse(text)}catch{throw appError('这份文件不是完整的 JSON 备份，请重新选择下载的备份文件。')}
+ importStageV0301('等待确认……');
+ if(!await SlothCloud.confirmBackup(`将导入备份中的 ${data.chats?.length??'?'} 段对话，作为新的独立副本，现有记录保留。继续吗？`))return;
+ await importStagePaintV0301('写入……');
+ await flushEdits();const result=await db.importBackup(await builtinImportDedupeV030(data));await reloadCharacters();
+ await importStagePaintV0301('打开对话……');
+ const first=Object.values(result.chatIdMap)[0];if(first){const c=await db.getChat(first);if(c.archivedAt)await db.restoreChat(first);await selectChat(first)}
+ if(result.settings&&Object.keys(result.settings).length){
+  importStageV0301('恢复设置……');
+  if(await SlothCloud.confirmBackup('聊天已导入。要同时恢复备份中的聊天设置吗？\n现有 Key 会留在本地，不会从文件导入。')){const old=clone(state.settings);state.settings=normalizeSettings(result.settings);for(const id of Object.keys(state.settings.profiles))state.settings.profiles[id].rememberKey=old.profiles[id]?.rememberKey||false;await persistSettings();renderSettings()}
+ }
+ showToast(`已导入 ${result.importedCount} 段对话，原记录全部保留。`);
+}

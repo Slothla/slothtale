@@ -1,4 +1,4 @@
-﻿# SlothTale v0.30.0 - Windows PowerShell 5.1, no installation required.
+﻿# SlothTale v0.30.1 - Windows PowerShell 5.1, no installation required.
 # Only serves the local app. Never receives or stores a model API key.
 $ErrorActionPreference = 'Stop'
 try { [Console]::OutputEncoding = [System.Text.UTF8Encoding]::new($false) } catch {}
@@ -67,7 +67,7 @@ try {
     $pluginFiles = [System.Collections.Hashtable]::new([System.StringComparer]::Ordinal)
 }
 
-$versionInfo = [ordered]@{ app = 'mizuki-smallpack'; version = 'v0.30.0'; root_hash = $rootHash; content_hash = $contentHash }
+$versionInfo = [ordered]@{ app = 'mizuki-smallpack'; version = 'v0.30.1'; root_hash = $rootHash; content_hash = $contentHash }
 $versionBytes = [System.Text.Encoding]::UTF8.GetBytes(($versionInfo | ConvertTo-Json -Compress))
 $server = [System.Net.Sockets.TcpListener]::new([System.Net.IPAddress]::Parse($hostAddress), $port)
 try {
@@ -89,9 +89,9 @@ try {
         finally { $reader.Dispose() }
     } catch {} finally { if ($null -ne $response) { $response.Close() } }
     if ($null -ne $existing -and $existing.app -eq 'mizuki-smallpack' -and
-        $existing.version -eq 'v0.30.0' -and $existing.root_hash -eq $rootHash -and
+        $existing.version -eq 'v0.30.1' -and $existing.root_hash -eq $rootHash -and
         $existing.content_hash -eq $contentHash) {
-        Write-Host '树懒物语 SlothTale v0.30.0 已经在运行，正在打开已有页面。' -ForegroundColor Cyan
+        Write-Host '树懒物语 SlothTale v0.30.1 已经在运行，正在打开已有页面。' -ForegroundColor Cyan
         Open-Chat
         exit 0
     }
@@ -102,7 +102,7 @@ try {
     exit 1
 }
 
-Write-Host '树懒物语 SlothTale v0.30.0' -ForegroundColor Cyan
+Write-Host '树懒物语 SlothTale v0.30.1' -ForegroundColor Cyan
 Write-Host ('已启动：' + $url)
 Write-Host '这个窗口请保持打开。聊天结束后关闭窗口即可。'
 Write-Host '只有这台电脑能访问本地页面；聊天数据仍保存在当前浏览器里。'

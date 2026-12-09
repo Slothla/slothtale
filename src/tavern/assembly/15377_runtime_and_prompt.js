@@ -214,7 +214,7 @@ function tavernAssembleRPV025(chat,options={}){
  const unique=[...new Map(currentState.map(r=>[r.key,r])).values()];
  if(unique.length)push('当前状态（宏）','[当前状态 · 宏]\n'+unique.map(r=>(r.label||r.macro)+'：'+r.value).join('\n'));
  for(const entry of depthRows.filter(e=>!e.depth))push(entry.id,entry.text,'D','每轮变化',entry.role);
- if(options.showLore!==false&&world)renderDiagnosticsV028(chat,[...(world.warnings||[]),...(chat.tavernDiagnostics||[]).filter(row=>/regex|正则/.test((row.code||'')+(row.message||'')))]);
+ if(options.showLore!==false&&world)renderDiagnosticsV028(chat,[...(world.warnings||[]),...regexDiagnosticRowsV0301(chat,c)]);
  return {messages,blocks,historyStart,historyEnd,world,currentState:unique,depthRows};
 }
 const tavernLegacyPromptV025=promptMessages;

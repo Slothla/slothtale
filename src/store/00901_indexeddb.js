@@ -114,6 +114,14 @@
   class MizukiStore {
     constructor(db, options = {}) {
       this.db = db; this.closed = false;
+      // v0.30.1: once another page has taken over the single-writer lock, this page must not write.
+      // Every readwrite transaction on this connection passes through here, including the ones
+      // other modules open directly on store.db.
+      const openTransaction = db.transaction.bind(db);
+      db.transaction = (stores, mode, ...rest) => {
+        if (mode === 'readwrite' && MizukiStore.writeLockLost) throw new Error('这一页的记录已被另一页接管，这次改动没有保存。请到接管的那一页继续。');
+        return openTransaction(stores, mode, ...rest);
+      };
       this.onVersionChange = options.onVersionChange || null;
       db.onversionchange = event => {
         this.close();
@@ -603,7 +611,7 @@
       ]);
       const archives = (await Promise.all(characters.map(async c=>[c.id,await this.getMeta('companion:'+c.id)]))).filter(([,value])=>value);
       return {
-        format: 'mizuki-local-chat-backup', version: 2, appVersion: 'v0.30.0', exportedAt: now(),
+        format: 'mizuki-local-chat-backup', version: 2, appVersion: 'v0.30.1', exportedAt: now(),
         settings: withoutCredentials(settingsRecord?.value || {}),
         activeId: activeRecord?.value || null, activeCharacterId: activeCharacterRecord?.value || null,
         characters, chats, recoverySnapshots:recoverySnapshots.filter(record=>record.kind!=='companion'),
@@ -799,6 +807,7 @@
   }
   MizukiStore.DB_NAME = DB_NAME;
   MizukiStore.SNAPSHOT_LIMIT = SNAPSHOT_LIMIT;
+  MizukiStore.writeLockLost = false;
   globalThis.MizukiStore = MizukiStore;
 })();
 

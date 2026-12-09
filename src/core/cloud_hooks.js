@@ -52,10 +52,8 @@ const SlothCloud={
  beforeRoleVersionWrite(){},
  roleWriteSource(source,fallback){return fallback;},
  suppressAutoBackupDownload(){return false;},
- async confirmBackup(message){
-  const ask=globalThis.confirm;
-  return ask.call(globalThis,message);
- }
+ // 页面内确认框，和其他确认一致（原生弹窗在个别浏览器里不显示却会卡住页面）。
+ async confirmBackup(message){return siteConfirm(message,'导入备份','继续');}
 };
 // Frozen settings/archive fragment and legacy callers retain this spelling.
 function mzNoteChatSave(id){SlothCloud.noteChatSave(id);}

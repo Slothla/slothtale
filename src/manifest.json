@@ -6,7 +6,7 @@
       "start_line": 1,
       "end_line": 9,
       "bytes": 536,
-      "sha256": "8ed41e2124f02ef3f8dd6497e92189ab7bb62aaa238957d64c51c07aaa5bfd8e"
+      "sha256": "90130dba52688ce9e340e5ac0a96b959be752c06c42ef009deffef3ba68b2a0a"
     },
     {
       "file": "shell/00010_style_00.html",
@@ -228,868 +228,868 @@
     {
       "file": "shell/00645_body_and_dialogs.html",
       "start_line": 713,
-      "end_line": 966,
-      "bytes": 53256,
-      "sha256": "8fcf7eb1b5ae37f68ca292ba1d7a10c9a0a793636cb9b9d2ba9e63b2286dd8c7"
+      "end_line": 967,
+      "bytes": 53395,
+      "sha256": "36eddc3ad56958176afe632aca3885dc43810bce55b3af48d147f7186300a390"
     },
     {
       "file": "data/00898_built_in_card.html",
-      "start_line": 967,
-      "end_line": 967,
+      "start_line": 968,
+      "end_line": 968,
       "bytes": 19540,
       "sha256": "8085d5735306f3368784ccd5c315101411268255f07c8d7ef1804029b42bf394"
     },
     {
       "file": "data/00899_built_in_v2.html",
-      "start_line": 968,
-      "end_line": 968,
+      "start_line": 969,
+      "end_line": 969,
       "bytes": 103855,
       "sha256": "c89b51f509da3749bfb42b85f4514b9f31ac3a2dcee423cb1c12af0052d12646"
     },
     {
       "file": "shell/00900_store_script_open.html",
-      "start_line": 969,
-      "end_line": 969,
+      "start_line": 970,
+      "end_line": 970,
       "bytes": 9,
       "sha256": "cf14a32120c034eafc76d4138166beb8c7a968a3633a0008e74f406dd9d2126d"
     },
     {
       "file": "store/00901_indexeddb.js",
-      "start_line": 970,
-      "end_line": 1773,
-      "bytes": 51734,
-      "sha256": "421d9d21165b0dfc700e6d802a5e3282d659659bd6a94265f1cc2b535c5ed710"
+      "start_line": 971,
+      "end_line": 1783,
+      "bytes": 52375,
+      "sha256": "d8d6cf7a82f87abe891434b437a24a08b4a2ff09df4ac9017cb7b4bd8826e9ed"
     },
     {
       "file": "shell/01507_store_to_provider_script.html",
-      "start_line": 1774,
-      "end_line": 1775,
+      "start_line": 1784,
+      "end_line": 1785,
       "bytes": 19,
       "sha256": "b16377b37a3ac6c5134796a469aeb45d8768c86656089ac287e6368a530a2b2b"
     },
     {
       "file": "providers/01509_api_transport_and_usage.js",
-      "start_line": 1776,
-      "end_line": 2344,
+      "start_line": 1786,
+      "end_line": 2354,
       "bytes": 42207,
       "sha256": "4613788de64c2264b7d7d09ec8d5c9bcdca21aa43744aad3bc47ebee88a701b6"
     },
     {
       "file": "shell/02064_provider_to_content_script.html",
-      "start_line": 2345,
-      "end_line": 2346,
+      "start_line": 2355,
+      "end_line": 2356,
       "bytes": 19,
       "sha256": "b16377b37a3ac6c5134796a469aeb45d8768c86656089ac287e6368a530a2b2b"
     },
     {
       "file": "content/02066_card_and_message_codec.js",
-      "start_line": 2347,
-      "end_line": 2582,
+      "start_line": 2357,
+      "end_line": 2592,
       "bytes": 19252,
       "sha256": "dfd9f6769c0041fded06e3af9a03840d1a6d8b78cf316ad9bd1f3c75db256b66"
     },
     {
       "file": "shell/02359_content_to_main_script.html",
-      "start_line": 2583,
-      "end_line": 2584,
+      "start_line": 2593,
+      "end_line": 2594,
       "bytes": 19,
       "sha256": "b16377b37a3ac6c5134796a469aeb45d8768c86656089ac287e6368a530a2b2b"
     },
     {
       "file": "entry/02361_strict_directive.js",
-      "start_line": 2585,
-      "end_line": 2585,
+      "start_line": 2595,
+      "end_line": 2595,
       "bytes": 14,
       "sha256": "e65f3cca9a4637c34593c5b4dc5698d6368b91ce43f6d26273a70c430a66b71f"
     },
     {
       "file": "entry/02362_main_iife_open.js",
-      "start_line": 2586,
-      "end_line": 2586,
+      "start_line": 2596,
+      "end_line": 2596,
       "bytes": 9,
       "sha256": "5876eb89b284c2c7c98c5fa841915071fe71c7780f2228a92eeb64b6d513830f"
     },
     {
       "file": "core/cloud_hooks.js",
-      "start_line": 2587,
-      "end_line": 2647,
-      "bytes": 2517,
-      "sha256": "bb693ded8182102b7b5d7235c9a072621217b89fdf03082c13533433b37366f4"
+      "start_line": 2597,
+      "end_line": 2655,
+      "bytes": 2612,
+      "sha256": "3d4dac53ae2f8573e45b7bfd2366127c74a6373b51a8814d00658b1bed5862af"
     },
     {
       "file": "core/role_fields.js",
-      "start_line": 2648,
-      "end_line": 3098,
+      "start_line": 2656,
+      "end_line": 3106,
       "bytes": 26297,
       "sha256": "af7a579780482956a6ff28e6760f3f13ce5695ade1f9f102f620350cf2f87597"
     },
     {
       "file": "app/role_draft.js",
-      "start_line": 3099,
-      "end_line": 3243,
+      "start_line": 3107,
+      "end_line": 3251,
       "bytes": 7951,
       "sha256": "84bd73e2a761c751c3c12305fa0ef02a7d9fa53f29b3034f99a07f7dbb00364b"
     },
     {
       "file": "app/role_commit.js",
-      "start_line": 3244,
-      "end_line": 3540,
+      "start_line": 3252,
+      "end_line": 3548,
       "bytes": 17624,
       "sha256": "3ccbfd41e419ed93f7ff125d7e69cbbecd92b807837c0beb0e41d5119aff346f"
     },
     {
       "file": "app/role_editors.js",
-      "start_line": 3541,
-      "end_line": 3814,
+      "start_line": 3549,
+      "end_line": 3822,
       "bytes": 14312,
       "sha256": "11cc87277de4a415e3d003455f8ca88e1de374801ffe40e7e8d1e384c557895d"
     },
     {
       "file": "workshop/fields_facade.js",
-      "start_line": 3815,
-      "end_line": 3964,
+      "start_line": 3823,
+      "end_line": 3972,
       "bytes": 8948,
       "sha256": "a34d6e2e12b52a882a8e74f0d7b95ef2f335406dd6990fa745a49300a17886b0"
     },
     {
       "file": "workshop/model.js",
-      "start_line": 3965,
-      "end_line": 4169,
+      "start_line": 3973,
+      "end_line": 4177,
       "bytes": 10656,
       "sha256": "645956229f9479c89b6009428551670189ca3d6b5a8fa501f147fa55daae04fb"
     },
     {
       "file": "workshop/project.js",
-      "start_line": 4170,
-      "end_line": 4439,
+      "start_line": 4178,
+      "end_line": 4447,
       "bytes": 15415,
       "sha256": "3cfb813971b2addc5dc9584224cf6a2614db78a554bfa346e8bb857fe471c31a"
     },
     {
       "file": "workshop/model_gateway.js",
-      "start_line": 4440,
-      "end_line": 4522,
+      "start_line": 4448,
+      "end_line": 4530,
       "bytes": 4565,
       "sha256": "bd9223a39264b2288d570326ca988e0ed5b79882c895f520a19ae44bc08a42f6"
     },
     {
       "file": "workshop/export_ccv2.js",
-      "start_line": 4523,
-      "end_line": 4681,
+      "start_line": 4531,
+      "end_line": 4689,
       "bytes": 11032,
       "sha256": "7e762aad004f6275063d0e4b104bd63527013303427cb5d9e72c74ff15e9bacc"
     },
     {
       "file": "workshop/export_od.js",
-      "start_line": 4682,
-      "end_line": 4741,
+      "start_line": 4690,
+      "end_line": 4749,
       "bytes": 4335,
       "sha256": "33093279654432eda96ad91385e27d42e7bee5aeaa36c3008e411747d70e92ee"
     },
     {
       "file": "workshop/export_plan.js",
-      "start_line": 4742,
-      "end_line": 4903,
+      "start_line": 4750,
+      "end_line": 4911,
       "bytes": 12403,
       "sha256": "8dc79729eb22fd4ee2b7a11295000c7cee6b4f49876115af2032297fc80367a3"
     },
     {
       "file": "content/workshop_card_import.js",
-      "start_line": 4904,
-      "end_line": 5134,
+      "start_line": 4912,
+      "end_line": 5142,
       "bytes": 15573,
       "sha256": "d38b462fa65a6c494416dcdf1833a1d1d3929662bf5e40616f9a0ab05fb53d97"
     },
     {
       "file": "app/02363_context_window.js",
-      "start_line": 5135,
-      "end_line": 5277,
+      "start_line": 5143,
+      "end_line": 5285,
       "bytes": 7353,
       "sha256": "241cb203d0ac1f7731a43cdf7b853ee55f38dbab9c72322e85b94d6f6365f93e"
     },
     {
       "file": "app/02506_tracker_engine.js",
-      "start_line": 5278,
-      "end_line": 5634,
+      "start_line": 5286,
+      "end_line": 5642,
       "bytes": 22184,
       "sha256": "9b26866eaaf6ff206ea9aec794151c1622f432659e51432c0a1f064f6ceebbc1"
     },
     {
       "file": "content/02863_od_import.js",
-      "start_line": 5635,
-      "end_line": 5872,
+      "start_line": 5643,
+      "end_line": 5880,
       "bytes": 21130,
       "sha256": "3be27a822a12c9863b6936fc58d0560a59a8d97bdb0acda84f032d31e9d42b98"
     },
     {
       "file": "display/03101_safe_html_base.js",
-      "start_line": 5873,
-      "end_line": 6205,
+      "start_line": 5881,
+      "end_line": 6213,
       "bytes": 18965,
       "sha256": "32d21b34d8f1c95d35728602865fe232679e1d594e40af9c08ffc46948ff7cbe"
     },
     {
       "file": "app/03434_state_chat_and_generation.js",
-      "start_line": 6206,
-      "end_line": 7124,
-      "bytes": 107552,
-      "sha256": "79538494cf486d9bf71943475e4b83f1ceb314d3eb63ad6ba015d72e21c328fd"
+      "start_line": 6214,
+      "end_line": 7160,
+      "bytes": 109285,
+      "sha256": "ee7fe4c0e13f1ae844c32e08cfd3a8c92a32032fa915caa767a22d67a5dc967a"
     },
     {
       "file": "app/04000_settings_archive_and_models.js",
-      "start_line": 7125,
-      "end_line": 7237,
+      "start_line": 7161,
+      "end_line": 7273,
       "bytes": 35677,
-      "sha256": "e30cd4de2cbcb10a437dbd831ac350b4d4e7149b808126bce988d62a13684531"
+      "sha256": "34f9377c9305e32492cfd65b2ae614424f5208dc3e49bf78c13d2bea50a44d55"
     },
     {
       "file": "app/04113_automatic_backup.js",
-      "start_line": 7238,
-      "end_line": 7252,
+      "start_line": 7274,
+      "end_line": 7288,
       "bytes": 4727,
       "sha256": "d6d07dfd0e81282e273d81f70ce99ea088ee4a1db310f66b2e49744cb022eaef"
     },
     {
       "file": "content/04128_zip_and_chat_import.js",
-      "start_line": 7253,
-      "end_line": 7558,
-      "bytes": 50431,
-      "sha256": "57d0cf9847042ab72fdf04987561c60b128111314065081412112a458dd059e0"
+      "start_line": 7289,
+      "end_line": 7638,
+      "bytes": 53783,
+      "sha256": "13e4ebefc43697f6a19bb7fb896b59f332a42ad362925fe104f7c8571b716cb4"
     },
     {
       "file": "app/04432_od_tracker_runtime.js",
-      "start_line": 7559,
-      "end_line": 7995,
+      "start_line": 7639,
+      "end_line": 8075,
       "bytes": 43338,
       "sha256": "abb5b8b80eea235e238e40af6e74cf3cfa2dd78be037ff180a186de55e704dd3"
     },
     {
       "file": "app/04799_continuity_and_cloud_state.js",
-      "start_line": 7996,
-      "end_line": 8062,
+      "start_line": 8076,
+      "end_line": 8142,
       "bytes": 3619,
       "sha256": "ff77e4cf13b91437ebed70540d82f9ddd3a3c17404da2c16f208280d8c9a454b"
     },
     {
       "file": "sync/host.js",
-      "start_line": 8063,
-      "end_line": 8106,
+      "start_line": 8143,
+      "end_line": 8186,
       "bytes": 1891,
       "sha256": "923e645d97bc163e50272cdba8b52eff41f5ac94cfb45ac8446e8190ed525160"
     },
     {
       "file": "sync/cloudflare.js",
-      "start_line": 8107,
-      "end_line": 8145,
+      "start_line": 8187,
+      "end_line": 8225,
       "bytes": 1336,
       "sha256": "f9b059c725782ac589ca056a8b0335f89db2e0e97e626b90a26b255942180f9a"
     },
     {
       "file": "sync/github.js",
-      "start_line": 8146,
-      "end_line": 8842,
+      "start_line": 8226,
+      "end_line": 8922,
       "bytes": 35153,
       "sha256": "2e147254c8b1424984518dfd51c4b83af4476a611a3f872521d767cf516a4989"
     },
     {
       "file": "cloud/04869_account_sync_workspace.js",
-      "start_line": 8843,
-      "end_line": 9191,
+      "start_line": 8923,
+      "end_line": 9271,
       "bytes": 18274,
-      "sha256": "a3ec72c7276152727b864ca085da3395b3e9bbd3c970ca4ff989982b8ff0e209"
+      "sha256": "eb1213ac40f6c5be475790be35a32469b764a7b6fecc9eeccc3cd742368786ed"
     },
     {
       "file": "cloud/card_sync.js",
-      "start_line": 9192,
-      "end_line": 9888,
+      "start_line": 9272,
+      "end_line": 9968,
       "bytes": 40243,
       "sha256": "c8dc44ce28a6f4363b61de9b9f8b1d9b7ea7a409bb3c98857044dc2e8d74be40"
     },
     {
       "file": "cloud/05153_account_sync_continued.js",
-      "start_line": 9889,
-      "end_line": 10149,
+      "start_line": 9969,
+      "end_line": 10229,
       "bytes": 10638,
       "sha256": "8b7fab02eb1c9d16a49c8c991ac5c39b3328429c72e672fd0e073e8777d3a733"
     },
     {
       "file": "app/05419_role_workspace.js",
-      "start_line": 10150,
-      "end_line": 10860,
+      "start_line": 10230,
+      "end_line": 10940,
       "bytes": 47241,
       "sha256": "db81611e5c94b9c28ca57aeee9384c4f03d5fa5aa9857af869cacfcf665b5b18"
     },
     {
       "file": "app/05953_world_runtime.js",
-      "start_line": 10861,
-      "end_line": 11036,
+      "start_line": 10941,
+      "end_line": 11116,
       "bytes": 10207,
       "sha256": "7da9e3ffe52fb7f4dc5755dbbdedab5965833dfc57c629c50ceee5403c9e2612"
     },
     {
       "file": "app/06129_reply_versions_and_world_helpers.js",
-      "start_line": 11037,
-      "end_line": 11244,
+      "start_line": 11117,
+      "end_line": 11324,
       "bytes": 10839,
       "sha256": "b3059266d5b1da98c710670c793f7e14d34d69bf748a782e7886b42633ceb8e8"
     },
     {
       "file": "app/06346_dice_actors_and_settlement.js",
-      "start_line": 11245,
-      "end_line": 12018,
+      "start_line": 11325,
+      "end_line": 12098,
       "bytes": 50258,
       "sha256": "f88db65051357859dcfbee5964a92f2dc87b6b6d5d304ceae722668ca7035524"
     },
     {
       "file": "app/07117_npc_clocks_and_author_ui.js",
-      "start_line": 12019,
-      "end_line": 12903,
+      "start_line": 12099,
+      "end_line": 12983,
       "bytes": 60464,
       "sha256": "214f418a96081bd2d41c0002e24f13035b30cfaa7dadaef7e812f209ef7a045f"
     },
     {
       "file": "app/08011_continuation_and_cache_ui.js",
-      "start_line": 12904,
-      "end_line": 13094,
+      "start_line": 12984,
+      "end_line": 13174,
       "bytes": 10194,
       "sha256": "a7c5a9eccb65a45431ddd3188f7f5f253995689d03fe16ae8486b57ab4531235"
     },
     {
       "file": "data/08199_release_changes.js",
-      "start_line": 13095,
-      "end_line": 13095,
-      "bytes": 10196,
-      "sha256": "08682c0d88c5f3083a57dd81dfcf41ad57c8c7f8a00956c49ab15651973a3665"
+      "start_line": 13175,
+      "end_line": 13175,
+      "bytes": 10499,
+      "sha256": "602be7c2799e72deb5f2d8be4e9277ee0c7c20418f1636614432f1b9665b6fff"
     },
     {
       "file": "app/08200_drafts_and_cloud_card_ui.js",
-      "start_line": 13096,
-      "end_line": 13398,
+      "start_line": 13176,
+      "end_line": 13478,
       "bytes": 16789,
-      "sha256": "c49300387b5e8a818f260e6c62bf252434fd911d0822c3b05b8a127d6b0a260c"
+      "sha256": "e231e645a745331827e00c3a4bd9cca9a2095f8d5012c558c3296173198a66fa"
     },
     {
       "file": "companion/08515_memory_core.js",
-      "start_line": 13399,
-      "end_line": 14550,
+      "start_line": 13479,
+      "end_line": 14630,
       "bytes": 76972,
       "sha256": "00eeb8e7670bf5bcb9a1085868f0ccdbb5c36d4092e3a5b10af3019465b6db98"
     },
     {
       "file": "content/09652_imports.js",
-      "start_line": 14551,
-      "end_line": 15407,
+      "start_line": 14631,
+      "end_line": 15487,
       "bytes": 53533,
       "sha256": "1addcf3b5da5bf3b0e1716da63569f077670263823f6d6b261640b6fe3ab1614"
     },
     {
       "file": "attachments/10451_files_and_images.js",
-      "start_line": 15408,
-      "end_line": 15667,
+      "start_line": 15488,
+      "end_line": 15747,
       "bytes": 12971,
       "sha256": "7e1e49e058d16686488f28b23ce023b0f9e4bdcc59613e1707c557aaa5668b27"
     },
     {
       "file": "cloud/chat_capacity.js",
-      "start_line": 15668,
-      "end_line": 15704,
+      "start_line": 15748,
+      "end_line": 15784,
       "bytes": 1725,
       "sha256": "f921f776017e50201471cc4cc7e27149382bf814d6f9b71fa36fe700353dbac8"
     },
     {
       "file": "attachments/image_tools.js",
-      "start_line": 15705,
-      "end_line": 16661,
+      "start_line": 15785,
+      "end_line": 16741,
       "bytes": 61049,
       "sha256": "12c046c38ef238fc9e245e71e5ddfdf22ff3311d5bfef67bf0cb1ebd880e9c71"
     },
     {
       "file": "companion/11659_memory_weight.js",
-      "start_line": 16662,
-      "end_line": 17584,
+      "start_line": 16742,
+      "end_line": 17664,
       "bytes": 66083,
       "sha256": "d2b3248fbeb80a4cb3a5b8833f873ab42508b2b3c23e9bca87a4d2bb64fba93e"
     },
     {
       "file": "cloud/companion_sync.js",
-      "start_line": 17585,
-      "end_line": 17826,
+      "start_line": 17665,
+      "end_line": 17906,
       "bytes": 13963,
       "sha256": "1651ff0582caec6df9497ff6ff950b288007beebcb23103a1506b2640a540713"
     },
     {
       "file": "companion/snapshots_and_import.js",
-      "start_line": 17827,
-      "end_line": 17985,
+      "start_line": 17907,
+      "end_line": 18065,
       "bytes": 9339,
       "sha256": "d79bba9032a558974e2eb84e2ecb216bc64e27cfb942f525dfa019d519bc018e"
     },
     {
       "file": "companion/12962_prompt_assembly.js",
-      "start_line": 17986,
-      "end_line": 18770,
-      "bytes": 55926,
-      "sha256": "cd745ec45300bb8acc51556ae4c54a6ac0d664893013ed6e8f114dba86459878"
+      "start_line": 18066,
+      "end_line": 18850,
+      "bytes": 55925,
+      "sha256": "59362f9bed89c5cb8b48edb1ab48ed6bd643885bad16d3608da14d243d8111ec"
     },
     {
       "file": "cloud/companion_fields.js",
-      "start_line": 18771,
-      "end_line": 18836,
+      "start_line": 18851,
+      "end_line": 18916,
       "bytes": 3276,
       "sha256": "59ce7b3159d8e1f940efe6a7142c2b1ff0da38ec2c9b367a546c0a6094ffe320"
     },
     {
       "file": "companion/field_settings.js",
-      "start_line": 18837,
-      "end_line": 18967,
+      "start_line": 18917,
+      "end_line": 19047,
       "bytes": 7228,
       "sha256": "1b3520d898bde5ce031343e0f7dbb4c54a97b67e9931883c5bf4cc067f5da44d"
     },
     {
       "file": "cloud/13933_source_identity_and_import_display.js",
-      "start_line": 18968,
-      "end_line": 19118,
+      "start_line": 19048,
+      "end_line": 19198,
       "bytes": 10228,
       "sha256": "67ed7d091c139c0aa22dd66657b0aed54bb55c72b73fae104a3f18644f1275c8"
     },
     {
       "file": "display/14073_windowed_chat_and_message_actions.js",
-      "start_line": 19119,
-      "end_line": 19252,
+      "start_line": 19199,
+      "end_line": 19332,
       "bytes": 10395,
       "sha256": "8caed721117f317443f3e58a3309fcb5c6614675d3b3985c9f9d3606138837c4"
     },
     {
       "file": "entry/14207_tavern_feature_flags.js",
-      "start_line": 19253,
-      "end_line": 19254,
+      "start_line": 19333,
+      "end_line": 19334,
       "bytes": 122,
       "sha256": "2584ec1a7dbe73a75c1282a47159593ff6122c8a610adf5a8bdb4e1be4556710"
     },
     {
       "file": "tavern/macros/14209_engine.js",
-      "start_line": 19255,
-      "end_line": 19632,
+      "start_line": 19335,
+      "end_line": 19712,
       "bytes": 23081,
       "sha256": "64c683b47ded1b9315570509d40725a2a1f25f186276710765539971e96cf323"
     },
     {
       "file": "tavern/regex/14587_factory_prefix_and_sync.js",
-      "start_line": 19633,
-      "end_line": 19837,
+      "start_line": 19713,
+      "end_line": 19917,
       "bytes": 16036,
       "sha256": "ae2559c6177d6159966f28965dab8c1ca03f03e2d9ff4064f0d5695494a01040"
     },
     {
       "file": "tavern/regex/14792_worker_source.js",
-      "start_line": 19838,
-      "end_line": 19838,
+      "start_line": 19918,
+      "end_line": 19918,
       "bytes": 632,
       "sha256": "8d001e0aecd3e894bf563d8a32a6d7c36e63408fcd75be7db0242a09651a870c"
     },
     {
       "file": "tavern/regex/14793_worker_and_factory_tail.js",
-      "start_line": 19839,
-      "end_line": 19924,
+      "start_line": 19919,
+      "end_line": 20004,
       "bytes": 8344,
       "sha256": "2def196808073f976438ce42adcc57e3b99d59f53c4bc8f7794d843ccc71cef7"
     },
     {
       "file": "display/14879_tavern_safe_html.js",
-      "start_line": 19925,
-      "end_line": 20045,
+      "start_line": 20005,
+      "end_line": 20125,
       "bytes": 14189,
       "sha256": "2f45a62cd4d2fe771ed7caef01d585eeaded448a3fa932ce17fe37f393cf75f2"
     },
     {
       "file": "tavern/worldbook/15000_engine_and_rules.js",
-      "start_line": 20046,
-      "end_line": 20422,
+      "start_line": 20126,
+      "end_line": 20502,
       "bytes": 30759,
       "sha256": "2cd5dad9a2aff57083f4c217e07303507d0d83640449dad490711c6520d60707"
     },
     {
       "file": "tavern/assembly/15377_runtime_and_prompt.js",
-      "start_line": 20423,
-      "end_line": 20763,
-      "bytes": 32238,
-      "sha256": "96635a207088cdc89e1bf40464f5286b9ff48bb593d00318833d95d3f4f6e9ef"
+      "start_line": 20503,
+      "end_line": 20843,
+      "bytes": 32175,
+      "sha256": "cbf893159fee26ea22a9ceffc4b5785b664439c0ecc1f3549f32aa694a8ef5a6"
     },
     {
       "file": "tavern/settings/15730_editors_and_flags.js",
-      "start_line": 20764,
-      "end_line": 20957,
+      "start_line": 20844,
+      "end_line": 21037,
       "bytes": 25911,
-      "sha256": "ea12e2786973b53934a54e296a1b5e45008adeff48801aacc37aee9a3771b99b"
+      "sha256": "1b2978b4165591d74083d241fb3b58ae71015992397bd1743dece40e1619ee6c"
     },
     {
       "file": "compat/plugins/15924_metadata.js",
-      "start_line": 20958,
-      "end_line": 21039,
+      "start_line": 21038,
+      "end_line": 21119,
       "bytes": 6752,
       "sha256": "c308f0c943aa514e9f798d4f9e4dc01392ef2d76a37111e01107c114388b8032"
     },
     {
       "file": "mvu/16006_data_interpreter.js",
-      "start_line": 21040,
-      "end_line": 21674,
+      "start_line": 21120,
+      "end_line": 21754,
       "bytes": 50901,
       "sha256": "e011186cc47b7c39b8326250a51c8e7d33867e921ba6b584366213ec4ca0dafd"
     },
     {
       "file": "mvu/16641_lifecycle.js",
-      "start_line": 21675,
-      "end_line": 21935,
+      "start_line": 21755,
+      "end_line": 22015,
       "bytes": 21593,
       "sha256": "0251747889503ef33fbf508a40dab2026e59d78c8dc9c6c111d1bfac9c72ee35"
     },
     {
       "file": "cloud/card_ui.js",
-      "start_line": 21936,
-      "end_line": 21998,
+      "start_line": 22016,
+      "end_line": 22078,
       "bytes": 4041,
       "sha256": "752506626cffa3b5bfcc54b54dd49ed9a15fa9dc0bb3ac93764d4dc293875364"
     },
     {
       "file": "cloud/appearance_protocol.js",
-      "start_line": 21999,
-      "end_line": 22091,
+      "start_line": 22079,
+      "end_line": 22171,
       "bytes": 5606,
       "sha256": "703d93cbc54c1125e5b8674e1d78c421b23ccb39e2e7b24e45c547ff5e7ff877"
     },
     {
       "file": "sandbox/16924_factory_open.js",
-      "start_line": 22092,
-      "end_line": 22104,
+      "start_line": 22172,
+      "end_line": 22184,
       "bytes": 701,
       "sha256": "5beb53f86f7e9477f838631140070b2347c36f1dad675371afd7a1c27257f0f1"
     },
     {
       "file": "sandbox/16937_classify_mvu_bundle.js",
-      "start_line": 22105,
-      "end_line": 22112,
+      "start_line": 22185,
+      "end_line": 22192,
       "bytes": 450,
       "sha256": "dfe42747cfbfc9db358c251d485353693c58a81483d43e3ae57f71b21010df98"
     },
     {
       "file": "sandbox/16945_shared_core.js",
-      "start_line": 22113,
-      "end_line": 22272,
+      "start_line": 22193,
+      "end_line": 22352,
       "bytes": 13444,
       "sha256": "228fb32046bbc8fb4878fa268b248aef2e3271aa3a2db00aa92f2261f89b6fd3"
     },
     {
       "file": "vendor/17105_acorn_factory.js",
-      "start_line": 22273,
-      "end_line": 22286,
+      "start_line": 22353,
+      "end_line": 22366,
       "bytes": 120220,
       "sha256": "88733cf03f7f0ba930426303cd52f3bb89d14329225ef924f1b0132fbef8b8ae"
     },
     {
       "file": "sandbox/17119_module_loader.js",
-      "start_line": 22287,
-      "end_line": 22359,
+      "start_line": 22367,
+      "end_line": 22439,
       "bytes": 4390,
       "sha256": "6f1b6c2d9467b22da97a14a249d65f9b37ec3619be42f1bef5be6b24f2922869"
     },
     {
       "file": "vendor/17192_zod_factory.js",
-      "start_line": 22360,
-      "end_line": 22387,
+      "start_line": 22440,
+      "end_line": 22467,
       "bytes": 287468,
       "sha256": "2634ec41bc387fd0e1aae824fd94492debecfd6500b5e777f6eb73f454b40d7f"
     },
     {
       "file": "sandbox/17220_mvu_schema.js",
-      "start_line": 22388,
-      "end_line": 22417,
+      "start_line": 22468,
+      "end_line": 22497,
       "bytes": 1993,
       "sha256": "8f0f42de15171421d277570c971d58ecdc72acab8bdac02cafe3daebf677613e"
     },
     {
       "file": "sandbox/17250_host_contract_and_helpers.js",
-      "start_line": 22418,
-      "end_line": 22568,
+      "start_line": 22498,
+      "end_line": 22648,
       "bytes": 12643,
       "sha256": "e6d34c00d8f126cd60dc8d759acf5df0962940fc01ef6efffa6213643b2d7023"
     },
     {
       "file": "sandbox/17401_serialized_bootstrap.js",
-      "start_line": 22569,
-      "end_line": 22817,
+      "start_line": 22649,
+      "end_line": 22897,
       "bytes": 22632,
       "sha256": "fd2c7a30819aa9e94bc8ce4cc37cdf359d645a2f484ef4d54fd75de41724d896"
     },
     {
       "file": "sandbox/17650_host_create_and_factory_close.js",
-      "start_line": 22818,
-      "end_line": 23076,
+      "start_line": 22898,
+      "end_line": 23156,
       "bytes": 22942,
       "sha256": "3f08623241491e3d554ee31335abb52f8af8e1fa9cf9aec445c55c2d0d74e377"
     },
     {
       "file": "scripts/17909_adapter_and_hooks.js",
-      "start_line": 23077,
-      "end_line": 23321,
+      "start_line": 23157,
+      "end_line": 23401,
       "bytes": 30329,
       "sha256": "ec5d83e6da8bf69e1e7e3e99e4ff20850dd972a21324c70cd8f96e918abe2da6"
     },
     {
       "file": "scripts/18161_permission_and_settings.js",
-      "start_line": 23322,
-      "end_line": 23494,
+      "start_line": 23402,
+      "end_line": 23574,
       "bytes": 20500,
       "sha256": "e8cef03fa75f94c99b14a457e66d5d615aaa5b3caf7560159b41fc60713eb096"
     },
     {
       "file": "tavern/settings/18334_hub_and_defaults.js",
-      "start_line": 23495,
-      "end_line": 23555,
+      "start_line": 23575,
+      "end_line": 23635,
       "bytes": 3329,
       "sha256": "cdc4d723f1e54e36795dcbe90e7bb93b135389d7f30f4745c7ee2ed5f09cf15e"
     },
     {
       "file": "tavern/worldbook/18433_budget_and_display_helpers.js",
-      "start_line": 23556,
-      "end_line": 23629,
+      "start_line": 23636,
+      "end_line": 23709,
       "bytes": 3492,
       "sha256": "7b3806bfd08605ed1a4deb736e111aa2dac29a81bc94de4e0820cf69779b02c1"
     },
     {
       "file": "display/role_writes.js",
-      "start_line": 23630,
-      "end_line": 23668,
+      "start_line": 23710,
+      "end_line": 23748,
       "bytes": 1516,
       "sha256": "8434852516b07186bb9aa7e9c46024c54d17458da40b980e03e154de8bd113a9"
     },
     {
       "file": "cloud/appearance_sync.js",
-      "start_line": 23669,
-      "end_line": 23669,
+      "start_line": 23749,
+      "end_line": 23749,
       "bytes": 57,
       "sha256": "5c29a135b02067e4e5e01cc330c3eaae7b93ac5ffb46a0004feb5cfd6f507d99"
     },
     {
       "file": "display/18525_legacy_display_and_compat_ui.js",
-      "start_line": 23670,
-      "end_line": 23678,
+      "start_line": 23750,
+      "end_line": 23758,
       "bytes": 447,
       "sha256": "4c17fd1005faec57023d980d0dffa7602ae3c9762d281d8174a55ab7e28beee5"
     },
     {
       "file": "scripts/18697_shared_host.js",
-      "start_line": 23679,
-      "end_line": 23941,
+      "start_line": 23759,
+      "end_line": 24021,
       "bytes": 26051,
       "sha256": "53222be6bab69c52009ebf5d6e35d215f013deb0011ab93ec3c40b8cc124d073"
     },
     {
       "file": "mvu/18916_transactions.js",
-      "start_line": 23942,
-      "end_line": 24038,
+      "start_line": 24022,
+      "end_line": 24118,
       "bytes": 10753,
       "sha256": "3404dc40fa38e27a877d1353e6900393a1c2c1ec1bb853dc353c24ee5bc2723c"
     },
     {
       "file": "mvu/19013_archive_and_replay.js",
-      "start_line": 24039,
-      "end_line": 24188,
+      "start_line": 24119,
+      "end_line": 24268,
       "bytes": 13098,
       "sha256": "518a086c09aef744db14d0853fad98ec75799fb43e5d111bbe3e5af9dbe5af25"
     },
     {
       "file": "mvu/19164_auxiliary_requests_and_ui.js",
-      "start_line": 24189,
-      "end_line": 24314,
+      "start_line": 24269,
+      "end_line": 24394,
       "bytes": 12894,
       "sha256": "16bc4ea35be40363c658f5f1df3ed1223320fb2cf1b984f5147d2fc6febccc54"
     },
     {
       "file": "display/19292_async_render.js",
-      "start_line": 24315,
-      "end_line": 24436,
+      "start_line": 24395,
+      "end_line": 24516,
       "bytes": 8692,
       "sha256": "e73f208d53c381605f325d50b34521a032141bffdadec27673546b761af0cff3"
     },
     {
       "file": "ui/19405_appearance_guard.js",
-      "start_line": 24437,
-      "end_line": 24485,
+      "start_line": 24517,
+      "end_line": 24565,
       "bytes": 4126,
       "sha256": "e1fa5e2fe11d8ecda6b06e7c23983992381202e1fa410609d3481434ecf8d879"
     },
     {
       "file": "cloud/19458_owned_card_directory.js",
-      "start_line": 24486,
-      "end_line": 24654,
+      "start_line": 24566,
+      "end_line": 24734,
       "bytes": 10374,
       "sha256": "8579088957c4463bdbb2d476f223e922e0505b4c2293d09d41c156c65197ff94"
     },
     {
       "file": "app/role_merge.js",
-      "start_line": 24655,
-      "end_line": 24741,
+      "start_line": 24735,
+      "end_line": 24821,
       "bytes": 6591,
       "sha256": "9dc758649edb261a543e031fba1ed3d36ce43460bde8d4dfd194140c86ec64bd"
     },
     {
       "file": "app/builtin_restore.js",
-      "start_line": 24742,
-      "end_line": 24805,
+      "start_line": 24822,
+      "end_line": 24885,
       "bytes": 4316,
       "sha256": "8f1c9bdc0522e6d97c56098514038635459efe53d5a6865b446b6d705cdd1d27"
     },
     {
       "file": "cloud/19624_role_identity_and_move.js",
-      "start_line": 24806,
-      "end_line": 24888,
+      "start_line": 24886,
+      "end_line": 24968,
       "bytes": 5455,
       "sha256": "0f8529809a9ce8547a6c65ceb664658e90c7bde3beb0112c96bedc422b53ac14"
     },
     {
       "file": "ui/19777_presentation_layout.js",
-      "start_line": 24889,
-      "end_line": 25059,
-      "bytes": 17187,
-      "sha256": "4096e29282576a0b3c73111399e366e16b583c74e48c013fa5b68e03cf61cb5e"
+      "start_line": 24969,
+      "end_line": 25183,
+      "bytes": 20630,
+      "sha256": "25cfc69863c4cf7cd282b3ffc78029a2c5961328a7aa5746a8810cfdbf343830"
     },
     {
       "file": "content/19966_import_identity.js",
-      "start_line": 25060,
-      "end_line": 25126,
+      "start_line": 25184,
+      "end_line": 25250,
       "bytes": 5318,
       "sha256": "be5b49b8c0bede5533e112a36ff6d31b57700c95d05b2fc3017d4ea56d48eaad"
     },
     {
       "file": "entry/20033_v029_flags.js",
-      "start_line": 25127,
-      "end_line": 25129,
+      "start_line": 25251,
+      "end_line": 25253,
       "bytes": 116,
       "sha256": "551fc86af856e7a68dae693ef522889f1821a6519c95fecdadd4f9fd79e80a9a"
     },
     {
       "file": "cache/20036_layout_engine.js",
-      "start_line": 25130,
-      "end_line": 25324,
+      "start_line": 25254,
+      "end_line": 25448,
       "bytes": 11882,
       "sha256": "cd5a5c97dc206f6ab5f5ddaefc2d4dbf8aeb05e5980ceff34f760bf0d99923ff"
     },
     {
       "file": "cache/20231_runtime_and_observation.js",
-      "start_line": 25325,
-      "end_line": 25571,
+      "start_line": 25449,
+      "end_line": 25695,
       "bytes": 16604,
       "sha256": "2b5b8b360fed95c2d98fd0ef21115892abb25a824709f1b99d3cbdc5a920653e"
     },
     {
       "file": "cache/20479_settings_statistics_and_import.js",
-      "start_line": 25572,
-      "end_line": 25820,
+      "start_line": 25696,
+      "end_line": 25944,
       "bytes": 21740,
       "sha256": "0f79f22860f80acb7bbd12acdda63afe68c3bd6ba9ea25e8896c9d82819b54b5"
     },
     {
       "file": "providers/20723_routing_settings.js",
-      "start_line": 25821,
-      "end_line": 25872,
+      "start_line": 25945,
+      "end_line": 25996,
       "bytes": 4315,
       "sha256": "2facbae0ab9b676ef281273ce9814c4e1746d008b5a7dcb4ae67c62f5d807b7b"
     },
     {
       "file": "cloud/20775_stub_restore_and_hide.js",
-      "start_line": 25873,
-      "end_line": 26154,
+      "start_line": 25997,
+      "end_line": 26278,
       "bytes": 18766,
       "sha256": "47cf2f6747c54a2b88948dd83c8e17037fff6de5dd46dddfb235b6d58c329c1f"
     },
     {
       "file": "sync/github_binding.js",
-      "start_line": 26155,
-      "end_line": 26443,
+      "start_line": 26279,
+      "end_line": 26567,
       "bytes": 14177,
       "sha256": "d0736e3cf469b91f5cc99d325bbe05aee409506934dc3a45bee590041ea098a1"
     },
     {
       "file": "sync/github_recovery.js",
-      "start_line": 26444,
-      "end_line": 26593,
+      "start_line": 26568,
+      "end_line": 26717,
       "bytes": 7632,
       "sha256": "97211ebbfc4536a4eea5ef012142d84e298ba4a77286505f6e36c2ff1e878447"
     },
     {
       "file": "sync/github_ui.js",
-      "start_line": 26594,
-      "end_line": 26917,
+      "start_line": 26718,
+      "end_line": 27041,
       "bytes": 15851,
       "sha256": "9d6d7140acfe7a5c934f83db6d36928bdf4f4906251050d7bda1a35d34694615"
     },
     {
       "file": "app/chat_selection_boundary.js",
-      "start_line": 26918,
-      "end_line": 26922,
+      "start_line": 27042,
+      "end_line": 27046,
       "bytes": 266,
       "sha256": "1347339c2fddbb578d76bcab2991b24280e8b60ba3b5ccdbaee6e95ac9e1eab3"
     },
     {
       "file": "tavern/regex/21056_prompt_worker_integration.js",
-      "start_line": 26923,
-      "end_line": 26974,
+      "start_line": 27047,
+      "end_line": 27098,
       "bytes": 3152,
       "sha256": "8c0072fb08f1490a3df88dcaad3aef8e980b2a75f608f475098aacd9f8387256"
     },
     {
       "file": "ui/21108_status_and_reference_images.js",
-      "start_line": 26975,
-      "end_line": 27141,
+      "start_line": 27099,
+      "end_line": 27265,
       "bytes": 10325,
       "sha256": "16b8c0f885a10e11033a5f096b82acfac3d49faf748d946c6164116e6641b7f9"
     },
     {
       "file": "scripts/21262_mirror_coalescing.js",
-      "start_line": 27142,
-      "end_line": 27170,
+      "start_line": 27266,
+      "end_line": 27294,
       "bytes": 1387,
       "sha256": "c8e36aed7d1b628b376eeaa69d8f488a4b981b02a9aed3181cdada6344889b00"
     },
     {
       "file": "ui/21291_model_region_hints.js",
-      "start_line": 27171,
-      "end_line": 27231,
+      "start_line": 27295,
+      "end_line": 27355,
       "bytes": 4345,
       "sha256": "b0e04d2e29a2e6b03785a1b7f49b478a4224cceaaff6461f3ff1890d71b0a76c"
     },
     {
       "file": "cloud/install_hooks.js",
-      "start_line": 27232,
-      "end_line": 27438,
-      "bytes": 11863,
-      "sha256": "a637826098e0fda5f8d09d1493a429e575998faa4031fc0b7ab64e4f0c3d1963"
+      "start_line": 27356,
+      "end_line": 27563,
+      "bytes": 11994,
+      "sha256": "423512060ee2e8735c63f9452ec7dacc98290b5e67314fa447db2955313f0ea0"
     },
     {
       "file": "entry/21318_main_iife_close.js",
-      "start_line": 27439,
-      "end_line": 27441,
+      "start_line": 27564,
+      "end_line": 27566,
       "bytes": 135,
       "sha256": "a866edc4a73d0039a8e0376f494dd469071f2caf73c5c8fcf5bb1992f13d1c00"
     },
     {
       "file": "shell/21321_main_script_close_and_dialog.html",
-      "start_line": 27442,
-      "end_line": 27452,
+      "start_line": 27567,
+      "end_line": 27577,
       "bytes": 530,
       "sha256": "dcd7160e707bdd8407bae2fa3fcf12e794f1218da5cd5305a49ff7dcdb74a100"
     },
     {
       "file": "data/21332_attachment_pdf_engine.html",
-      "start_line": 27453,
-      "end_line": 27453,
+      "start_line": 27578,
+      "end_line": 27578,
       "bytes": 653632,
       "sha256": "cd761db2f603327d62927f015ba3e38b501adbc7b7a3b5f2f9cb70a148e413d4"
     },
     {
       "file": "shell/21333_postlude_dialogs.html",
-      "start_line": 27454,
-      "end_line": 27476,
+      "start_line": 27579,
+      "end_line": 27601,
       "bytes": 1727,
       "sha256": "7ca0474f60bcb6490c6b410a8be2570d2c80991482b9db9f5e684bd22fb632a7"
     }
@@ -1099,7 +1099,7 @@
       "file": "shell/00001_document_head.html",
       "start_line": 1,
       "end_line": 9,
-      "sha256": "8ed41e2124f02ef3f8dd6497e92189ab7bb62aaa238957d64c51c07aaa5bfd8e"
+      "sha256": "90130dba52688ce9e340e5ac0a96b959be752c06c42ef009deffef3ba68b2a0a"
     },
     {
       "file": "shell/00010_style_00.html",
@@ -1285,13 +1285,13 @@
       "file": "app/04000_settings_archive_and_models.js",
       "start_line": 1,
       "end_line": 113,
-      "sha256": "e30cd4de2cbcb10a437dbd831ac350b4d4e7149b808126bce988d62a13684531"
+      "sha256": "34f9377c9305e32492cfd65b2ae614424f5208dc3e49bf78c13d2bea50a44d55"
     },
     {
       "file": "data/08199_release_changes.js",
       "start_line": 1,
       "end_line": 1,
-      "sha256": "08682c0d88c5f3083a57dd81dfcf41ad57c8c7f8a00956c49ab15651973a3665"
+      "sha256": "602be7c2799e72deb5f2d8be4e9277ee0c7c20418f1636614432f1b9665b6fff"
     },
     {
       "file": "companion/11659_memory_weight.js",
@@ -1321,7 +1321,7 @@
       "file": "tavern/settings/15730_editors_and_flags.js",
       "start_line": 1,
       "end_line": 194,
-      "sha256": "ea12e2786973b53934a54e296a1b5e45008adeff48801aacc37aee9a3771b99b"
+      "sha256": "1b2978b4165591d74083d241fb3b58ae71015992397bd1743dece40e1619ee6c"
     },
     {
       "file": "sandbox/16924_factory_open.js",
@@ -1432,6 +1432,6 @@
       "sha256": "cd761db2f603327d62927f015ba3e38b501adbc7b7a3b5f2f9cb70a148e413d4"
     }
   ],
-  "total_lines": 27476,
-  "total_bytes": 3249938
+  "total_lines": 27601,
+  "total_bytes": 3259711
 }

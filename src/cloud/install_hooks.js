@@ -200,7 +200,8 @@ function installSiteHooks(){
   },
   roleWriteSource(source,fallback){return source==='云端更新'?'cloud-update':fallback;},
   suppressAutoBackupDownload(){return !!mzMe&&!mzMe.github;},
-  async confirmBackup(message){return (mzMe?siteConfirm:confirm)(message);}
+  // 和本地构建一致：一律用页面内确认框（原生弹窗在 Safari 里可能不显示却卡住页面）。
+  async confirmBackup(message){return siteConfirm(message,'导入备份','继续');}
  });
  Object.freeze(SlothCloud);
 }

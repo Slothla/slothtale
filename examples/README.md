@@ -3,9 +3,6 @@
 这里有两张可以直接导入的示范角色卡，都是「OD 格式卡包」（一组 TXT 文件）。
 Two ready-to-import example character cards, both in the "OD format" (a set of TXT files).
 
-**18+：两张卡都只面向成年人，角色均为成年人。**
-**18+: both cards are for adults only; every character is an adult.**
-
 两张示范卡和本项目代码一样以 MIT 许可发布（见仓库根目录的 `LICENSE`）。
 Both example cards are released under the MIT License, the same as the project code (see `LICENSE` in the repository root).
 
@@ -21,22 +18,22 @@ Both example cards are released under the MIT License, the same as the project c
 
 ## `starter/Zhou_Chi/` — 周迟 Zhou Chi（起步示范 · starter）
 
-- 全年龄向（SFW）的慢热日常：雨夜、借住两周的学弟。应用内置的示范卡就是这一张。
+- **恋爱向**，慢热，不写亲密场景；角色是成年人（22 岁）：雨夜、借住两周的学弟。应用内置的示范卡就是这一张。
 - 带一个 4 个字段的状态追踪器（`07_State_Tracker.txt`）：时间、借住进度、关系阶段、他正在留意的小事。
 - 有中英两个开场（`05_Greeting.txt`、`05_Greeting_ZH.txt`）。
 
-- A SFW slow-burn slice of life: a rainy night and a junior staying over for two weeks. This is the card built into the app.
+- **Romance**, slow burn, no intimate scenes; the character is an adult (22): a rainy night and a junior staying over for two weeks. This is the card built into the app.
 - Ships a 4-field state tracker (`07_State_Tracker.txt`): the clock, his stay, the relationship arc, and what is on his mind.
 - Two greetings, English and Chinese (`05_Greeting.txt`, `05_Greeting_ZH.txt`).
 
 ## `advanced/Sola_Vale/` — Sola Vale（进阶示范 · advanced）
 
-- **成人恋爱向**：有亲密场景，但不露骨。**部分模型对亲密场景可能会收敛或拒绝**，这是模型一侧的行为。
-- `03_Scenario.txt` 和 `03_Scenario_SlowBurn.txt` 是两个可选开局，**导入时二选一**：把不用的那个文件的类型改成「忽略」，或者干脆不拖进去。
+- **恋爱向**，角色均为成年人：有亲密场景，但不露骨。**部分模型对亲密场景可能会收敛或拒绝**，这是模型一侧的行为。
+- `03_Scenario.txt` 和 `03_Scenario_SlowBurn.txt` 是两种玩法的 Scenario（标准 / 慢热，整个暑假慢慢升温），**导入时二选一**：把不用的那个文件的类型改成「忽略」，或者干脆不拖进去。
 - 这张卡的文件没有标题行，导入时请在名字一栏填 `Sola Vale`。
 - 带状态追踪器（`07_Tracker.txt`）和中英两个开场。
 
-- **Adult romance**: intimate scenes, but not explicit. **Some models may tone down or refuse intimate scenes**; that is model-side behaviour.
-- `03_Scenario.txt` and `03_Scenario_SlowBurn.txt` are two alternative openings. **Pick one when importing**: set the other file's type to "忽略" (ignore), or simply leave it out.
+- **Romance**, every character is an adult: intimate scenes, but not explicit. **Some models may tone down or refuse intimate scenes**; that is model-side behaviour.
+- `03_Scenario.txt` and `03_Scenario_SlowBurn.txt` are two Scenario variants for different play styles (standard / slow burn across the whole summer). **Pick one when importing**: set the other file's type to "忽略" (ignore), or simply leave it out.
 - The files carry no header line, so type `Sola Vale` into the name field when importing.
 - Ships a state tracker (`07_Tracker.txt`) and two greetings, English and Chinese.

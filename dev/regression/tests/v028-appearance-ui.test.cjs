@@ -45,7 +45,7 @@ const checks=[];async function check(name,fn){await fn();checks.push(name);conso
  });
  await check('B diagnostic grouping and stable dismissal identity change only for different diagnostics',async()=>{
   const rows=[...Array.from({length:5},(_,i)=>({id:i,code:'budget',message:'未选入：'+i})),...Array.from({length:4},(_,i)=>({id:i,code:'regex_timeout',message:'正则被跳过 '+i}))];
-  assert.equal(api.summary(rows),'世界书有 5 条没发送（超出预算） · 4 个正则被跳过');assert.equal(api.key(rows),api.key([...rows].reverse()));assert.equal(api.key([...rows,rows[0]]),api.key(rows));assert.notEqual(api.key(rows),api.key([...rows,{message:'新增提示'}]));
+  assert.equal(api.summary(rows),'世界书有 5 条没发送（超出预算） · 这张卡有 4 条酒馆正则这次没有执行');assert.equal(api.key(rows),api.key([...rows].reverse()));assert.equal(api.key([...rows,rows[0]]),api.key(rows));assert.notEqual(api.key(rows),api.key([...rows,{message:'新增提示'}]));
  });
  await check('F ordinary links are not resource claims; real image/script/CSS resources are',async()=>{
   const card={data:{description:'https://documentation.example.test/a [help](https://link.example.test) <a href="https://link.example.test">help</a>',first_mes:'<img src="https://image.example.test/a.png"><link href="https://css.example.test/a.css"><script src="https://js.example.test/a.js"></script>'}};

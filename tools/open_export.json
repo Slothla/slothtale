@@ -2166,7 +2166,7 @@
       "target": "dev/regression/tests/browser_v026_plugins.py",
       "reason": "浏览器套件及其实际引用的辅助函数",
       "upstream": "dev/regression/tests/browser_v026_plugins.py",
-      "upstream_sha256": "78b66ec8226544e917086c44b9ea6d33514b07d297f7a2e20d7e9e6e4d76d635"
+      "upstream_sha256": "8120a322be8e53fc1a9a857a5720d12237b69d2b206076b8c3b29a8c5aace972"
     },
     {
       "source": "dev/regression/tests/browser_v027_card.py",

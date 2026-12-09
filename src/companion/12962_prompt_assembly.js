@@ -568,8 +568,8 @@ function renderCreationV023(root){
  wsEl(form,'h3','直接创建');
  const name=wsEl(wsEl(form,'label','角色名字','field'),'input');
  const template=wsEl(wsEl(form,'label','结构','field'),'select');template.setAttribute('aria-label','模板');
- template.add(new Option('OD 结构（Personality、APD、ED、Scenario 等分栏，适合从 OD 搬卡）','od'));
  template.add(new Option('酒馆结构（SillyTavern / Chub V2：描述、性格、场景、开场白、示例对话）','simple'));
+ template.add(new Option('OD 结构（Personality、APD、ED、Scenario 等分栏，结构相对简单）','od'));
  wsButton(form,'新建空白角色',()=>roleCreate(template.value,name.value,selected,name),'primary');
  wsEl(tools,'h3','导入角色卡');
  wsButton(tools,'导入 OD 角色卡',()=>wsStartOD(null,selected));

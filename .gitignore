@@ -1,5 +1,5 @@
-build/
-dist/
+/build/
+/dist/
 reports/
 __pycache__/
 *.pyc

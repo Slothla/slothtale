@@ -4,10 +4,53 @@ function diagnosticRowsV028(rows){
  const seen=new Set();return (rows||[]).map(row=>typeof row==='string'?{message:row}:row).filter(row=>{if(!row?.message)return false;const key=JSON.stringify([row.code||'',row.id||row.entryId||'',row.message]);if(seen.has(key))return false;seen.add(key);return true;});
 }
 function diagnosticKeyV028(rows){return JSON.stringify(diagnosticRowsV028(rows).map(row=>[row.code||'',row.id||row.entryId||'',row.message]).sort((a,b)=>JSON.stringify(a).localeCompare(JSON.stringify(b))));}
+// v0.30.1：正则提示按规则计数（同一条规则在几处被跳过只算一条），世界书的正则关键词单独一组。
+function diagnosticGroupsV0301(rows){
+ const groups={budget:0,regex:new Map(),worldKeys:new Map(),plain:[]};
+ const add=(map,key,row)=>{if(!map.has(key))map.set(key,[]);map.get(key).push(row);};
+ for(const row of diagnosticRowsV028(rows)){
+  const id=row.id??row.entryId??'',named=id!==''&&id!==null;
+  if(/regex|正则/.test((row.code||'')+row.message)){if(row.module==='worldbook')add(groups.worldKeys,named?'id:'+id:'text:'+row.message,row);else add(groups.regex,named?'id:'+id:'text:'+row.message,row);}
+  else{if(row.code==='budget'||/超出.*预算|超过.*上限|未选入/.test(row.message))groups.budget+=Number(row.count)||1;groups.plain.push(row);}
+ }
+ return groups;
+}
 function diagnosticSummaryV028(rows){
- const groups={budget:0,regex:0,other:0};
- for(const row of diagnosticRowsV028(rows)){if(/regex|正则/.test((row.code||'')+row.message))groups.regex++;else if(row.code==='budget'||/超出.*预算|超过.*上限|未选入/.test(row.message))groups.budget+=Number(row.count)||1;else groups.other++;}
- return [groups.budget?'世界书有 '+groups.budget+' 条没发送（超出预算）':'',groups.regex?groups.regex+' 个正则被跳过':'',groups.other?groups.other+' 条兼容提示':''].filter(Boolean).join(' · ');
+ const groups=diagnosticGroupsV0301(rows),other=groups.plain.filter(row=>!(row.code==='budget'||/超出.*预算|超过.*上限|未选入/.test(row.message))).length;
+ return [groups.budget?'世界书有 '+groups.budget+' 条没发送（超出预算）':'',groups.regex.size?'这张卡有 '+groups.regex.size+' 条酒馆正则这次没有执行':'',groups.worldKeys.size?groups.worldKeys.size+' 条世界书的正则关键词没有生效':'',other?other+' 条兼容提示':''].filter(Boolean).join(' · ');
+}
+const DIAGNOSTIC_MODES_V0301={prompt:'发给模型',display:'显示',archive:'写入对话'};
+function diagnosticRuleNameV0301(id){
+ try{const scripts=tavernScriptsV025();return [...scripts.globalScripts,...scripts.characterScripts].find(rule=>rule.id===id)?.scriptName||'';}catch{return '';}
+}
+function diagnosticEntryNameV0301(id){
+ try{const entry=(currentCharacter?.lore||[]).find(item=>item.id===id);return String(entry?.title||entry?.name||entry?.comment||'');}catch{return '';}
+}
+// 明细：每条规则一行，写规则名、作用位置和原因。
+function diagnosticLinesV0301(rows){
+ const groups=diagnosticGroupsV0301(rows),unique=list=>[...new Set(list.filter(Boolean))],lines=groups.plain.map(row=>row.message);
+ for(const list of groups.regex.values()){
+  const first=list[0],name=unique(list.map(row=>row.name))[0]||diagnosticRuleNameV0301(first.id)||'',modes=unique(list.map(row=>DIAGNOSTIC_MODES_V0301[row.mode]));
+  lines.push([name?'「'+name+'」':(first.module==='regex'?'未命名规则':''),modes.join('、'),unique(list.map(row=>row.message)).join(' ')].filter(Boolean).join(' · '));
+ }
+ for(const list of groups.worldKeys.values()){
+  const name=diagnosticEntryNameV0301(list[0].id);
+  lines.push(['世界书关键词',name?'「'+name+'」':'',unique(list.map(row=>row.message)).join(' ')].filter(Boolean).join(' · '));
+ }
+ return lines;
+}
+// 规则改过、删掉或停用之后，它留在这段对话里的旧记录不再显示；规则再出问题时会重新记录。
+const regexRuleSeenV0301=new Map();
+function regexDiagnosticRowsV0301(chat,character){
+ const rows=Array.isArray(chat?.tavernDiagnostics)?chat.tavernDiagnostics:[];
+ try{
+  const scripts=tavernScriptsV025(character),rules=new Map([...scripts.globalScripts,...scripts.characterScripts].map(rule=>[rule.id,rule])),changed=new Set();
+  for(const [id,rule] of rules){const signature=JSON.stringify(rule),seen=regexRuleSeenV0301.get(id);if(seen!==undefined&&seen!==signature)changed.add(id);regexRuleSeenV0301.set(id,signature);}
+  const stale=row=>row?.module==='regex'&&row.id&&(changed.has(row.id)||!rules.has(row.id)||!!rules.get(row.id).disabled);
+  if(rows.some(stale))chat.tavernDiagnostics=rows.filter(row=>!stale(row));
+ }catch{}
+ // 世界书关键词的提示以这一轮扫描的结果为准（调用处另外传入），存在对话里的旧记录不再重复显示。
+ return (chat?.tavernDiagnostics||[]).filter(row=>row?.module!=='worldbook'&&/regex|正则/.test((row.code||'')+(row.message||'')));
 }
 const diagnosticDismissedV028=new Map();
 function renderDiagnosticsV028(chat,rows=[]){
@@ -19,8 +62,8 @@ function renderDiagnosticsV028(chat,rows=[]){
  if(dismissed===undefined){try{dismissed=localStorage.getItem('mizuki-diagnostic-dismiss:'+chatId)||'';}catch{dismissed='';}diagnosticDismissedV028.set(chatId,dismissed);}
  banner.hidden=!items.length||dismissed===key;banner.replaceChildren();if(banner.hidden)return;
  const details=wsEl(banner,'details',null,'diagnostic-detail-v028');wsEl(details,'summary',diagnosticSummaryV028(items));
- for(const item of items)wsEl(details,'p',item.message,'help');
- wsEl(details,'p','到这张卡的酒馆兼容里调高预算；正则被跳过时，可查看技术明细并检查规则。','help');
+ for(const line of diagnosticLinesV0301(items))wsEl(details,'p',line,'help');
+ wsEl(details,'p','聊天照常。没执行的正则只是替换或美化没有生效，可以到这张卡的酒馆兼容里检查规则；世界书超出预算时在那里调高预算。','help');
  if(currentCharacter)wsButton(details,'打开酒馆兼容',()=>wsGo(tavernRolePathV027(currentCharacter)));
  const close=wsButton(banner,'×',()=>{diagnosticDismissedV028.set(chatId,key);try{localStorage.setItem('mizuki-diagnostic-dismiss:'+chatId,key);}catch{}banner.hidden=true;},'diagnostic-close-v028');close.setAttribute('aria-label','关闭这组诊断');
 }
@@ -72,7 +115,8 @@ function settingsLayoutV028(){
  for(const id of ['htmlSource','hiddenFieldMode','includeHiddenFields'])move($(id)?.closest('label'),compat);
  move($('backupInterval')?.closest('label'),backup);
  for(const label of advanced.querySelectorAll('h3.group-label'))if(['OD 显示与状态','自动记忆与备份'].includes(label.textContent))label.remove();
- root.append(basic,advanced,compat,backup);
+ // v0.30.1：高级设置放到最下面。
+ root.append(basic,compat,backup,advanced);
  if(!$('debugSettingsV028')){const debug=wsEl(body(advanced),'section',null,'section');debug.id='debugSettingsV028';wsEl(debug,'h3','调试');if(typeof showAppearanceLogV028==='function')wsButton(debug,'参考照写入记录',showAppearanceLogV028);}
  personaAvatarEditorV028($('personaPanel'));personaAvatarEditorV028($('chatPersonaFields'),true);
 }

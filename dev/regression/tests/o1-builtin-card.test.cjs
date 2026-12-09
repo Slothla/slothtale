@@ -104,7 +104,7 @@ test('examples/ 与原稿逐字节相同，不带 06_Notes；示范卡能按 REA
   if(fs.existsSync(origin))for(const name of names)assert.ok(fs.readFileSync(path.join(target,name)).equals(fs.readFileSync(path.join(origin,name))),name);
  }
  const readme=fs.readFileSync(path.join(REPO,'examples/README.md'),'utf8');
- assert.ok(!/ourdream/i.test(readme)&&readme.includes('18+')&&readme.includes('03_Scenario_SlowBurn.txt')&&readme.includes('MIT'));
+ assert.ok(!/ourdream/i.test(readme)&&!readme.includes('18+')&&readme.includes('角色均为成年人')&&readme.includes('every character is an adult')&&readme.includes('03_Scenario_SlowBurn.txt')&&readme.includes('MIT'));
  await withApp(async(env)=>{
   const {ODImport,ODTracker}=env.api;
   const zhou=ODImport.prepare(STARTER_FILES.map((n,i)=>ODImport.entryFromBytes(n,fs.readFileSync(path.join(STARTER,n)),i)),{},{});

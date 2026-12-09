@@ -291,16 +291,60 @@ async function bootstrap(){
   if(migration.legacyChanged)backupNotice('迁移后旧版又有改动。请从旧版导出并合并导入；新版不会用旧快照覆盖你的新剧情。');
   if(!(await db.getMeta('onboardingSeen'))&&keyFor())await db.setMeta('onboardingSeen',true);else if(!(await db.getMeta('onboardingSeen'))){setupProvider=state.settings.provider;setupStep=0;renderSetup();$('setupDialog').showModal()}
   if(navigator.storage?.persist)navigator.storage.persist().catch(()=>{});
- }catch(error){showBlock('记录暂时没有打开，请先保留数据','迁移或读取没有完成。不要清空浏览器，不要换端口；先下载可读取的备份，再按详细信息处理。',API.redact(error.message||String(error)));$('emergencyExport').hidden=false;$('emergencyExport').onclick=()=>emergencyDownload().catch(e=>showToast(e.message,true))}
+ }catch(error){if(window.MizukiStore.writeLockLost)return;showBlock('记录暂时没有打开，请先保留数据','迁移或读取没有完成。不要清空浏览器，不要换端口；先下载可读取的备份，再按详细信息处理。',API.redact(error.message||String(error)));$('emergencyExport').hidden=false;$('emergencyExport').onclick=()=>emergencyDownload().catch(e=>showToast(e.message,true))}
+}
+// 单写锁（v0.30.1）：被占用时每 2 秒查一次，另一页放手后自动重新打开；也可以强制接管。被接管的旧页面不再写入。
+const WRITE_LOCK_NAME_V0301='mizuki-smallpack-single-writer',WRITE_LOCK_TAKEOVER_KEY_V0301='slothtale-write-lock-takeover';
+let writeLockWatchV0301=0;
+function writeLockTakeoverRequestedV0301(){
+ try{const asked=sessionStorage.getItem(WRITE_LOCK_TAKEOVER_KEY_V0301)==='1';sessionStorage.removeItem(WRITE_LOCK_TAKEOVER_KEY_V0301);return asked}catch{return false}
+}
+async function writeLockCountsV0301(){
+ try{const state=await navigator.locks.query(),count=list=>(list||[]).filter(item=>item.name===WRITE_LOCK_NAME_V0301).length;return {held:count(state.held),pending:count(state.pending)}}catch{return null}
+}
+// 查不到锁的状态时退一步：直接试着拿一下锁，拿到就说明另一页已经放手。
+async function writeLockFreeV0301(counts){
+ if(counts)return counts.held===0;
+ try{return !!await navigator.locks.request(WRITE_LOCK_NAME_V0301,{ifAvailable:true},lock=>!!lock)}catch{return false}
+}
+async function writeLockDetailV0301(){
+ const counts=await writeLockCountsV0301(),at=new Date().toLocaleTimeString('zh-CN',{hour12:false});
+ $('blockingDetail').textContent=counts?`记录锁 held：${counts.held}　pending：${counts.pending}　检查时间：${at}`:`记录锁状态查询不到　检查时间：${at}`;
+ return counts;
+}
+function writeLockWaitV0301(){
+ showBlock('已有一个 SlothTale 页面在使用记录','为避免两个窗口同时保存覆盖，请先关闭另一页。这一页正在等另一页释放记录，每 2 秒检查一次，释放后会自动打开，不用手动刷新。');
+ const button=$('blockingTakeover');button.hidden=false;
+ button.onclick=async()=>{
+  if(!await siteConfirm('只在确定没有别的 SlothTale 页面开着时使用。如果另一页其实还开着，它会停止保存。','强制接管记录','强制接管'))return;
+  try{sessionStorage.setItem(WRITE_LOCK_TAKEOVER_KEY_V0301,'1')}catch{showToast('这个浏览器不让保存接管标记，请关闭另一页后刷新。',true);return}
+  location.reload();
+ };
+ let checking=false;
+ const check=async()=>{
+  if(checking)return;checking=true;
+  try{if(await writeLockFreeV0301(await writeLockDetailV0301())){clearInterval(writeLockWatchV0301);location.reload()}}finally{checking=false}
+ };
+ check();clearInterval(writeLockWatchV0301);writeLockWatchV0301=setInterval(check,2000);
+}
+// 另一页强制接管后，这一页的锁请求以 AbortError 结束：停止生成，存储层和 localStorage 从此不写。
+function writeLockTakenV0301(){
+ window.MizukiStore.writeLockLost=true;uiReady=false;
+ try{activeRequest?.abort()}catch{}
+ try{const proto=Object.getPrototypeOf(localStorage);for(const name of ['setItem','removeItem','clear']){const original=proto[name];proto[name]=function(...args){if(this===localStorage)return;return original.apply(this,args)}}}catch{}
+ for(const dialog of document.querySelectorAll('dialog[open]'))try{dialog.close()}catch{}
+ showBlock('这一页的记录已被另一页接管','这一页已经停止保存，之后在这里做的改动不会写入。请关闭这一页，到接管的那一页继续。');
+ $('blockingTakeover').hidden=true;writeLockDetailV0301();
 }
 async function start(){
  if(location.protocol==='file:'){showBlock('请从启动器打开','你打开的是 HTML 文件，和原来的聊天地址不是同一个存储空间。请关闭此页，从解压文件夹里的启动器打开：Windows 双击 Start_Windows.bat；macOS 双击 Start_macOS.command；Linux 运行 start_linux.sh。然后用下面的地址进入。');return}
  if(location.protocol!=='https:'&&location.origin!=='http://127.0.0.1:18771'){showBlock('请使用固定的本地地址','为了读到原来的记录，请用 http://127.0.0.1:18771/ 打开；localhost、其他端口和其他浏览器各有独立数据。');return}
  if(!navigator.locks){showBlock('请用较新的 Edge 或 Chrome 打开','这个浏览器缺少防止多窗口同时写入的功能。请用新版 Edge 或 Chrome 打开固定地址（Windows 自带 Edge）。原数据不会改动。');return}
- navigator.locks.request('mizuki-smallpack-single-writer',{ifAvailable:true},async lock=>{if(!lock){showBlock('已有一个 SlothTale 页面在使用记录','为避免两个窗口同时保存覆盖，请先关闭另一页，再刷新这里。');return}if(!await SlothCloud.beforeBootstrap())return;await bootstrap();if(uiReady){
+ const takeover=writeLockTakeoverRequestedV0301();
+ navigator.locks.request('mizuki-smallpack-single-writer',takeover?{steal:true}:{ifAvailable:true},async lock=>{if(!lock){writeLockWaitV0301();return}if(!await SlothCloud.beforeBootstrap())return;await bootstrap();if(uiReady){
   if(!$('blockingNotice').hidden)return;
   await wsInit();finishOpening(true);scheduleCompanionArchives();setTimeout(scheduleRPChapters,700);
   document.addEventListener('visibilitychange',()=>{if(!document.hidden){scheduleCompanionArchives();setTimeout(scheduleRPChapters,700);}});
- }if(uiReady)SlothCloud.afterBootstrap().catch(e=>showToast(e.message,true));await new Promise(resolve=>{releaseWriteLock=resolve})}).catch(error=>showBlock('暂时无法打开本地记录','请关闭其他 SlothTale 页面，刷新后再试。',safe(error.message)));
+ }if(uiReady)SlothCloud.afterBootstrap().catch(e=>showToast(e.message,true));await new Promise(resolve=>{releaseWriteLock=resolve})}).catch(error=>{if(error&&error.name==='AbortError'){writeLockTakenV0301();return}showBlock('暂时无法打开本地记录','请关闭其他 SlothTale 页面，刷新后再试。',safe(error.message))});
 }
 

@@ -1,6 +1,6 @@
 # SlothTale / 树懒物语
 
-**18+ / NSFW，仅限成年人使用。** 请只导入你有权使用的资料。
+**使用须知**：SlothTale 是客户端，本身不提供模型。回复由你连接的模型生成，写什么取决于你选的模型、服务商的规则和你导入的角色卡。请遵守所用服务商的条款（包括年龄要求）和当地法律，只导入你有权使用的资料。角色和故事都是 AI 生成的虚构内容，可能出错，请和现实区分开。
 
 SlothTale 是浏览器里的 AI 角色扮演与长期陪伴客户端。你可以创建角色、管理聊天、导入对话和角色卡，并连接自己选择的模型服务。
 
@@ -47,6 +47,13 @@ macOS 首次启动若被 Gatekeeper 拦截，确认来源后在访达按住 Cont
   - github.com 的 GitHub Pages 不能自定义响应头。所以在那里，默认模式下卡片显示静态内容。
   - 本机启动器自己会发这个头，不读取 `_headers`。
 
+从源码部署到 Cloudflare（Workers Builds，连接这个仓库）：
+
+- 构建命令：`python3 tools/assemble.py --profile public`
+- 部署命令：`npx wrangler deploy --assets ./build/public/public --name <名字> --compatibility-date 2026-12-01`
+
+部署后打开 `/sandbox-v026`，确认它直接返回页面、不跳转。
+
 ## 数据和密钥
 
 聊天、角色和设置默认保存在当前浏览器。模型 API Key 保存在本机，调用时直接发给你选择的服务商，不经本项目的站点或同步服务器中转。启用同步时，选定的数据会离开本机。自部署站点的管理员可以读取上传到其存储的内容。
@@ -82,7 +89,7 @@ python3 tools/verify_source.py
 
 ## English
 
-**Adults only (18+) / NSFW.** SlothTale is a browser-based AI roleplay and companion client. Create characters, import cards and conversations, and connect your own model provider. Use material you have permission to use.
+**Before you start**: SlothTale is a client and ships no model. Replies come from the model you connect, so what gets written depends on that model, your provider's rules and the character cards you import. Follow your provider's terms (including any age requirements) and your local laws, and only import material you have the right to use. Characters and stories are AI-generated fiction and can be wrong; keep them apart from real life. It is a browser-based AI roleplay and companion client: create characters, import cards and conversations, and connect your own model provider.
 
 There are two downloads. The **client** (`SlothTale-<version>-client.zip`) starts on your own computer. Without a GitHub binding, your data stays in this browser only. After you bind your own private GitHub repository, it can sync across devices. The **site** package (`SlothTale-<version>-site.zip`) hosts the Worker with your own D1, R2 and access controls. Most people only need the client. Extract the entire client archive. On Windows run `Start_Windows.bat`, on macOS open `Start_macOS.command`, and on Linux run `./start_linux.sh`. macOS and Linux require Python 3. Keep the launcher open and use **http://127.0.0.1:18771/**. Export a backup before updating.
 
