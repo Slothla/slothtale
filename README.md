@@ -8,13 +8,12 @@ SlothTale 是浏览器里的 AI 角色扮演与长期陪伴客户端。你可以
 
 ## 有什么不一样
 
-- **长期陪伴，不止一段对话**：陪伴模式按现实时间走，一个角色的所有对话共用一份长期记忆。每天自动整理成日记录，再归成月度记忆、专题和没做完的事。换一段新对话，它照样记得你。
-- **打开网页就能用**：不用装软件，不用配环境，电脑和手机的浏览器都行。也可以下载到本机离线用，或者部署成自己的站点。
-- **数据在你手里**：记录存在你自己的浏览器里，没有账号，没有统计和遥测。API Key 只在本机，由浏览器直接发给你选的服务商。想跨设备，就绑定自己的 GitHub 私有仓库。
-- **卡都能搬过来**：OD 格式卡包和状态追踪器可以直接导入；酒馆卡（V1/V2/V3、PNG、CHARX）连同世界书、正则、MVU 变量一起导入，导入报告会写清楚哪些能用、哪些不支持。
-- **卡片脚本关在沙箱里**：卡里自带的脚本在隔离环境里运行，每张卡单独授权，碰不到你的 Key 和其他记录。
-- **省钱，账也看得见**：提示词按缓存友好的顺序排列，尽量让服务商的缓存命中。每条回复都能看到 token 用量、缓存命中和费用。
-- **旧聊天也能接着聊**：ChatGPT、DeepSeek、OD 的聊天记录可以导入，整理成故事记忆或长期陪伴的档案。
+1. **不锁数据**：纯静态网页客户端，可以完全本地部署；跨设备同步用你自己的 GitHub 私有仓库或自部署站点。没有账号，没有统计，API Key 只在本机。
+2. **省钱**：优化了缓存命中，按缓存友好的结构排列提示词，降低 API 花费；每条回复都能看到用量、缓存命中和费用。
+3. **陪伴 / RP 双模式**：同时支持人机陪伴（按真实时间长线相处）和角色扮演（兼容酒馆角色卡）。
+4. **陪伴，让 Ta 更像 Ta**：一键导入 ChatGPT、DeepSeek 的对话记录，总结成角色卡并整理成长期记忆接着聊；带情绪的长线动态记忆，跨对话记忆（优化中）；用 👍👎 反馈调教口吻；重写时可以加自定义要求，也可以手动改回复；支持联网查询和图片收发。
+5. **酒馆兼容**：兼容酒馆 V1/V2 和部分 V3 角色卡，支持世界书、MVU 变量、正则（优化中）和卡片脚本（沙箱运行，优化中）；也能自己建简单格式的角色。
+6. **计划中**：把你自己的角色和聊天整理成卡、主动消息、部分模型的可选长时间缓存、直接制卡、复核纠正 OOC。
 
 下载包有两个：
 
@@ -107,13 +106,12 @@ python3 tools/verify_source.py
 
 **What makes it different**
 
-- **Long-term companionship, not just one chat**: companion mode runs on real time, and all chats with a character share one long-term memory. Each day is summarised automatically and rolled into monthly memory, topics and unfinished items. Start a new chat and it still remembers you.
-- **Just open the page**: nothing to install or configure; works in desktop and mobile browsers. You can also run it locally offline or host your own site.
-- **Your data stays yours**: records live in your own browser. No account, no analytics or telemetry. Your API key stays on your device and goes straight from the browser to the provider you choose. For cross-device sync, connect your own private GitHub repository.
-- **Bring your cards**: import OD-format card packs with their state trackers, and Tavern cards (V1/V2/V3, PNG, CHARX) with world books, regex and MVU variables. The import report tells you what works and what is not supported.
-- **Card scripts stay in a sandbox**: scripts bundled with a card run in isolation, with per-card permission, and cannot reach your key or other records.
-- **Cheaper, and you can see the bill**: prompts are ordered to keep the provider's cache hitting, and every reply shows token usage, cache hits and cost.
-- **Pick up old chats**: import ChatGPT, DeepSeek and OD chat history and turn it into story memory or a companion archive.
+1. **Your data is not locked in**: a purely static web client that can run fully on your own machine; sync across devices through your own private GitHub repository or a self-hosted site. No account, no analytics, and your API key stays on your device.
+2. **Lower costs**: prompts are arranged in a cache-friendly order to raise cache hits and cut API spending; every reply shows usage, cache hits and cost.
+3. **Companion and roleplay modes**: long-term companionship on real time, and character roleplay that works with Tavern character cards.
+4. **A companion that still feels like them**: import your ChatGPT or DeepSeek chat history in one step, turn it into a character card and long-term memory, and keep talking; long-running memory that carries emotion, with cross-chat memory (being improved); shape the voice with 👍👎 feedback; add your own instructions when regenerating, or edit replies by hand; web lookup and sending or receiving images.
+5. **Tavern compatibility**: works with Tavern V1/V2 and some V3 character cards, with world books, MVU variables, regex (being improved) and card scripts (sandboxed, being improved); you can also build simple characters yourself.
+6. **Planned**: turning your own characters and chats into cards, proactive messages, optional long cache retention for some models, building cards directly, and review that corrects out-of-character replies.
 
 There are two downloads. The **client** (`SlothTale-<version>-client.zip`) starts on your own computer. Without a GitHub binding, your data stays in this browser only. After you bind your own private GitHub repository, it can sync across devices. The **site** package (`SlothTale-<version>-site.zip`) hosts the Worker with your own D1, R2 and access controls. Most people only need the client. Extract the entire client archive. On Windows run `Start_Windows.bat`, on macOS open `Start_macOS.command`, and on Linux run `./start_linux.sh`. macOS and Linux require Python 3. Keep the launcher open and use **http://127.0.0.1:18771/**. Export a backup before updating.
 
