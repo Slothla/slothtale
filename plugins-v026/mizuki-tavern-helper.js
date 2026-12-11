@@ -481,7 +481,9 @@
   async function substitudeMacros(value) { return call('substituteMacros', text(value, '宏文本')); }
   const toastr = {};
   for (const level of ['info', 'success', 'warning', 'error']) toastr[level] = async function (message, title) {
-    return call('toast', (title ? text(title, '提示标题', 300) + '：' : '') + text(message, '提示', 4000));
+    const prefix = '\u001ftoast:' + level + '\u001f';
+    const notice = (title ? text(title, '提示标题', 300) + '：' : '') + text(message, '提示', 4000);
+    return call('toast', prefix + notice.slice(0, 1000 - prefix.length));
   };
   toastr.clear = unsupported('toastr.clear', '宿主不提供全局提示清除');
   toastr.remove = unsupported('toastr.remove', '宿主不提供全局提示清除');

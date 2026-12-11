@@ -48,6 +48,19 @@ test('companion boundaries bind imported tail and trimmed context IDs, retaining
  assert.deepEqual(marks(second),[next.permanentEnd-1,newIndex('a1'),newIndex('a3')]);
  assert.equal(JSON.stringify(first[index('a1')]),JSON.stringify(second[newIndex('a1')]),'older-history checkpoint remains on the same content');
 });
+test('assembled companion messages send a long A prefix before the short history boundary',async()=>{
+ const e=await setup(),api=e.context.BoundaryTest029;await api.companion();
+ const messages=await api.assemble({preview:false}),descriptor=e.context.cacheBoundariesV029(messages);
+ const o=api.options(messages);o.profile.model='openai/gpt-5.6-sol';
+ o.settings.openRouterCache={gpt:true,gptLong:true};
+ await e.api.API.request(o);
+ const request=e.calls.at(-1).payload;
+ assert.equal(request.prompt_cache_options.mode,'explicit');
+ const marks=request.messages.flatMap((m,i)=>Array.isArray(m.content)?m.content.filter(p=>p.prompt_cache_breakpoint).map(p=>({i,ttl:p.prompt_cache_breakpoint.ttl})):[]);
+ assert.equal(marks.length,2);assert.equal(marks[0].ttl,'12h');
+ assert.equal(descriptor.blockIds.filter(b=>b.index<=marks[0].i).every(b=>b.layer==='A'),true);
+ assert.ok(marks[1].i<descriptor.historyMessageIds.at(-1).index);
+});
 test('companion preview is read-only and cannot choose the later actual-request history pin',async()=>{
  const e=await setup(),api=e.context.BoundaryTest029;await api.companion();
  const full=e.api.chat.messages;e.api.chat.messages=full.slice(0,5);

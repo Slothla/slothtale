@@ -94,7 +94,8 @@ function installSiteHooks(){
     loc.onkeydown=e=>{if(['Enter',' '].includes(e.key)){e.preventDefault();loc.click()}};
     host.append(loc);
    }else{
-    const toggle=wsButton(host,mzChatCloud(chat.id)?'☁️':'💻',async()=>{await mzToggleChat(chat.id);await wsRender()});
+    const cloud=mzChatCloud(chat.id),label=cloud?'改为仅本地':'改为云端';
+    const toggle=wsButton(host,surface==='mobile'?label:cloud?'☁️':'💻',async()=>{await mzToggleChat(chat.id);await wsRender()});
     if(surface==='row')toggle.title='切换保存位置';
    }
   },
@@ -107,7 +108,7 @@ function installSiteHooks(){
    if(!role)return localOrigin;
    const source=role.cloudSource,link=mzCards.get(role.id);
    if(localOrigin.kind==='copy')return {...localOrigin,remoteId:source?.id||null};
-   if(source?.id||link?.sourceId)return {label:'云端导入 · 第 '+(source?.rev||link?.sourceRev||1)+' 版',kind:'import',revision:source?.rev||link?.sourceRev||1,remoteId:source?.id||link?.sourceId};
+   if(source?.id||link?.sourceId)return {label:'云端导入 · 第 '+(source?.rev||link?.sourceRev||1)+' 版',kind:'import',revision:source?.rev||link?.sourceRev||1,remoteId:source?.id||link?.sourceId,};
    if(link?.remoteId)return {label:'云端 · 第 '+(link.rev||1)+' 版',kind:'published',revision:link.rev||1,remoteId:link.remoteId};
    return localOrigin;
   },
@@ -120,7 +121,7 @@ function installSiteHooks(){
    if(origin.remoteId&&mzMe&&(origin.kind==='published'||origin.remoteId!==fresh.cloudSource?.id||cloudSourceInScopeV030(fresh.cloudSource)))wsButton(body,'查看云端卡',async()=>{const row=await syncAdapterV030().get('cards',origin.remoteId);dialog.close();await showCloudCard({...row,id:origin.remoteId},origin.kind==='published',()=>wsRender());});
   },
   missingRoleName(chat,id,fallback){return cloudRemoteForChatV029(chat)?cloudRecoveryNameV029(id):fallback;},
-  renderMissingChatAction(host,chat){cloudMissingChatV029(host,chat);},
+  renderMissingChatAction(host,chat,surface){cloudMissingChatV029(host,chat,surface);},
   appendRemoteRoleOptions(select){cloudAppendRoleOptionsV029(select);},
   async beforeSelectChat(id){
    if(!idle())return false;

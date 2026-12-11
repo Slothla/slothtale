@@ -4,11 +4,11 @@
 <main id="openingNotice" role="status" aria-live="polite">
  <div><h1>树懒物语 · SlothTale</h1><p>正在打开…</p></div>
 </main>
-<div id="blockingNotice" class="notice-full" hidden><div><span class="eyebrow">SLOTHTALE · v0.30.2</span><h1 id="blockingTitle"></h1><p id="blockingText"></p><code>http://127.0.0.1:18771/</code><div class="actions"><a href="http://127.0.0.1:18771/">打开正确的聊天页面</a><button id="emergencyExport" hidden>下载仍可读取的数据</button><button id="blockingTakeover" hidden>强制接管</button></div><details><summary>详细信息</summary><pre id="blockingDetail"></pre></details></div></div>
+<div id="blockingNotice" class="notice-full" hidden><div><span class="eyebrow">SLOTHTALE · v0.31.0</span><h1 id="blockingTitle"></h1><p id="blockingText"></p><code>http://127.0.0.1:18771/</code><div class="actions"><a href="http://127.0.0.1:18771/">打开正确的聊天页面</a><button id="emergencyExport" hidden>下载仍可读取的数据</button><button id="blockingTakeover" hidden>强制接管</button></div><details><summary>详细信息</summary><pre id="blockingDetail"></pre></details></div></div>
 <div class="app" id="app" inert hidden>
  <nav id="wsNav" aria-label="主导航"><div id="wsNavItems"></div></nav>
  <aside class="sidebar" id="sidebar">
-  <div class="brand"><span class="eyebrow">A little room for stories</span><h1>SlothTale<span style="color:var(--accent)">.</span></h1><small>树懒物语 · v0.30.2</small></div>
+  <div class="brand"><span class="eyebrow">A little room for stories</span><h1>SlothTale<span style="color:var(--accent)">.</span></h1><small>树懒物语 · v0.31.0</small></div>
   <button id="newChat" class="primary">＋ 新建对话</button><button id="importChatBtn" class="quiet">↑ 导入以前的聊天</button>
   <div id="chatList" class="chat-list" aria-label="对话列表"></div>
   <div class="side-foot" id="saveStatus">正在读取本地记录…</div>
@@ -99,7 +99,7 @@
    <label id="modelPresetField" class="field"><span>使用模型</span><select id="modelPreset"></select><small class="help" id="modelPresetHelp"></small><small class="help">长对话里大部分输入可以按缓存价计费，实际命中率见每条回复下方的用量。</small></label>
    <label id="modelField" class="field" hidden><span>自定义模型 ID</span><input id="model" spellcheck="false" placeholder="填服务商给的模型 ID"><small class="help">照服务商模型页上的 ID 原样填写；旧模型下线时也在这里换。</small></label><datalist id="modelPresetList"></datalist>
    <div id="webLookupSetting" hidden>
- <label class="check"><input id="webSearchEnabled" type="checkbox">允许他上网查东西</label>
+ <label class="check"><input id="webSearchEnabled" type="checkbox">允许联网查询（陪伴对话默认开启）</label>
  <label class="field">联网助手用的模型<select id="webHelperPreset">
   <option value="z-ai/glm-5.3-flash">GLM 5.3 Flash（推荐 · 会用搜索 · 便宜）</option>
   <option value="google/gemini-4-argon">Gemini 4 Argon（会用搜索 · 较贵）</option>
@@ -107,8 +107,8 @@
  </select></label>
  <label id="webHelperCustomField" class="field" hidden>联网助手模型 ID<input type="text" id="webHelperCustom" spellcheck="false" maxlength="200"></label>
  <p class="help">联网时先让这个模型去查，再把查到的资料交给角色。DeepSeek、MiMo 这类模型不太会自己用搜索工具，不建议选。</p>
- <label class="check"><input id="webSearchAuto" type="checkbox" checked>检测到“查一下”等字样时自动联网</label>
- <label class="check"><input id="webSearchRP" type="checkbox">故事 / 角色扮演里也允许联网</label>
+ <label class="check"><input id="webSearchAuto" type="checkbox" checked>陪伴对话里说“查一下”等字样时自动联网</label>
+ <label class="check"><input id="webSearchRP" type="checkbox">故事 / 角色扮演里也允许联网（只在手动点“查一下”时搜索）</label>
  <p class="help">搜索结果来自真实网络，内容无法完全控制，可能会出戏。</p>
  </div><div id="customConnection" hidden><label class="field"><span>接口地址</span><input id="customBaseUrl" type="url" placeholder="https://你的服务/v1"><small class="help">支持填写根地址或完整 /chat/completions 地址。</small></label><label class="field"><span>模型 ID</span><input id="customModel" placeholder="服务商给你的模型 ID"></label><label class="check"><input id="customImageInput" type="checkbox">这个模型能看图片</label></div>
    <label class="field"><span>辅助模型</span><input id="auxModel" list="modelPresetList" spellcheck="false" placeholder="留空：自动用该服务商的便宜模型"><small class="help">整理聊天记录、记忆档案、图书管理员、追踪器和世界事件都用它。留空自动用便宜模型。</small><small class="help" id="auxEffective" aria-live="polite"></small></label>
@@ -195,16 +195,22 @@
    <h3 class="group-label">状态追踪器 · 07</h3><label class="check"><input id="trackerEnabled" type="checkbox"><span>启用当前角色的状态追踪器<small class="help">关闭后保留定义和快照，停止额外请求与状态注入。</small></span></label><label class="field"><span>粘贴 OD 追踪器 JSON 文本</span><textarea id="trackerEditor" spellcheck="false" rows="10" placeholder='{"ourdreamTracker":1,"fields":[],"instructions":"","userEditable":false}'></textarea></label><label class="field"><span>导入方式</span><select id="trackerImportMode"><option value="replace">替换：全部字段、全局说明和玩家可编辑设置</option><option value="append">追加：只加字段，重复 key 跳过</option></select></label><div class="actions"><button id="applyTracker">保存追踪器</button><button id="importTrackerFile">导入 07 文件</button><button id="exportTracker">导出 07 TXT</button></div><small id="trackerEditorStatus" class="help"></small><p class="help">计算字段在本机执行；每段对话各自结算。改定义前保存恢复点，已有同名字段保留有效值；新字段用初始值。</p>
    <h3 class="group-label">资料库</h3><p class="help">资料库就是一张“提到才想起来”的设定小抄。例子：条目“书店”，关键词填“书店, 店里, 店长”。聊天里一出现这些词，程序就把这条设定告诉模型；没提到时不发送，省钱也不干扰。把常见叫法都写进关键词，用逗号隔开。勾选“常驻”的条目每次都会发送；优先级数字越大越先用。</p><div id="loreList"></div><button id="addLore">＋ 新建条目</button>
   </div></details>
-  <details class="advanced" id="backupPanel"><summary>备份与恢复 · 更新前从这里备份</summary><div class="advanced-body">
-   <p class="help">完整 JSON 含所有角色、会话、分支、摘要和恢复副本，不含 Key；建议把下载的备份留一份在别的文件夹。</p>
-   <div class="actions"><label class="check"><input id="backupWithoutImages" type="checkbox">不包含原图（保留缩略图，文件更小）</label><button id="exportAll" class="primary">下载全部备份</button><button id="importBtn">导入备份</button><button id="exportOne">下载当前对话</button><button id="exportJsonl">导出通用聊天 JSONL</button><button id="showRecovery">回收站与恢复副本</button><button id="restoreBuiltinCard">恢复内置示范卡</button><!--@if:site--><button id="downloadMigrationBackup">下载 v0.8 升级前备份</button><!--@endif--><button id="deleteChat" class="danger">移入回收站</button></div>
+  <section class="section" id="backupFileSettingsV030"><h3>备份到文件</h3>
+   <div class="actions"><button id="exportAll" class="primary">下载全部备份</button><button id="importBtn">导入备份</button></div>
+   <p class="help">完整 JSON 含所有角色、会话、分支、摘要和恢复副本，<strong class="backup-no-key-v030">不含 Key</strong>。</p>
+   <label class="check"><input id="backupWithoutImages" type="checkbox">不包含原图（保留缩略图，文件更小）</label>
+   <div class="actions"><button id="exportOne">下载当前对话</button><button id="exportJsonl">导出通用聊天 JSONL</button><button id="downloadMigrationBackup" hidden>下载 v0.8 升级前备份</button></div>
    <p id="importStage" class="help" role="status" aria-live="polite" hidden></p>
-   <p id="storageInfo" class="help"></p><p class="help">更新：关闭旧的启动窗口，解压新版后重新启动（Windows 双击 Start_Windows.bat；macOS 双击 Start_macOS.command；Linux 运行 start_linux.sh）；使用原来的浏览器和地址。迁移成功后原 localStorage 仍保留。</p>
-  </div></details>
-  <p class="help">树懒物语 SlothTale v0.30.2 · 无统计与遥测 · 除你选的模型接口外，不自动连接外部服务。</p>
+   <p id="storageInfo" class="help"></p>
+   <!--@if:site--><!--@else--><p class="help">更新：关闭旧的启动窗口，解压新版后重新运行对应的启动器（Start_Windows.bat、Start_macOS.command 或 start_linux.sh）。使用原来的浏览器和地址。</p><!--@endif-->
+  </section>
+  <section class="section" id="backupRecoverySettingsV030"><h3>找回删掉的内容</h3>
+   <div class="actions"><button id="showRecovery">回收站与恢复副本</button><button id="restoreBuiltinCard">恢复内置示范卡</button></div>
+  </section>
+  <p class="help">树懒物语 SlothTale v0.31.0 · 无统计与遥测 · 除你选的模型接口外，不自动连接外部服务。</p>
  </div>
 </dialog>
-<dialog id="setupDialog" class="sheet setup"><div class="dialog-head"><h2>先连接你的模型</h2><span class="tag">v0.30.2</span></div><div class="dialog-body"><div class="step-dots"><i></i><i></i><i></i></div><div id="setupBody"></div><div id="setupError" class="error-panel" hidden></div><div class="setup-actions"><button id="setupBack">上一步</button><button id="setupNext" class="primary">下一步</button></div><button id="setupLater" class="quiet" style="margin-top:15px;font-size:12px">稍后填写，先看看本地记录</button></div></dialog>
+<dialog id="setupDialog" class="sheet setup"><div class="dialog-head"><h2>先连接你的模型</h2><span class="tag">v0.31.0</span></div><div class="dialog-body"><div class="step-dots"><i></i><i></i><i></i></div><div id="setupBody"></div><div id="setupError" class="error-panel" hidden></div><div class="setup-actions"><button id="setupBack">上一步</button><button id="setupNext" class="primary">下一步</button></div><button id="setupLater" class="quiet" style="margin-top:15px;font-size:12px">稍后填写，先看看本地记录</button></div></dialog>
 <dialog id="errorDialog" class="sheet setup"><div class="dialog-head"><h2>这次没有完成</h2><button data-close="errorDialog" aria-label="关闭错误提示">×</button></div><div class="dialog-body"><div id="errorContent" class="error-panel"></div><div class="actions"><button id="errorSettings">去设置</button><button data-close="errorDialog">知道了</button></div></div></dialog>
 <dialog id="splitDialog" class="sheet"><div class="dialog-head"><h2>整理旧摘要</h2><button data-close="splitDialog" aria-label="关闭整理窗口">×</button></div><div class="dialog-body"><p class="help">模型先分出三份草稿，你可以全部修改。只有点“确认写入”后才影响聊天；取消不会生效。</p><label class="field"><span>从其他平台带来的摘要</span><textarea id="splitSource" rows="7"></textarea></label><button id="splitRun" class="primary">生成整理草稿</button><div id="splitError" class="error-panel" hidden></div><div id="splitReview" hidden><label class="field"><span class="review-label">1 · 角色补充设定草稿</span><textarea id="splitCharacter" rows="4"></textarea></label><label class="field"><span class="review-label">2 · 剧情记忆草稿（追加到当前手写记忆）</span><textarea id="splitMemory" rows="6"></textarea></label><span class="review-label">3 · 资料库草稿</span><div id="splitLore"></div><label class="field"><span>待确认、设想或脑补（仅供核对，不自动写入）</span><textarea id="splitUncertain" rows="4"></textarea></label><button id="splitApply" class="primary">我已核对，确认写入三份草稿</button></div></div></dialog>
 <dialog id="importChatDialog" class="sheet"><div class="dialog-head"><h2>导入以前的聊天</h2><button id="icClose" aria-label="关闭导入窗口">×</button></div><div class="dialog-body">

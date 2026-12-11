@@ -3,7 +3,11 @@ const RoleCommitC6=(()=>{
  const F=RoleFieldsC1,D=RoleDraftC6,equal=(a,b)=>F.stable(a)===F.stable(b);
  function normalize(path,cell,role){
   if(path==='name'&&(!cell.present||typeof cell.value!=='string'))throw Error('角色名字不能为空');
-  if(path.startsWith('referenceSettings.'))return {present:true,value:validateRoleReference(path.split('.')[1],cell.value,role)};
+  if(path.startsWith('referenceSettings.')){
+   const key=path.split('.')[1];
+   if(!cell.present&&['companionWindow','dayDraft','crossChat','review','reviewPrefilter','reviewFix','dayDraftTuning'].includes(key))return cell;
+   return {present:true,value:validateRoleReference(key,cell.value,role)};
+  }
   if(!cell.present)return cell;
   let v=cell.value;
   if(path==='name'){v=v.trim();if(!v)throw Error('角色名字不能为空');}

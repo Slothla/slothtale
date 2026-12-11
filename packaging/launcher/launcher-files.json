@@ -1,6 +1,6 @@
 {
   "schema": 1,
-  "version": "v0.30.2",
+  "version": "v0.31.0",
   "address": "http://127.0.0.1:18771/",
   "serves_from_same_folder": ["index.html", "sandbox-v026.html"],
   "serves_from_plugins_folder": ["plugins.json", "the files plugins.json registers"],

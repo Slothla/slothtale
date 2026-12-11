@@ -5,8 +5,8 @@ const scriptMirrorRevisionV028=new Map(),scriptWriteTailsV028=new Map();
 const scriptSharedWarningV028="开启后，这张卡的角色脚本和聊天里的卡片界面在同一个环境里运行，可以互相读取对方的数据和界面（不少带游戏界面的酒馆卡需要这样）。同一时间只运行最新的界面，旧消息里的界面显示为静态快照。发送、生成、修改聊天记录和联网仍然分别授权。";
 function scriptSharedDetectedV028(c){return MizukiPluginFormatV026.textFields(c).some(text=>/\b(?:initializeGlobal|waitGlobalInitialized)\s*\(/.test(text))||MizukiPluginFormatV026.scripts(c).some(s=>/\b(?:initializeGlobal|waitGlobalInitialized)\s*\(/.test(s.code));}
 async function scriptLoadSharedConsentV028(){scriptSharedLedgerV028=await db.getMeta(scriptSharedLedgerKeyV028)||{};}
-const scriptDefaultHashesV028={jquery:'f98eacdf812e8548fc0a6abe145bc605d21f49933e1c600a8288437f1200a9ea',lodash:'d7a5bd22e185d17d548d7a31757de59a702d3c780bdd3b9680e45f60a384f4e2','mizuki-tavern-helper':'99993f686860a367f1e36eb7ae8251d00865edf41245343e4551df16c38878e2'};
-function scriptDefaultPluginV028(p){return tavernPluginIdsV027.includes(p.id)&&(p.defaultSiteV028===true||['本站兼容插件','本站插件'].includes(p.source)||scriptDefaultHashesV028[p.id]===p.sha256);}
+const scriptDefaultHashesV028={jquery:'f98eacdf812e8548fc0a6abe145bc605d21f49933e1c600a8288437f1200a9ea',lodash:'d7a5bd22e185d17d548d7a31757de59a702d3c780bdd3b9680e45f60a384f4e2','mizuki-tavern-helper':['99993f686860a367f1e36eb7ae8251d00865edf41245343e4551df16c38878e2','313ae40f0d12300d3f81f4907cb160443fbde33eeeb07c923e48f5b0da153e1d','be9100fc25e531a25a4c93c38df6325f1feb85dc8d5288502ee76ca2f8a21ee7']};
+function scriptDefaultPluginV028(p){return tavernPluginIdsV027.includes(p.id)&&(p.defaultSiteV028===true||['本站兼容插件','本站插件'].includes(p.source)||[scriptDefaultHashesV028[p.id]].flat().includes(p.sha256));}
 async function scriptSharedHashV028(c){
  const plugins=MizukiPluginFormatV026.resolve(scriptPluginsV026,c).plugins.map(p=>({id:p.id,sha256:scriptDefaultPluginV028(p)?undefined:p.sha256}));
  const material={topology:'single-document-v028',card:MizukiPluginFormatV026.textFields(c),scripts:MizukiPluginFormatV026.scripts(c).map(s=>({id:s.id,enabled:s.enabled,code:s.code})),disabled:c.scriptControlsV026?.disabledScripts||[],plugins};

@@ -40,18 +40,24 @@ async function cacheSaveLocalV029(chat,local){
  if(JSON.stringify(saved).length>8*1024*1024){saved.packed=CacheLayoutV029.pack([]);saved.last=null;saved.virtual={};}
  try{await db.setMeta('cacheSamplesV029:'+chat.id,saved);}catch{local.notSaved=true;}
 }
-function cacheFrameV029(base,chat,{deadline=Infinity}={}){
- const current=()=>typeof performance==='object'?performance.now():Date.now();
+function cacheFrameV029(base,chat,rendered=new Map()){
  const shadow=clone(chat),triggered=[];
+ const scripts=tavernScriptsV025();
+ const scriptMacros=[...scripts.globalScripts,...scripts.characterScripts].some(script=>
+  [script?.findRegex,script?.replaceString].some(value=>String(value??'').includes('{{')));
  for(const entry of base.world?.triggered||[]){
-  if(current()>deadline)throw Error('cache_simulation_timeout');
-  const dynamic=[];
+  const previous=rendered.get(String(entry.id));
+  if(previous){triggered.push(previous);continue;}
+  const dynamic=[],tail=tavernBookTextV025(entry,shadow,'tail',[]);
+  // Prefix and tail differ only for macros. Reuse plain text, including regex output.
+  const hasMacros=scriptMacros||[entry.title,entry.content].some(value=>String(value??'').includes('{{'));
+  const prefix=hasMacros?tavernBookTextV025(entry,shadow,'prefix',dynamic):tail;
   triggered.push({id:String(entry.id),index:entry.index,title:entry.title,
    excluded:CacheLayoutV029.exclusion(entry),class:CacheLayoutV029.label(entry),
    source:{id:entry.id,title:entry.title,content:entry.content},
-   tail:tavernBookTextV025(entry,shadow,'tail',[]),
-   prefix:tavernBookTextV025(entry,shadow,'prefix',dynamic),dynamic,
+   tail,prefix,dynamic,
   });
+  rendered.set(String(entry.id),triggered.at(-1));
  }
  return {messages:clone(base.messages),blocks:clone(base.blocks),historyStart:base.historyStart,historyEnd:base.historyEnd,
   triggerIndex:base.blocks.find(b=>/^触发世界书（/.test(b.id))?.index??-1,triggered,
@@ -82,6 +88,16 @@ function cacheBootstrapV029(frame,n){
  }
  return frames;
 }
+const CACHE_REEVALUATE_TURNS_V029=5;
+function cacheActiveSceneV029(scene,entries,triggered){
+ const hits=new Set(triggered.map(e=>String(e.id)));
+ const sources=new Map(entries.map(e=>[String(e.id),e]));
+ return scene.filter(row=>{
+  const entry=sources.get(String(row.id));
+  const conditional=row.class?.kind==='conditional'||(entry&&CacheLayoutV029.label(entry).kind==='conditional');
+  return !conditional||hits.has(String(row.id));
+ });
+}
 const cacheBaseAssembleV029=tavernAssembleRPV025;
 async function cachePrepareV029(chat,options={}){
  if(chat.companion||currentCharacter?.mode==='companion'||!tavernActiveV025(chat)||tavernWorldModeV025(currentCharacter,chat)==='librarian')return;
@@ -92,39 +108,57 @@ async function cachePrepareV029(chat,options={}){
  let state=chat.cacheSceneV029||CacheLayoutV029.fresh('history',epoch);
  // Existing conversations without settings remain history-first, including a
  // preview. A retry or rewritten answer never increments a turn twice.
+ const freshTurn=!options.manual&&!state.turnIds.includes(String(turn));
+ if(state.pending&&(state.pending.turn!==turn||options.manual)){
+  if(state.pending.mode===prefs.mode&&state.pending.epoch===epoch){
+   state={...state,mode:state.pending.mode,scene:CacheLayoutV029.retainedScene({scene:state.pending.scene},entries),revision:(state.revision||0)+1};
+  }
+  delete state.pending;
+ }
  if(!options.manual)state=CacheLayoutV029.observe(state,entries,world.selected.map(e=>e.id),turn,iso());
  const newChat=!chat.messages.some(m=>m.role==='assistant'&&m.kind!=='greeting');
- const boundary=options.manual?'manual':state.epoch!==epoch?'window-trim':!state.initialized&&newChat?'new-chat':null;
+ if(freshTurn)state.roundsSinceEval=(state.roundsSinceEval||0)+1;
+ const crossed=freshTurn&&world.triggered.some(e=>state.stats[String(e.id)]?.consecutive===prefs.k);
+ const periodic=freshTurn&&state.roundsSinceEval>=CACHE_REEVALUATE_TURNS_V029;
+ const automatic=crossed?'streak':periodic?'periodic':null;
+ const boundary=options.manual?'manual':state.epoch!==epoch?'window-trim':!state.initialized&&newChat?'new-chat':automatic;
  const base=cacheBaseAssembleV029(chat,{...options,showLore:false,preview:true});
- // Statistic preparation cannot turn an ordinary history-first send into an
- // unbounded counterfactual computation. The actual chosen scene may need a
- // full render; other layouts share a 50 ms local budget.
- const simulationStart=cacheClockV029(),deadline=prefs.mode==='history'&&!state.scene.length?simulationStart+50:Infinity;
+ // Prepare factual data once. Only optional counterfactual layouts have a time budget.
+ const simulationStart=cacheClockV029(),rendered=new Map();
+ const active=cacheActiveSceneV029(state.scene,entries,world.triggered);
+ if(active.length!==state.scene.length){state.scene=active;state.revision=(state.revision||0)+1;}
+ const sceneIds=new Set(state.scene.map(row=>String(row.id)));
+ for(const [id,stats] of Object.entries(state.stats))if(stats.region===2&&!sceneIds.has(id))stats.region=4;
  chat.cacheSceneV029=state;
- let frame;
- try{frame=cacheFrameV029(base,chat,{deadline});}
- catch{cachePreparedV029.delete(chat);local.simulationSkipped=true;return;}
+ const frame=cacheFrameV029(base,chat,rendered);
  let decision={changed:false,reason:'等待下次调整时机'},estimate=null;
- if(boundary){
+ if(boundary)state.roundsSinceEval=0;
+ if(boundary&&(prefs.mode!=='history'||!automatic||options.manual)){
   const proposed=cacheFillSceneV029(CacheLayoutV029.candidate(state,entries,world.triggered,prefs),frame,chat);
   const sample=[...local.frames.filter(f=>f.turnId!==turn&&f.model===frame.model),frame].slice(-(prefs.n+1));
   const bootstrap=sample.length<2&&newChat,frames=bootstrap?cacheBootstrapV029(frame,prefs.n):sample;
   const selectedProfile={...profile(),model:frame.model};
   const retained=CacheLayoutV029.retainedScene(state,entries);
   estimate=CacheLayoutV029.compare(frames,retained,proposed,cachePriceV029(selectedProfile),{bootstrap});
-  decision=CacheLayoutV029.decide(state,proposed,prefs,estimate,boundary,entries);state=decision.state;
+  decision=CacheLayoutV029.decide(state,proposed,prefs,estimate,boundary,entries);
+  if((boundary==='streak'||boundary==='periodic')&&decision.changed){
+   state.pending={turn,epoch,mode:decision.state.mode,scene:decision.state.scene};
+  }else state=decision.state;
   state.epoch=epoch;state.decisions=[...(state.decisions||[]),{at:iso(),boundary,changed:decision.changed,reason:decision.reason,estimate}].slice(-12);
  }
  state.initialized=true;state.desiredMode=prefs.mode;
  chat.cacheSceneV029=state;
- local.simulationSkipped=false;
- cachePreparedV029.set(chat,{frame,base,local,state,entries,world,boundary,estimate,options,simulationMs:cacheClockV029()-simulationStart});
+ cachePreparedV029.set(chat,{frame,rendered,base,local,state,entries,world,boundary,estimate,options,simulationMs:cacheClockV029()-simulationStart});
  if(options.manual)await persistChat(chat);
 }
-function cacheSceneDynamicV029(result,scene,chat){
+function cacheSceneDynamicV029(result,scene,chat,rendered){
  if(!scene.length)return result;
  const dynamic=[...(result.currentState||[])];
- for(const row of scene)tavernBookTextV025(row.source,chat,'prefix',dynamic);
+ for(const row of scene){
+  const match=rendered?.get(String(row.id));
+  if(match)dynamic.push(...match.dynamic);
+  else tavernBookTextV025(row.source,chat,'prefix',dynamic);
+ }
  const unique=[...new Map(dynamic.map(row=>[row.key,row])).values()];
  if(!unique.length)return result;
  const content='[当前状态 · 宏]\n'+unique.map(row=>(row.label||row.macro)+'：'+row.value).join('\n');
@@ -140,18 +174,22 @@ function cacheSceneDynamicV029(result,scene,chat){
  result.currentState=unique;return result;
 }
 tavernAssembleRPV025=function(chat,options={}){
- const base=cacheBaseAssembleV029(chat,options),scene=chat.cacheSceneV029?.scene||[];
+ const base=cacheBaseAssembleV029(chat,options),stored=chat.cacheSceneV029?.scene||[];
+ if(chat.companion||!stored.length||chat.cacheSceneV029?.mode==='history')return base;
+ const scene=cacheActiveSceneV029(stored,TavernWorldbookV025.normalizeEntries(tavernWorldEntriesV025()),base.world?.triggered||[]);
  if(chat.companion||!scene.length||chat.cacheSceneV029?.mode==='history')return base;
- const frame=cacheFrameV029(base,chat);
+ const prepared=cachePreparedV029.get(chat);
+ const rendered=!options.preview&&prepared?.world===base.world?prepared.rendered:new Map();
+ const frame=cacheFrameV029(base,chat,rendered);
  const result={...base,...CacheLayoutV029.arrange(frame,scene)};
- return cacheSceneDynamicV029(result,scene,chat);
+ return cacheSceneDynamicV029(result,scene,chat,rendered);
 };
 function cacheBoundariesForV029(chat,messages,assembly){
  // Ordinary RP without an assembly must use B's generic history fallback;
  // a valid-looking descriptor with no IDs would suppress its checkpoints.
  if(!Array.isArray(assembly?.blocks))return null;
- const blocks=assembly.blocks,byIndex=new Map(blocks.map(b=>[b.index,b]));
- const source=chat.companion?[...(chat.companion.tail||[]),...ContextWindow.tail(chat,chat.contextWindow?.startId)]:[];
+ const blocks=assembly.blocks;
+ const source=chat.companion?[...(chat.companion.tail||[]),...ContextWindow.tail(chat,companionWindowStart(chat))]:[];
  let companionIndex=0;
  const history=blocks.filter(b=>/^消息 · /.test(b.id)||b.id==='history').map(b=>{
   const original=b.id==='history'?source[companionIndex++]:null;
@@ -161,10 +199,10 @@ function cacheBoundariesForV029(chat,messages,assembly){
  const start=Number.isInteger(assembly.historyStart)?assembly.historyStart:history[0]?.index??firstDynamic;
  const end=Number.isInteger(assembly.historyEnd)?assembly.historyEnd:history.length?history.at(-1).index+1:start;
  const scene=blocks.find(b=>b.layer==='S');
- return {chatId:chat.id,epoch:chat.contextWindow?.startId||source[0]?.id||chat.messages[0]?.id||'initial',
+ return {chatId:chat.id,epoch:companionWindowStart(chat)||source[0]?.id||chat.messages[0]?.id||'initial',
   permanentEnd:scene?scene.index:Math.max(0,start),sceneEnd:scene?scene.index+1:null,
   historyStart:Math.max(0,start),historyEnd:Math.max(0,end),historyMessageIds:history,
-  blockIds:[...byIndex].map(([index,b])=>({index,id:b.id,layer:b.layer}))};
+  blockIds:blocks.map(({index,id,layer})=>({index,id,layer}))};
 }
 const cachePreviousRequestMessagesV029=companionRequestMessages;
 companionRequestMessages=async function(chat,options={}){
@@ -186,25 +224,32 @@ window.cacheRequestObservedV029=function(config,options){
   chars:common.chars,tokens:common.tokens,available:common.available,totalChars:Array.from(text).length,
   totalTokens:CacheLayoutV029.tokens(text),previousAt:local.at,previousModel:local.lastModel,alternatives:{}};
  const clock=cacheClockV029,deadline=clock()+Math.max(0,50-(prepared?.simulationMs||0));
- if(local.simulationSkipped)for(const mode of CacheLayoutV029.MODES)if(mode!==record.mode)record.alternatives[mode]={skipped:true,reason:'本地模拟超过 50 ms，已跳过'};
  if(prepared){
   const {frame,state,entries,world,boundary}=prepared,prefs=cachePrefsV029();
   for(const mode of CacheLayoutV029.MODES){
    if(mode===record.mode)continue;
    try{
     if(clock()>deadline)throw Error('timeout');
-    let virtual=local.virtual[mode]?.state||CacheLayoutV029.fresh('history',frame.epoch);
+    let virtual=local.virtual[mode]?.state?clone(local.virtual[mode].state):CacheLayoutV029.fresh('history',frame.epoch);
+    if(virtual.pending&&virtual.pending.turn!==frame.turnId){
+     if(virtual.pending.epoch===frame.epoch){virtual.scene=virtual.pending.scene;virtual.mode=virtual.pending.mode;}
+     delete virtual.pending;
+    }
     virtual.stats=clone(state.stats);virtual.turnIds=[...state.turnIds];
+    virtual.scene=cacheActiveSceneV029(virtual.scene,entries,world.triggered);
     if(boundary){
      const proposed=cacheFillSceneV029(CacheLayoutV029.candidate(virtual,entries,world.triggered,{...prefs,mode}),frame,clone(chat));
      let frames=[...local.frames.filter(f=>f.turnId!==frame.turnId&&f.model===frame.model),frame].slice(-(prefs.n+1));
      const bootstrap=frames.length<2&&boundary==='new-chat';if(bootstrap)frames=cacheBootstrapV029(frame,prefs.n);
      const retained=CacheLayoutV029.retainedScene(virtual,entries);
      const estimate=CacheLayoutV029.compare(frames,retained,proposed,cachePriceV029({...profile(),model:frame.model}),{bootstrap});
-     virtual=CacheLayoutV029.decide(virtual,proposed,{...prefs,mode},estimate,boundary,entries).state;
+     const choice=CacheLayoutV029.decide(virtual,proposed,{...prefs,mode},estimate,boundary,entries);
+     if((boundary==='streak'||boundary==='periodic')&&choice.changed){
+      virtual.pending={turn:frame.turnId,epoch:frame.epoch,mode:choice.state.mode,scene:choice.state.scene};
+     }else virtual=choice.state;
     }
     const simulated=CacheLayoutV029.arrange(frame,mode==='history'?[]:virtual.scene);
-    const computed=CacheLayoutV029.serialize(cacheSceneDynamicV029({...simulated,currentState:prepared.base.currentState,depthRows:prepared.base.depthRows},mode==='history'?[]:virtual.scene,clone(chat)).messages);
+    const computed=CacheLayoutV029.serialize(cacheSceneDynamicV029({...simulated,currentState:prepared.base.currentState,depthRows:prepared.base.depthRows},mode==='history'?[]:virtual.scene,clone(chat),prepared.rendered).messages);
     const value=CacheLayoutV029.prefix(local.virtual[mode]?.last,computed);
     if(clock()>deadline)throw Error('timeout');
     record.alternatives[mode]={chars:value.chars,tokens:value.tokens,available:value.available,totalTokens:CacheLayoutV029.tokens(computed),activeMode:virtual.mode};

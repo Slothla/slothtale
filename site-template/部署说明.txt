@@ -1,4 +1,4 @@
-树懒物语 SlothTale v0.30.2 ｜ 自部署说明
+树懒物语 SlothTale v0.31.0 ｜ 自部署说明
 
 以下命令在包含 package.json 的站点目录运行。需要 Cloudflare 账号、已接入该账号的域名，以及受支持的 Node.js LTS 和 npm。本说明使用 chat.example.com 示例，操作时填入你自己的域名。
 

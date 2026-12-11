@@ -298,8 +298,16 @@ test('slash commands only delegate to the strict host executor; unknown commands
 test('official macro spelling and alias call the readonly host; toastr remains plain text', async () => {
   const f = fixture(); assert.equal(await f.api.substitudeMacros('{{char}}'), 'Lina');
   assert.equal(await f.api.substituteMacros('{{char}}'), 'Lina');
-  await f.api.toastr.success('<img src=x>', '合成提示');
-  assert.deepEqual(f.calls.find(c => c.method === 'toast').args, ['合成提示：<img src=x>']);
+  for (const level of ['info','success','warning','error']) {
+    await f.api.toastr[level]('<img src=x>', '合成提示');
+    const {args}=f.calls.filter(c=>c.method==='toast').at(-1);
+    assert.deepEqual(args,['\x1ftoast:'+level+'\x1f合成提示：<img src=x>']);
+  }
+  await f.api.toastr.warning('甲'.repeat(4000),'合成提示');
+  const {args}=f.calls.filter(c=>c.method==='toast').at(-1);
+  assert.equal(args.length,1);
+  assert.equal(args[0].length,1000);
+  assert.ok(args[0].startsWith('\x1ftoast:warning\x1f'));
   assert.equal((await f.api.getCharacter()).name, 'Lina');
   await assert.rejects(f.api.getCharacter('other'), expectCode('OTHER_CHARACTER_DENIED'));
 });

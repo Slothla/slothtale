@@ -190,7 +190,15 @@ async function prepareCompanionMemory(chat,{preview=false}={}) {
  if(packed?.selected?.some(item=>item.id.startsWith('open:'))) {
   const ids=new Set(packed.selected.map(item=>item.id));
   const catalog=catalogFor(chat,archive,currentCharacter);
-  librarianResults.set(chat,librarianPack(catalog.filter(item=>ids.has(item.id)),referenceSettings(currentCharacter).budget,chat));
+  const refreshed=librarianPack(catalog.filter(item=>ids.has(item.id)),referenceSettings(currentCharacter).budget,chat);
+  const foreign=packed.selected.filter(item=>item.id.startsWith('xchat:'));
+  if(foreign.length){
+   const sources=packed.excerptSources||[],picks=packed.excerptCheck?.recipe.chosen||[];
+   const emitted=new Set(picks.filter(p=>sources.some(s=>s.chatId===p.chatId&&p.ids.includes(s.id))).map(p=>p.id));
+   refreshed.selected.push(...foreign.filter(item=>emitted.has(item.id)));
+   Object.assign(refreshed,{excerpts:packed.excerpts,excerptSources:sources,excerptCheck:packed.excerptCheck,archiveQuoteCheck:packed.archiveQuoteCheck});
+  }
+  librarianResults.set(chat,refreshed);
  }
 }
 function companionAgentLine(kind,text,domains=[]) {

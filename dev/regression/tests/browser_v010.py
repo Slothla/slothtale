@@ -161,7 +161,10 @@ async def main():
             groups=page.locator('.ws-chat-group')
             assert await groups.count()==4
             assert 'Lina Hart' in await groups.first.inner_text()
-            await page.get_by_role('button',name='展开 Lina Hart 的对话',exact=True).click()
+            menu=groups.first.locator(':scope > .ws-row > .chat-row-actions')
+            await menu.locator('summary').click()
+            await menu.get_by_role('button',name='展开 Lina Hart 的对话',exact=True).click()
+            await menu.locator('summary').click()
             assert await groups.first.locator('.ws-sublist:visible .ws-subrow').count()==3
             await page.screenshot(path=str(REPORTS/'v010_chats_Lina.png'))
             search=page.get_by_role('searchbox')

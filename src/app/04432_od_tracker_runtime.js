@@ -402,8 +402,25 @@ async function migrateV08(){
  }
  await db.setMeta('migration:v0.8',{status:'backup-complete',at:iso(),hadData:!!hasOld});
 }
+async function migrationBackupKeysV030(){
+ const range=IDBKeyRange.bound('migrationBackup:','migrationBackup:\uffff');
+ return new Promise((resolve,reject)=>{
+  const request=db.db.transaction('meta','readonly').objectStore('meta').getAllKeys(range);
+  request.onsuccess=()=>resolve(request.result);
+  request.onerror=()=>reject(request.error);
+ });
+}
+async function refreshMigrationBackupV030(){
+ const button=$('downloadMigrationBackup');if(!button||!db)return;
+ button.hidden=true;
+ try{button.hidden=!(await migrationBackupKeysV030()).length;}catch{}
+}
 async function downloadV08Migration(){
- const data=await db.getMeta('migrationBackup:v0.8');if(!data)throw appError('这个浏览器没有 v0.8 升级前的旧数据。');downloadJSON(data,`SlothTale_升级到_v0.8_前备份_${day()}.json`);
+ const keys=await migrationBackupKeysV030();
+ const key=keys.includes('migrationBackup:v0.8')?'migrationBackup:v0.8':keys[0];
+ const data=key&&await db.getMeta(key);
+ if(!data)throw appError('这个浏览器没有 v0.8 升级前的旧数据。');
+ downloadJSON(data,`SlothTale_升级到_v0.8_前备份_${day()}.json`);
 }
 function bindV08(){
  $('homeODImport').onclick=openODImport;$('settingsODImport').onclick=openODImport;
@@ -432,6 +449,6 @@ function bindV08(){
   if(draft){RoleDraftC6.set(draft,'tracker.enabled',control.checked&&draft.base.tracker?.enabled===undefined&&!draft.pending.has('tracker')?undefined:control.checked);return;}
   if(RoleEditorsC6.active()||!trackerConfig())return;const enabled=$('trackerEnabled').checked;await roleWriteV027(currentCharacter.id,role=>{if(!role.tracker)return false;role.tracker.enabled=enabled;});renderTrackerHUD();showToast(currentCharacter.tracker.enabled?'追踪器已开启。':'追踪器已关闭。')});
  $('retryTracker').onclick=()=>runUI(retryTrackerState);$('personaOverride').onchange=()=>{$('chatPersonaFields').hidden=!$('personaOverride').checked};$('saveChatPersona').onclick=()=>runUI(saveChatPersona);
-/*@if:site*/ $('downloadMigrationBackup').onclick=()=>runUI(downloadV08Migration);/*@endif*/
+$('downloadMigrationBackup').onclick=()=>runUI(downloadV08Migration);
 }
 

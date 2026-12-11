@@ -2,8 +2,8 @@
 setlocal
 chcp 65001 >nul
 cd /d "%~dp0"
-title 树懒物语 SlothTale v0.30.2
-echo 正在打开 树懒物语 SlothTale v0.30.2，请稍等……
+title 树懒物语 SlothTale v0.31.0
+echo 正在打开 树懒物语 SlothTale v0.31.0，请稍等……
 if not exist "%SystemRoot%\System32\WindowsPowerShell\v1.0\powershell.exe" (
   echo 无法找到 Windows 自带的 PowerShell。请换到正常启用 PowerShell 的 Windows 电脑再启动。
   pause

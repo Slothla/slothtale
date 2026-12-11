@@ -1,7 +1,7 @@
 /* Pure cache planning contracts. All fixtures are synthetic Lina data. */
 'use strict';
 const test=require('node:test'),assert=require('node:assert/strict'),fs=require('node:fs'),path=require('node:path');
-const C=require('../../cache-layout-v029.js'),WI=require('../../tavern-worldbook-v027.js');
+const C=require('../../../src/cache/20036_layout_engine.js'),WI=require('../../tavern-worldbook-v027.js');
 const fixture=JSON.parse(fs.readFileSync(path.resolve(__dirname,'../测试卡/v029_synthetic/Lina_v029_large_worldbook_synthetic.json'),'utf8'));
 const entry=(id,index=0,extra={})=>({id,index,title:'Lina 合成资料 '+id,content:'合成背景 '+id,enabled:true,constant:false,position:1,group:[],probability:100,sticky:0,cooldown:0,delay:0,fingerprint:'version-one-'+id,...extra});
 const filled=rows=>rows.map(row=>({...row,text:row.text??'【'+row.title+'】\n'+row.source.content}));
@@ -37,11 +37,11 @@ test('classification is conservative and a persisted manual label overrides the 
  assert.equal(C.label({...entry('bg'),raw:{cacheClassV029:{kind:'conditional',source:'auxiliary'}}}).kind,'conditional');
 });
 
-test('all forbidden entry classes stay outside the scene, even after many hits',()=>{
+test('forbidden classes stay outside the scene even after many hits; eligible conditional rows follow their streak',()=>{
  const rows=[entry('plain'),entry('constant',1,{constant:true}),entry('depth',2,{position:4}),entry('group',3,{group:['mutually-exclusive']}),entry('chance',4,{probability:99}),entry('sticky',5,{sticky:1}),entry('cooldown',6,{cooldown:1}),entry('delay',7,{delay:1}),entry('conditional',8,{content:'当玩家说停止时，必须立即停止。'}),entry('disabled',9,{enabled:false})];
  let state=C.fresh();for(let i=0;i<10;i++)state=C.observe(state,rows,rows.map(r=>r.id),'turn-'+i,'synthetic-time');
- const selected=C.candidate(state,rows,rows,{mode:'worldbook'});assert.deepEqual(selected.map(row=>row.id),['plain']);
- assert.deepEqual(C.candidate(state,rows,rows,{mode:'hybrid'}).map(row=>row.id),['plain']);
+ const selected=C.candidate(state,rows,rows,{mode:'worldbook'});assert.deepEqual(selected.map(row=>row.id),['plain','conditional']);
+ assert.deepEqual(C.candidate(state,rows,rows,{mode:'hybrid'}).map(row=>row.id),['plain','conditional']);
 });
 
 test('K threshold is exact, with no mid-window promotion even on the fifth hit',()=>{
@@ -98,7 +98,7 @@ test('invalid scene snapshots leave at every allowed boundary even with unknown 
  const updates={conditional:{cacheClassV029:{kind:'conditional',source:'manual'}},depth:{position:4},group:{group:['one']},chance:{probability:50},sticky:{sticky:1},cooldown:{cooldown:1},delay:{delay:1},disabled:{enabled:false},constant:{constant:true},edited:{content:'合成修改内容',fingerprint:'version-two'}};
  const entries=rows.filter(row=>row.id!=='deleted').map(row=>({...row,...updates[row.id]}));
  const proposed=filled(C.candidate(state,entries,entries,{mode:'hybrid'})),before=JSON.stringify(state);
- assert.deepEqual(proposed.map(row=>row.id),['left','right','edited']);
+ assert.deepEqual(proposed.map(row=>row.id),['left','right','conditional','edited']);
  for(const boundary of ['new-chat','window-trim','manual'])for(const estimate of [{ok:false,reason:'缺少有效的模型缓存价格'},{ok:true,savings:-50},{ok:true,savings:20}]){
   const result=C.decide(state,proposed,{mode:'hybrid'},estimate,boundary,entries);
   assert.equal(result.changed,true,boundary);assert.equal(result.invalidated,11);
@@ -133,12 +133,14 @@ test('a title-only edit invalidates the displayed frozen text even though the le
  assert.equal(result.invalidated,1);assert.deepEqual(result.state.scene,[]);assert.equal(result.changed,true);
 });
 
-test('unknown model price and savings at or below threshold keep both current mode and scene',()=>{
+test('token-based estimates apply when prices are unavailable, and a saving must exceed the threshold',()=>{
  const state=C.fresh(),rows=filled(C.candidate(state,[entry('one')],[entry('one')],{mode:'worldbook'}));
  for(const savings of [-5,0,19.99,20])assert.equal(C.decide(state,rows,{mode:'worldbook',threshold:20},{ok:true,savings},'manual').changed,false);
  assert.equal(C.decide(state,rows,{mode:'worldbook'},{ok:false,reason:'unknown'},'new-chat').state.mode,'history');
  assert.equal(C.decide(state,rows,{mode:'worldbook'},{ok:true,savings:20.01},'manual').changed,true);
- assert.equal(C.compare([frame(0),frame(1)],[],rows,null).ok,false);
+ const tokenEstimate=C.compare([frame(0),frame(1)],[],rows,null);
+ assert.equal(tokenEstimate.ok,true);
+ assert.equal(tokenEstimate.basis,'tokens');
 });
 
 test('explicit one-click retreat restores original history-first request bytes without a price gate',()=>{
@@ -197,4 +199,19 @@ test('packed local samples round trip all message, boundary and trigger data wit
  const frames=[frame(0),frame(1)],before=JSON.stringify(frames),packed=C.pack(frames),restored=C.unpack(packed);
  assert.deepEqual(restored,frames);assert.equal(JSON.stringify(frames),before);assert(JSON.stringify(packed).length<before.length);
  assert.deepEqual(C.unpack({version:1,strings:['ok'],frames:[{$text:9}]}),[]);assert.deepEqual(C.unpack({version:2,frames:[],strings:[]}),[]);
+});
+
+test('连续触发的条件规则可进入场景，本轮未触发时不发送',()=>{
+ const row=entry('conditional',0,{cacheClassV029:{kind:'conditional',source:'manual'}});
+ let state=C.fresh('history');
+ for(let i=0;i<5;i++)state=C.observe(state,[row],['conditional'],'conditional-'+i,'time');
+ const active=filled(C.candidate(state,[row],[row],{mode:'hybrid',k:5}));
+ assert.deepEqual(active.map(value=>value.id),[row.id]);
+ const hit=frame(0),miss={...frame(1),triggered:[]};
+ hit.triggered=[{id:row.id,tail:active[0].text,prefix:active[0].text}];
+ const result=C.compare([hit,miss],[],active,undefined);
+ assert.ok(result.ok);
+ assert.equal(result.basis,'tokens');
+ assert.ok(Number.isFinite(result.savings));
+ assert.equal(result.change.input,C.tokens(C.serialize(C.arrange(miss,[]).messages)));
 });

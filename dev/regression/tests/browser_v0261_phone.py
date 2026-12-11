@@ -47,7 +47,10 @@ async def main():
         await act(page, 'go', 'chats')
         await expect(page.locator('#wsPage .ws-chat-group summary', has_text='批量设置对话标签')).to_be_hidden()
         await shot(page, 'chats_group_collapsed')
-        await page.locator('#wsPage .ws-chat-group .ws-row > button[aria-expanded]').first.click()
+        menu=page.locator('#wsPage .ws-chat-group > .ws-row > .chat-row-actions').first
+        await menu.locator('summary').click()
+        await menu.locator('button[aria-expanded="false"]').click()
+        await menu.locator('summary').click()
         await expect(page.locator('#wsPage .ws-chat-group summary', has_text='批量设置对话标签')).to_be_visible()
         assert max(await lines(page, '#wsPage .ws-subrow .ws-row-main')) <= 3  # title + preview, not one word per line
         await shot(page, 'chats_group_expanded')

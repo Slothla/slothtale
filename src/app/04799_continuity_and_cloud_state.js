@@ -27,9 +27,83 @@ function preparedCovers(chat,startId){
  const prepared=preparedMemory(chat);
  return !!prepared&&ContextWindow.coverage({...chat,memory:{...chat.memory,throughId:prepared.throughId}},startId).covered;
 }
+function companionWindowConfig(chat) {
+ return JSON.stringify([currentCharacter?.id,currentCharacter?.referenceSettings,ContextWindow.limits(state.settings),
+  tavernWorldModeV025(currentCharacter,chat),dayDraftDate(),Intl.DateTimeFormat().resolvedOptions().timeZone]);
+}
+// Only the optional boundary is patched. Read and compare the live records inside
+// the same transaction so a concurrent edit cannot be overwritten by a stale chat.
+async function commitCompanionWindow(chat,next,archive,valid,signal) {
+ return queueWrite(()=>new Promise((resolve,reject)=>{
+  const tx=db.db.transaction(['chats','characters','meta'],'readwrite');
+  const chats=tx.objectStore('chats'),source=chats.get(chat.id),role=tx.objectStore('characters').get(chat.characterId);
+  const proof=tx.objectStore('meta').get('companion:'+chat.characterId);
+  let patched=false;
+  proof.onsuccess=()=>{
+   const stored=source.result;
+   if(!valid()||signal?.aborted||!stored||stored.characterId!==chat.characterId||
+    JSON.stringify(stored.messages)!==JSON.stringify(chat.messages)||
+    JSON.stringify(role.result?.referenceSettings)!==JSON.stringify(currentCharacter.referenceSettings)||
+    JSON.stringify(proof.result?.value??null)!==archive)return;
+   if(next)stored.companionWindowState=next;else delete stored.companionWindowState;
+   chats.put(stored);patched=true;
+  };
+  tx.oncomplete=()=>resolve(patched);
+  tx.onabort=()=>reject(tx.error||Error('窗口保存失败'));
+ }));
+}
+async function prepareCompanionWindow(chat,{preserve=false,preview=false,signal,skipRetrieval=false,boundary}={}) {
+ if(!boundedCompanionWindow(chat))return;
+ const full=()=>companionWindowTurns.set(chat,{startId:null});
+ full();
+ const previous=boundary||((chat.companionWindowState?.chatId===chat.id)?chat.companionWindowState:null);
+ const rounds=ContextWindow.rounds(chat),limits=ContextWindow.limits(state.settings);
+ if(!previous&&rounds.length<=limits.ceiling){
+  companionWindowTurns.set(chat,{startId:chat.contextWindow?.startId||null});
+  return;
+ }
+ if(!previous&&preserve)return;
+ const config=companionWindowConfig(chat),history=JSON.stringify(chat.messages),kind=companionChatKind(chat);
+ const valid=()=>!signal?.aborted&&boundedCompanionWindow(chat)&&config===companionWindowConfig(chat)&&
+  history===JSON.stringify(chat.messages)&&kind===companionChatKind(chat);
+ try{
+  const archive=await db.getMeta('companion:'+chat.characterId),snapshot=JSON.stringify(archive??null);
+  const settings=archive?.settings?.assembly;
+  const retrieve=!skipRetrieval&&!(companionAssemblySettingsSafe(settings)&&settings.off?.includes('librarian'))&&
+   tavernWorldModeV025(currentCharacter,chat)!=='tavern';
+  let startId=null;
+  if(retrieve&&rounds.length>limits.ceiling){
+   const covered=await companionWindowCovered(chat,archive,referenceSettings(currentCharacter));
+   if(!valid())return;
+   const target=boundary?{...chat,companionWindowState:boundary}:chat;
+   startId=ContextWindow.companionPlan(target,state.settings,covered,preserve);
+  }
+  if(!valid())return;
+  if(startId){
+   // A preview adds a pending user and a continuation may stage the last reply.
+   // Only the omitted prefix needs to match the currently stored conversation.
+   const [stored,role]=await Promise.all([db.getChat(chat.id),db.getCharacter(chat.characterId)]);
+   if(!stored||stored.characterId!==chat.characterId||companionChatKind(stored)!==kind||
+    companionWindowMode(role)!=='bounded'||
+    referenceSettings(role||{}).dayDraft!==referenceSettings(currentCharacter).dayDraft)return;
+   const prefix=c=>{const index=c.messages.findIndex(m=>m.id===startId);return index<0?null:JSON.stringify(c.messages.slice(0,index));};
+   if(prefix(stored)!==prefix(chat))return;
+  }
+  if(JSON.stringify((await db.getMeta('companion:'+chat.characterId))??null)!==snapshot||!valid())return;
+  const next=startId?{chatId:chat.id,startId}:null;
+  if(!preview&&chat===currentChat&&(previous?.startId||null)!==startId){
+   if(!await commitCompanionWindow(chat,next,snapshot,valid,signal)||!valid())return;
+   if(next)chat.companionWindowState=next;else delete chat.companionWindowState;
+  }
+  companionWindowTurns.set(chat,{startId,archive:snapshot});
+ }catch(error){full();if(signal?.aborted)throw signal.reason||error;}
+}
 async function ensureContextWindow(chat,{preserve=false}={}){
  repairMemory(chat);
- if(chat.companion)return ContextWindow.info(chat,state.settings);
+ if(chat.companion){
+  if(boundedCompanionWindow(chat))await prepareCompanionWindow(chat,{preserve:preserve||!!chat.messages.at(-1)?.undelivered,signal:activeRequest?.signal});
+  return ContextWindow.info(chat,state.settings);
+ }
  const plan=ContextWindow.plan(chat,state.settings,{preserve});
  if(preserve){
   // Reroll and continuation must reuse the exact existing boundary. A legacy
@@ -59,6 +133,7 @@ async function ensureContextWindow(chat,{preserve=false}={}){
 function repairContextWindow(chat,affectedIndex){
  // Edits and deletions are reversible local operations; no network request is
  // needed here. A missing summary keeps more original text until next send.
+ if(chat.companion)companionWindowTurns.delete(chat);
  chat.contextWindow=ContextWindow.invalidate(chat,affectedIndex);
  const plan=ContextWindow.plan(chat,state.settings);
  if(plan.canCommit)chat.contextWindow={startId:plan.startId};

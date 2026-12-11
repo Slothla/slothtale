@@ -117,7 +117,8 @@ async def create_companion(page,device):
     if device:await shot(page,device,'mode')
     await page.locator('#mzChoice[open]').get_by_role('button',name='长期陪伴',exact=True).click()
     if at_least(await page.title(),'v0.23.0'):
-        await expect(page.get_by_label('认识日期',exact=False)).to_be_visible()
+        date_switch = page.get_by_role('switch', name='记录认识日期')
+        await expect(date_switch.or_(page.locator('input[type=date]:visible'))).to_be_visible()
     else:
         await expect(page.get_by_role('button',name='保存陪伴设置')).to_be_visible()
     await expect(page.get_by_role('button',name='骰子与世界',exact=True)).to_have_count(0)

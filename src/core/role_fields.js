@@ -16,7 +16,7 @@ const RoleFieldsC1=(()=>{
  groups('F04','卡文',data,'description personality mes_example creator_notes system_prompt post_history_instructions');
  groups('F05','场景与开场白',data,'scenario first_mes alternate_greetings');groups('F05','开场白语言',ext,'mizuki_greeting_languages');
  groups('F06','补充与形象','','supplement avatar voiceSamples');groups('F06','补充',pack,'supplement');
- groups('F07','检索设置','referenceSettings','mode budget excerptBudget timeout chapterEvery');
+ groups('F07','检索设置','referenceSettings','mode budget excerptBudget timeout chapterEvery companionWindow dayDraft crossChat review reviewPrefilter reviewFix dayDraftTuning');
  groups('F08','追踪器','tracker','definition enabled');groups('F08','追踪器',pack+'.tracker','definition enabled');groups('F08','追踪器定义',odm,'tracker');
  groups('F09','世界表',ext,'mizuki_world');groups('F10','资料库','','lore worldBookImports');groups('F10','资料库',pack,'lore');groups('F10','世界书',data,'character_book');
  groups('F11','兼容内容',ext,'regex_scripts depth_prompt tavern_helper TavernHelper_scripts');groups('F11','快捷回复','','quickReplies');groups('F11','快捷回复',pack,'quickReplies');
@@ -36,7 +36,7 @@ const RoleFieldsC1=(()=>{
   local('F26','共享运行域','authorization',root,'sharedRealmV028');
  }
  local('F17','显示偏好','local','','hideOdGreetingTitle statusSidebarCollapsedV028 cacheImportV029');
- local('F18','本机脚本与插件选择','local','','scriptControlsV026.disabledScripts scriptPluginsV026');
+ local('F18','本机脚本与插件选择','local','','scriptControlsV026.disabledScripts scriptPluginsV026 scriptToastModeV030');
  local('F19','版本与运行状态','metadata','','tracker.revision photoReferenceStamp companionFieldStamps cardVersion updatedAt');
  local('F19','版本与运行状态','metadata',pack+'.tracker','revision');
  local('F20','身份与管理','metadata','','id builtIn cardEdited createdAt sourceId cloudSource copyOfV028 cardImportReport versionSource roleArchived appearanceSharingV027');
@@ -343,8 +343,12 @@ const RoleFieldsC1=(()=>{
    if(field.id==='F07'&&cell.present){
     const key=field.parts.at(-1),v=cell.value;
     const limits={budget:[500,16000],excerptBudget:[1,16000],timeout:[1,30],chapterEvery:[5,200]};
-    const valid=key==='mode'?['keyword','standard','detailed'].includes(v):
-     Number.isInteger(v)&&v>=limits[key][0]&&v<=limits[key][1];
+    let valid;
+    if(key==='mode')valid=['keyword','standard','detailed'].includes(v);
+    else if(Object.hasOwn(limits,key))valid=Number.isInteger(v)&&v>=limits[key][0]&&v<=limits[key][1];
+    else{
+     try{validateRoleReference(key,v,out);valid=true;}catch{valid=false;}
+    }
     if(!valid){add('settings','检索设置需要核对：'+key);continue;}
    }
    if(field.id==='F10'&&cell.present&&old.present)cell.value=cacheEntries(cell.value,old.value);

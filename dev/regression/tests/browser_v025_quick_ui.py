@@ -155,7 +155,7 @@ async def desktop(server,checks):
 
     # Import the real synthetic ST export using the actual file chooser and save.
     await act(page,'go','character/'+role_id)
-    if await page.locator('#wsPage .ws-role-header .ws-role-more').count():
+    if await page.locator('#wsPage .ws-role-header .ws-role-more').count() or await page.locator('#wsPage .ws-tabs').get_by_role('button',name='酒馆兼容',exact=True).count():
         await act(page,'go','character/'+role_id+'/compat')
     else:
         await page.get_by_role('button',name='角色卡',exact=True).click()

@@ -19,6 +19,7 @@ BRIDGE=r'''
 Object.assign(v016,{
  cacheImport029:async(raw)=>{
   state.settings.provider='custom';state.settings.auxModel='';state.settings.openRouterMetadataV029=false;
+  state.settings.costlyRequestThresholdV030=0;
   state.settings.profiles.custom={id:'custom',baseUrl:'https://cache-synthetic.invalid/v1',model:'fixture/cache-v029',apiFlavor:'generic',rememberKey:false};
   liveKeys.set(secretId(profile()),'sk-offline-test-not-a-real-key');
   state.settings.cachePricesV029={[cachePriceKeyV029()]:{input:1,read:.1,write:1}};

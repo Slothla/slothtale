@@ -2,8 +2,39 @@ function tavernWorldBudgetV027(c=currentCharacter){
  const value=Number(tavernPrefsV025(c).worldBudgetChars);
  return Number.isInteger(value)&&value>=0&&value<=2000000&&tavernPrefsV025(c).worldBudgetChars!=null?value:tavernDefaultWorldBudgetV027;
 }
+function renderWorldBudgetAdjustmentV030(parent,item,role=currentCharacter){
+ if(!item||!Number.isFinite(item.demand))return;
+ if(item.demand>2000000){wsEl(parent,'p','常驻条目超过世界书预算上限，需要精简条目。','help');return;}
+ if(!role||!Number.isSafeInteger(item.suggested)||item.suggested<=item.budget)return;
+ const target=item.suggested,label=target.toLocaleString('en-US')+' 字';
+ wsEl(parent,'p','建议把预算调到 '+label+'。','help');
+ wsButton(parent,'一键调整到 '+label,async()=>{
+  if(!idle())return;
+  const chat=currentChat;
+  await tavernSaveRoleV025(role,latest=>{
+   if(tavernWorldBudgetV027(latest)<target)latest.tavern={...tavernPrefsV025(latest),worldBudgetChars:target};
+  });
+  if(chat&&chat===currentChat&&chat.characterId===role.id){
+   const world=tavernWorldTurnV025(chat);
+   renderDiagnosticsV028(chat,[...(world?.warnings||[]),...regexDiagnosticRowsV0301(chat,currentCharacter)]);
+  }
+ });
+}
+function importWorldBudgetNoticeV030(role){
+ if(tavernWorldModeV025(role,null)!=='tavern')return;
+ const budget=tavernWorldBudgetV027(role);
+ const world=TavernWorldbookV025.evaluate({entries:tavernWorldEntriesV025(role),reportConstantBudget:true,maxChars:budget,constantMaxChars:budget});
+ const warning=world.warnings.find(row=>row.code==='constant_budget_overflow');
+ if(!warning)return;
+ const host=document.createElement('section');host.className='banner warning';host.setAttribute('role','status');
+ wsEl(host,'p','导入完成：常驻世界书超过当前预算。');
+ renderWorldBudgetAdjustmentV030(host,warning,role);
+ $('wsPage').prepend(host);
+}
 function tavernShowWorldBudgetV027(body,world){
- for(const item of world?.warnings||[])if(item.code==='constant_budget_overflow')wsEl(body,'p',item.message,'help');
+ for(const item of world?.warnings||[])if(item.code==='constant_budget_overflow'){
+  wsEl(body,'p',item.message,'help');renderWorldBudgetAdjustmentV030(body,item);
+ }
  if(!world?.budgetDropped?.length&&!world?.templateSkipped?.length)return;
  const detail=wsEl(body,'details',null,'advanced');
  wsEl(detail,'summary','世界书未发送条目');

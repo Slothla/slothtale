@@ -159,6 +159,27 @@
     if(quantifiers>20||alternations>32)return {error:'unsafe_pattern',message:'正则分支或重复数量过多，已跳过。'};
     return null;
   }
+  // Recognize a bounded leading character sequence before one whitespace
+  // repeat. Count overlapping starts before admitting this shape on the UI thread.
+  function keywordGuard(pattern,text,reason) {
+    if(reason?.error!=='work_limit'||pattern.flags.includes('v'))return reason;
+    const fixed=String.raw`(?:\[[^\]\\]+\]|\\[dDwW]|[^\[\]\\().*+?{}|^$])`;
+    const group=String.raw`\(\?:${fixed}+(?:\|${fixed}+)*\)`;
+    const shape=new RegExp(String.raw`^((?:${fixed})*(?:${group}(?:${fixed})*)?)\\s[+*]${fixed}+(?:\\b)?$`).exec(pattern.source);
+    if(!shape?.[1]||shape[1].length>128)return reason;
+    try{
+      const finder=new RegExp(shape[1],'g'+pattern.flags.replace(/[^iu]/g,''));
+      const branches=shape[1].split('|').length;
+      const workPerStart=(text.length+1)*pattern.source.length*branches;
+      let work=text.length,match;
+      while((match=finder.exec(text))!==null){
+        work+=workPerStart;
+        if(work>LIMITS.syncWork)return reason;
+        finder.lastIndex=match.index+(finder.unicode&&text.codePointAt(match.index)>65535?2:1);
+      }
+      return null;
+    }catch{return reason;}
+  }
   function matchesMode(script,ctx) {
     if(script.disabled||!script.findRegex||!script.placement.includes(Number(ctx.placement)))return false;
     const mode=ctx.mode||'archive';

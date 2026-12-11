@@ -402,8 +402,12 @@ function wsChatRow(parent,c){
  const row=wsEl(parent,'div',null,'ws-row ws-subrow');const title=wsButton(row,(c.forkedFrom?'→ ':'')+(c.sourceTranscript?'导入原文 · '+c.title:c.companion&&!c.titleSet?companionChatTitle(c.createdAt):c.title||'未命名对话'),()=>wsGo('chat/'+encodeURIComponent(c.id)),'ws-row-main');
  wsEl(title,'small',c.preview||'');wsEl(row,'time',fmtWhen(c.lastAt||c.updatedAt));
  renderCompanionKindSelect(row,c);
- SlothCloud.renderChatStorage(row,c,'row');
- renderChatRowActions(row,c);SlothCloud.renderMissingChatAction(row,c);
+ const desktopExtras=wsEl(row,'div',null,'ws-desktop-action-v030 ws-storage-v030');
+ SlothCloud.renderChatStorage(desktopExtras,c,'row');
+ renderChatRowActions(row,c,menu=>{
+  SlothCloud.renderChatStorage(menu,c,'mobile');SlothCloud.renderMissingChatAction(menu,c);
+ });
+ SlothCloud.renderMissingChatAction(row,c,'desktop');
 }
 function wsGroups(target,all){
  target.replaceChildren();
@@ -421,18 +425,35 @@ function wsGroups(target,all){
   const entry=wsEl(target,'article',null,'ws-chat-group'),row=wsEl(entry,'div',null,'ws-row');
   const pick=wsButton(row,'',()=>wsGo('chat/'+encodeURIComponent(list[0].id)),'ws-row-main ws-identity');
   avatarInto(wsEl(pick,'span',null,'avatar'),role);const label=wsEl(pick,'span');
-  if(role)roleSourceBadgeV028(label,role);
+  if(role){const source=roleSourceBadgeV028(label,role);source.title=source.textContent;}
   wsEl(label,'strong',name);wsEl(label,'small',list[0].preview||list[0].title);
   wsEl(row,'time',fmtWhen(list[0].lastAt||list[0].updatedAt));
   const items=wsEl(entry,'div',null,'ws-sublist');
+  const first=list[0],showExtra=menu=>SlothCloud.renderMissingChatAction(menu,first);
   if(list.length>1){
    items.hidden=!wsExpanded.has(id);
-   const toggle=wsEl(row,'button','▾ '+list.length);toggle.type='button';toggle.setAttribute('aria-label','展开 '+name+' 的对话');
-   toggle.setAttribute('aria-expanded',String(!items.hidden));
-   toggle.onclick=()=>{items.hidden=!items.hidden;toggle.setAttribute('aria-expanded',String(!items.hidden));if(items.hidden)wsExpanded.delete(id);else wsExpanded.add(id)};
+   const toggles=[];
+   const addToggle=(host,text,klass)=>{
+    const toggle=wsEl(host,'button',text,klass);toggle.type='button';
+    toggle.setAttribute('aria-label','展开 '+name+' 的对话');
+    toggle.setAttribute('aria-expanded',String(!items.hidden));
+    toggle.onclick=()=>{
+     items.hidden=!items.hidden;
+     for(const button of toggles)button.setAttribute('aria-expanded',String(!items.hidden));
+     if(items.hidden)wsExpanded.delete(id);else wsExpanded.add(id);
+    };
+    toggles.push(toggle);
+   };
+   addToggle(row,'▾ '+list.length,'ws-desktop-action-v030');
+   renderChatRowActions(row,first,menu=>{addToggle(menu,'展开或收起 '+list.length+' 段对话');showExtra(menu);},true);
    for(const c of list)wsChatRow(items,c);
-  }else{renderCompanionKindSelect(row,list[0]);renderChatRowActions(row,list[0]);SlothCloud.renderChatStorage(row,list[0],'group');}
-  SlothCloud.renderMissingChatAction(row,list[0]);
+  }else{
+   renderCompanionKindSelect(row,first);
+   renderChatRowActions(row,first,menu=>{SlothCloud.renderChatStorage(menu,first,'mobile');showExtra(menu);});
+   const desktopExtras=wsEl(row,'div',null,'ws-desktop-action-v030 ws-storage-v030');
+   SlothCloud.renderChatStorage(desktopExtras,first,'group');
+  }
+  SlothCloud.renderMissingChatAction(row,first,'desktop');
   renderCompanionBatch(items,list);
  }
  renderRemovedRoleChats(target,removed);
@@ -491,14 +512,21 @@ function wsRoleGrid(target,all){
   const main=wsButton(item,'',()=>wsGo('character/'+encodeURIComponent(c.id)),'ws-card-main');
   avatarInto(wsEl(main,'span',null,'avatar'),c);wsEl(main,'strong',c.displayName||c.name);wsEl(main,'small',c.mode==='companion'?'长期陪伴':'故事 / 角色扮演','ws-mode-badge');roleIntro(main,c.intro);wsEl(main,'small',(counts.get(c.id)||0)+' 段对话');
   SlothCloud.renderRoleStorageBadge(main,c,'grid');
-  roleSourceBadgeV028(main,c);
-  SlothCloud.renderRoleStorageBadge(main,c,'origin');
+  const origin=roleOriginV028(c);
+  if(origin.kind!=='local'){
+   const badge=roleSourceBadgeV028(main,c);
+   if(origin.kind==='published')badge.textContent='我发布的 · 第 '+origin.revision+' 版';
+   
+  }
   wsButton(item,'开始新对话',()=>wsNewChat(c.id),'role-start');wsRoleActions(item,c);
  }
  SlothCloud.appendRemoteRoleStubs(target);
  if(!target.children.length)wsEl(target,'p','没有符合条件的角色。','help');
 }
-async function wsSelectRoleAfterImport(id,message='导入完成'){await wsGo('character/'+encodeURIComponent(id));showToast(message)}
+async function wsSelectRoleAfterImport(id,message='导入完成'){
+ await wsGo('character/'+encodeURIComponent(id));showToast(message);
+ if(currentCharacter?.id===id)importWorldBudgetNoticeV030(currentCharacter);
+}
 function wsStartOD(target=null,purpose=''){roleImportTarget=target;nextImportPurpose=purpose;openODImport()}
 function wsStartV2(target=null,purpose=''){roleImportTarget=target;nextImportPurpose=purpose;$('characterFile').click()}
 async function withRoleLifecycleV035(id,task){
@@ -561,9 +589,12 @@ async function wsRolePage(root,c,tab,all,draft=null){
  if((key==='tools'||key==='tracker')&&c.mode==='companion')continue;
   const b=wsButton(tabs,key==='card'&&c.mode==='companion'?'基础人设':label,()=>wsGo(base+(key==='overview'?'':'/'+key)));if(key===tab)b.setAttribute('aria-current','page');
  }
- const compatMore=wsEl(top,'details',null,'ws-role-more');
- wsEl(compatMore,'summary','更多');
- wsButton(compatMore,'酒馆兼容',()=>wsGo(tavernRolePathV027(c)));
+ // Hotfix 0.31: the compat entry only lives here when the 酒馆兼容 tab below is hidden; otherwise 更多 would just duplicate it.
+ if(!tavernRoleVisibleV027(c)){
+  const compatMore=wsEl(top,'details',null,'ws-role-more');
+  wsEl(compatMore,'summary','更多');
+  wsButton(compatMore,'酒馆兼容',()=>wsGo(tavernRolePathV027(c)));
+ }
  const body=wsEl(root,'section',null,'ws-role-body');
  wsEl(body,'p',roleTabs.find(row=>row[0]===tab)?.[2]||ROLE_TABS[0][2],'help');
  if(c.cardImportReport&&(tab==='overview'||tab==='transfer'))wsButton(body,'查看酒馆卡导入报告',()=>showCardImportReportV024(c.cardImportReport,c));
@@ -607,18 +638,8 @@ async function wsRolePage(root,c,tab,all,draft=null){
   for(const chat of chats)wsChatRow(body,chat);
  }
 }
-// P9-B10：设置里“备份与恢复”的红色按钮移的是最近打开的那段对话。按钮上写明是哪个角色的哪段对话；没有这样的对话时不显示。
-function settingsArchiveLabelV030(){
- const button=$('deleteChat');if(!button)return;
- const chat=currentChat&&!isDraft(currentChat)?currentChat:null;button.hidden=!chat;
- if(!chat){button.textContent='移入回收站';return}
- const short=(text,max)=>{const all=Array.from(safe(text).trim());return all.length>max?all.slice(0,max).join('')+'…':all.join('')};
- const role=characters.find(c=>c.id===chat.characterId),name=short(role?.displayName||role?.name||'',16),title=short(chat.title||'未命名对话',20);
- button.textContent='把对话「'+(name?name+' · ':'')+title+'」移入回收站';
-}
 async function wsSettings(){
  renderSettings();settingsGroupsV024();$('settingsError').hidden=true;refreshStorageInfo().catch(()=>{});
- settingsArchiveLabelV030();
  SlothCloud.renderWorkspaceSettings($('wsSiteSettings'));
  document.querySelectorAll('.settings-return-v030').forEach(button=>button.remove());
  if(settingsReturnChatV030&&currentChat?.id===settingsReturnChatV030){const id=settingsReturnChatV030;$('wsSettingsPage').prepend(wsButton($('wsSettingsPage'),'← 回到刚才的对话',()=>wsGo('chat/'+encodeURIComponent(id)),'assembly-return settings-return-v030'))}
@@ -695,14 +716,19 @@ async function wsInit(){
  $('sourceContinue').onclick=()=>runUI(continueCompanionChat);
  SlothCloud.bindCapacityAction($('cloudCapacityAction'));
  $('sourceNewChat').onclick=()=>runUI(()=>wsNewChat(currentChat.characterId));
- options.append($('memoryPanel'),$('personaOverride').closest('label'),$('chatPersonaFields'),$('saveChatPersona'),$('exportOne'),$('exportJsonl'));
+ options.append($('memoryPanel'),$('personaOverride').closest('label'),$('chatPersonaFields'),$('saveChatPersona'));
+ // Hotfix 0.31: per-chat downloads live only in this chat's menu (Settings keeps the global backups), with their
+ // original IDs, at the visible top level instead of inside 更多 · 调试与高级.
+ const chatExportOne=$('exportOne'),chatExportJsonl=$('exportJsonl');
  splitChatMenuV024(options);
+ const more=options.querySelector('.menu-more-v024');
+ more.before(chatExportOne,chatExportJsonl,without);
  $('chatWorldBody').prepend($('worldOptions'));
  $('wsParking').append($('characterPanel'));
  for(const id of ['characterIntro','importCharacter','settingsODImport','odCharacterFields','setAvatar','exportCard','exportODOriginal','exportODCurrent']){
   const el=$(id);(id==='characterIntro'?el.closest('label'):el).hidden=true;
  }
- $('wsOptionsOpen').onclick=()=>{$('wsCompanionPreview').hidden=!currentChat?.companion||!!currentChat?.sourceTranscript;$('wsContinueCompanion').hidden=!currentChat?.companion||isDraft(currentChat);renderCompanionChatKindOptions();$('wsChatOptions').querySelector('.menu-more-v024').open=false;$('wsChatOptions').showModal();$('rpChaptersOpen').hidden=isDraft(currentChat)||!!currentChat.companion||!!currentChat.sourceTranscript;renderMemory();renderPersona();$('chatWorldOpen').hidden=!worldTable()||isDraft(currentChat)||currentChat.sourceTranscript;for(const id of ['wsChatFork','exportOne','exportJsonl','memoryPanel','cacheBreakdownOpen'])$(id).hidden=isDraft(currentChat)||(id==='memoryPanel'&&!!currentChat.companion)||(id==='wsChatFork'&&!!currentChat.sourceTranscript)};
+ $('wsOptionsOpen').onclick=()=>{$('wsCompanionPreview').hidden=!currentChat?.companion||!!currentChat?.sourceTranscript;$('wsContinueCompanion').hidden=!currentChat?.companion||isDraft(currentChat);renderCompanionChatKindOptions();$('wsChatOptions').querySelector('.menu-more-v024').open=false;$('wsChatOptions').showModal();$('rpChaptersOpen').hidden=isDraft(currentChat)||!!currentChat.companion||!!currentChat.sourceTranscript;renderMemory();renderPersona();$('chatWorldOpen').hidden=!worldTable()||isDraft(currentChat)||currentChat.sourceTranscript;chatExportOne.hidden=chatExportJsonl.hidden=isDraft(currentChat);for(const id of ['wsChatFork','memoryPanel','cacheBreakdownOpen'])$(id).hidden=isDraft(currentChat)||(id==='memoryPanel'&&!!currentChat.companion)||(id==='wsChatFork'&&!!currentChat.sourceTranscript)};
  $('wsChatOptions').addEventListener('close',()=>{if(memoTimer||summaryTimer)flushEdits().catch(showError)});
  $('chatWorldOpen').onclick=()=>runUI(showChatWorld);
  $('wsChatBack').onclick=()=>runUI(()=>wsGo('chats'));

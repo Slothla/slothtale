@@ -218,6 +218,12 @@
       "transform": "project"
     },
     {
+      "source": "src/shell/style_v030_ui_batch.html",
+      "target": "src/shell/style_v030_ui_batch.html",
+      "reason": "客户端源码片段",
+      "transform": "project"
+    },
+    {
       "source": "src/data/00898_built_in_card.html",
       "target": "src/data/00898_built_in_card.html",
       "reason": "客户端或站点 Worker 的源码；去除维护者专用分支",
@@ -920,6 +926,12 @@
       "transform": "project"
     },
     {
+      "source": "src/tavern/worldbook/worldbook_regex_worker.js",
+      "target": "src/tavern/worldbook/worldbook_regex_worker.js",
+      "reason": "客户端源码片段",
+      "transform": "project"
+    },
+    {
       "source": "src/ui/21108_status_and_reference_images.js",
       "target": "src/ui/21108_status_and_reference_images.js",
       "reason": "客户端或站点 Worker 的源码；去除维护者专用分支",
@@ -929,6 +941,24 @@
       "source": "src/scripts/21262_mirror_coalescing.js",
       "target": "src/scripts/21262_mirror_coalescing.js",
       "reason": "客户端或站点 Worker 的源码；去除维护者专用分支",
+      "transform": "project"
+    },
+    {
+      "source": "src/scripts/script_toast_preferences.js",
+      "target": "src/scripts/script_toast_preferences.js",
+      "reason": "客户端源码片段",
+      "transform": "project"
+    },
+    {
+      "source": "src/attachments/web_search_preferences.js",
+      "target": "src/attachments/web_search_preferences.js",
+      "reason": "客户端源码片段",
+      "transform": "project"
+    },
+    {
+      "source": "src/cache/cost_reminder.js",
+      "target": "src/cache/cost_reminder.js",
+      "reason": "客户端源码片段",
       "transform": "project"
     },
     {
@@ -1409,7 +1439,7 @@
       "target": "dev/cloud-tests/github-browser.py",
       "reason": "公开测试输入适配：默认页面和截图目录改为公开构建路径；断言不变",
       "upstream": "dev/cloud-tests/github-browser.py",
-      "upstream_sha256": "cc212b567e03f6ba63151ceb322fd475905bbf431fd8b13f2152152ba7219db9"
+      "upstream_sha256": "c7cc155cbf967a61588990d7461d4578395e84a35c2fe528aac6149317c6deb2"
     },
     {
       "source": "packaging/open/dev/regression/tests/actors-core.test.cjs",
@@ -2030,7 +2060,7 @@
       "target": "dev/regression/tests/browser_common.py",
       "reason": "公开测试输入适配；保留用例断言及合成资料",
       "upstream": "dev/regression/tests/browser_common.py",
-      "upstream_sha256": "0d69917c981ec6894e90448a8efa1e5e2c24acabd52d04bf8cb92fcdbfd6e21b"
+      "upstream_sha256": "55611b1a0bbb3ccfdeb6dca18e2cb8fd78367e44a95a294cf66cb100f0fa1240"
     },
     {
       "source": "dev/regression/tests/browser_t2.py",
@@ -2074,7 +2104,7 @@
       "target": "dev/regression/tests/browser_v016.py",
       "reason": "浏览器套件及其实际引用的辅助函数",
       "upstream": "dev/regression/tests/browser_v016.py",
-      "upstream_sha256": "1d9c0179eb09746f74cdd9cd3de8f130586985a91a2b981a7daf3514c18ceae2"
+      "upstream_sha256": "c63ca20192ba3154238a6f4df2b1e4d82ea4eb605c87d67b92b4404d36a13816"
     },
     {
       "source": "packaging/open/dev/regression/tests/browser_actors.py",
@@ -2288,11 +2318,16 @@
       "upstream_sha256": "72643b49af1ed33292c5f216bbe129a65b24b3773d6d335941bbd163ce42064d"
     },
     {
+      "source": "dev/regression/tests/browser_launcher_process.py",
+      "target": "dev/regression/tests/browser_launcher_process.py",
+      "reason": "公开测试输入适配；保留用例断言及合成资料"
+    },
+    {
       "source": "packaging/open/dev/regression/tests/browser_v030_launcher.py",
       "target": "dev/regression/tests/browser_v030_launcher.py",
       "reason": "公开测试输入适配；保留用例断言及合成资料",
       "upstream": "dev/regression/tests/browser_v030_launcher.py",
-      "upstream_sha256": "bd7f63d8780adfa79f668d5edc35ff8dd4745b96f95a556a4f11d1a056015039"
+      "upstream_sha256": "67d43bd184c5f9dbee39fab08629af1c43ea1844745e3d0a490c42320e3e7cca"
     },
     {
       "source": "packaging/open/dev/regression/tests/browser_v030_o5_refusal_ask.py",
@@ -2306,7 +2341,7 @@
       "target": "dev/regression/tests/browser_v030_o1_builtin.py",
       "reason": "公开测试输入适配；保留用例断言及合成资料",
       "upstream": "dev/regression/tests/browser_v030_o1_builtin.py",
-      "upstream_sha256": "6e63ecd4837dfc0bc5e0eb465f3c7acc61af3f15ebada3c8deea85a1af1b424b"
+      "upstream_sha256": "6f9ff76567e6e4c15eebc34d235aa9b339619fe7c9b16a09c0c742793185344d"
     },
     {
       "source": "packaging/open/dev/regression/tests/browser_v030_local.py",

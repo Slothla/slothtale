@@ -17,6 +17,7 @@ EXTRA=CACHE_BRIDGE+MVU_BRIDGE+r'''
 Object.assign(v016,{
  appearanceWrite028:async(source)=>{await roleWriteV027(currentCharacter.id,role=>{role.photoAppearance={description:'',style:'',references:[]};role.supplement='synthetic '+source;},source);return db.getCharacter(currentCharacter.id);},
  appearanceLogs028:()=>db.getMeta(MizukiAppearanceGuardV028.key),
+ localBuild028:()=>typeof mzMe==='undefined',
  diagnostics028:rows=>renderDiagnosticsV028(currentChat,rows),
  sameDiagnostics028:()=>renderDiagnosticsV028(currentChat,[{code:'budget',id:1,message:'未选入：合成灯塔'},{code:'regex_timeout',id:2,message:'合成正则被跳过'}]),
  showAppearanceLog028:showAppearanceLogV028,
@@ -120,9 +121,16 @@ async def main():
             await expect(page.locator('.status-shell-v028:not([hidden])')).to_have_count(0)
             checks.append('F images and 320-message asynchronous bottom pin; user scroll releases; G latest-only desktop/mobile status and plain-card absence')
             await open_settings(page)
-            await expect(page.locator('.settings-group-v028')).to_have_count(4)
-            for title in ['基础设置','高级设置','平台兼容','备份与恢复']:
-                await expect(page.locator('.settings-group-v028 > summary').filter(has_text=title)).to_be_visible()
+            groups=page.locator('.settings-group-v028 > summary')
+            await expect(groups).to_have_text(['基础设置','平台兼容','备份与恢复','同步','高级设置'])
+            for summary in await groups.all():
+                await expect(summary).to_be_visible()
+            sync=page.locator('#syncSettingsV030 #wsSiteSettings')
+            if await act(page,'localBuild028'):
+                await expect(sync).to_be_hidden()
+                await expect(sync.locator(':scope > *')).to_have_count(0)
+            else:
+                await expect(sync.locator('#mzAutoPrivate')).to_have_count(1)
             await shot(page,'settings_groups_390')
             assert not errors,errors
             await page.context.close()

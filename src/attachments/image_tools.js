@@ -799,6 +799,7 @@ const webHelperModel=()=>safe(state.settings.webHelperModel).trim()||webHelperDe
 function pickWebMode(chat,text) {
  if(!openRouterWebEnabled(chat))return '';
  if(manualWebTurns.has(chat.id))return 'manual';
+ if(!chat.companion)return '';
  const search=Content.stripHidden(safe(text)).toLowerCase();
  return state.settings.webSearchAuto!==false&&explicitWebWords.some(word=>search.includes(word))?'auto':'';
 }
@@ -822,10 +823,11 @@ function renderWebButton() {
  button.setAttribute('aria-pressed',String(active));
 }
 async function toggleWebQuick() {
- if(!webAllowedInChat(currentChat)||profile().id!=='openrouter')return;
- if(!openRouterWebEnabled(currentChat)){
+ const chat=currentChat;
+ if(!webAllowedInChat(chat)||profile().id!=='openrouter')return;
+ if(!openRouterWebEnabled(chat)){
   const {value}=await askChoice('开启联网查询？','每次搜索另外收费约 $0.007。',[['yes','开启'],['cancel','取消']]);
-  if(value==='yes'){state.settings.webSearchEnabled=true;await persistSettings();renderSettings();}
+  if(value==='yes'){state.settings.webSearchEnabledUserSetV030=true;state.settings.webSearchEnabled=true;manualWebTurns.add(chat.id);await persistSettings();renderSettings();}
  }else if(manualWebTurns.has(currentChat.id))manualWebTurns.delete(currentChat.id);
  else manualWebTurns.add(currentChat.id);
  renderWebButton();
@@ -839,6 +841,7 @@ function renderWebHelperSettings(){
  $('webHelperCustom').value=predefined?'':model;
 }
 function bindWebHelperSettings(){
+ bindWebEnabledChoiceV030();
  const save=async(key,value)=>{state.settings[key]=value;await persistSettings();};
  $('webSearchRP').onchange=e=>runUI(()=>save('webSearchRP',e.target.checked));
  $('webHelperPreset').onchange=e=>{

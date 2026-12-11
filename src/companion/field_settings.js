@@ -27,16 +27,18 @@ function fieldSaved(label){
 function autosaveCompanionField(label,input,role,key,read){
  const feedback=fieldSaved(label);
  let previous=input.value;
- input.addEventListener('blur',async()=>{
-  if(input.value===previous&&input.validity.valid)return;
+ const save=async(force=false)=>{
+  if(!force&&input.value===previous&&input.validity.valid)return true;
   const draft=input.value;
   try{
    const value=read();
    input.removeAttribute('aria-invalid');
    await writeCompanionFields(role,{[key]:value});
-   previous=draft;feedback('已保存');
-  }catch(error){input.setAttribute('aria-invalid','true');feedback(safe(error.message),true);}
- });
+   previous=draft;feedback('已保存');return true;
+  }catch(error){input.setAttribute('aria-invalid','true');feedback(safe(error.message),true);return false;}
+ };
+ input.addEventListener('blur',()=>void save());
+ return save;
 }
 function companionAnniversaryValues(text){
  return text.split('\n').map(line=>line.trim()).filter(Boolean).map(line=>{

@@ -27,8 +27,19 @@ function attachmentVision(p=profile()) {
  const models=visionCatalog();
  return models&&Object.hasOwn(models,p.model)?models[p.model]:null;
 }
+// Hotfix 0.31: the same public list also carries USD-per-token prices for the cost reminder.
+function openRouterPriceRowV031(item) {
+ const value=key=>{const n=Number(item?.pricing?.[key]);return typeof item?.pricing?.[key]==='string'&&Number.isFinite(n)&&n>=0?n*1e6:null;};
+ const input=value('prompt'),output=value('completion'),read=value('input_cache_read');
+ return input===null||output===null?null:{input,output,read:read??input};
+}
+function openRouterCatalogPriceV031(p=profile()) {
+ if(p.id!=='openrouter'||!visionCatalog())return null;
+ const row=attachmentVisionCatalog.prices?.[p.model];
+ return row&&['input','output','read'].every(k=>Number.isFinite(row[k])&&row[k]>=0)?{...row,write:row.input,source:'OpenRouter 公开报价'}:null;
+}
 function refreshAttachmentVision(p=profile()) {
- if(p.id!=='openrouter'||visionCatalog()||Date.now()<attachmentVisionRetryAt)return Promise.resolve();
+ if(p.id!=='openrouter'||visionCatalog()&&attachmentVisionCatalog.prices||Date.now()<attachmentVisionRetryAt)return Promise.resolve();
  if(!attachmentVisionFetch)attachmentVisionFetch=(async()=>{
   try{
    const response=await fetch('https://openrouter.ai/api/v1/models',{
@@ -39,7 +50,8 @@ function refreshAttachmentVision(p=profile()) {
    if(!Array.isArray(data))throw appError('未找到模型列表。');
    const entries=data.filter(item=>typeof item?.id==='string'&&Array.isArray(item.architecture?.input_modalities))
     .map(item=>[item.id,item.architecture.input_modalities.includes('image')]);
-   attachmentVisionCatalog={expires:Date.now()+86400000,models:Object.fromEntries(entries)};
+   const prices=data.filter(item=>typeof item?.id==='string').map(item=>[item.id,openRouterPriceRowV031(item)]).filter(([,row])=>row);
+   attachmentVisionCatalog={expires:Date.now()+86400000,models:Object.fromEntries(entries),prices:Object.fromEntries(prices)};
    try{localStorage.setItem(attachmentVisionCache,JSON.stringify(attachmentVisionCatalog));}catch{}
   }catch{attachmentVisionRetryAt=Date.now()+60000;}
   finally{attachmentVisionFetch=null;if(uiReady)updateButtons();}

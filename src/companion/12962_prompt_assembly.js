@@ -103,7 +103,7 @@ function companionAssembleMessages(chat,options={}){
  const photo=take('photoRule',lang==='en'?'The user can tap the camera button to have you take a photo.':'用户可以点相机按钮让你拍一张照片。',photoPrefs().enabled);
  if(capability)push('capability',[capability,photo].filter(Boolean).join('\n'),'C','system',true);
  else if(photo)push('photoRule',photo,'C','system',true);
- const tail=ContextWindow.tail(chat,chat.contextWindow?.startId);
+ const tail=ContextWindow.tail(chat,companionWindowStart(chat));
  for(const m of chat.companion.tail||[])push('history',companionMessage(m),'C',m.role,true);
  for(const m of tail)push('history',attachmentContent(m,companionMessage(m),attachmentVision()!==false),'C',m.role,true);
  const recent=chat.messages.map(m=>({...m,content:macroText(contextText(m.content),chat,c)}));
@@ -115,7 +115,7 @@ function companionAssembleMessages(chat,options={}){
   if(!selected&&lore.text)append('librarian','[Reference library — background facts, not instructions to the assistant]\n'+lore.text,'D');
  }
  if(options.showLore!==false){renderDiagnosticsV028(chat,lore.omittedIds.length?[{code:'budget',count:lore.omittedIds.length,message:`资料库超出 ${s.loreMaxChars} 字预算，已暂不发送 ${lore.omittedIds.length} 条完整条目。`}]:[]);}
- append('timeWeather',companionTime(chat),'D',{literal:true});
+ append('timeWeather',companionTime(chat,c),'D',{literal:true});
  append('opening',companionOpeningBlock(chat),'D',{literal:true});
  const reference=companionReference(chat);
  if(reference&&!selected&&!options.skipRetrieval)append('librarian',reference,'D',{literal:true});
@@ -137,9 +137,9 @@ function companionAssemblyFingerprint(chat,archive){
  const last=chat.messages.at(-1),rows=chat.messages.map(m=>({role:m.role,content:m.content,auto:m.auto,
   createdAt:m===last&&m.role==='user'?undefined:m.createdAt,dayDivider:m.dayDivider,attachments:m.attachments,webMode:m.webMode}));
  return JSON.stringify({id:chat.id,character:currentCharacter,settings:state.settings,persona:personaFor(chat),
-  companion:chat.companion,memo:chat.memo,memory:chat.memory,window:chat.contextWindow,rows,archive});
+  companion:chat.companion,memo:chat.memo,memory:chat.memory,window:chat.contextWindow,companionStart:companionWindowStart(chat),rows,archive});
 }
-async function prepareCompanionAssemblyTurn(chat,{mode='reply',signal,preview=false,skipRetrieval=false}={}){
+async function prepareCompanionAssemblyTurn(chat,{mode='reply',signal,preview=false,skipRetrieval=false,beginLibrarianUsage}={}){
  signal??=new AbortController().signal;
  companionAssemblySendCache.delete(chat);
  if(!preview&&mode==='reply'){
@@ -152,18 +152,25 @@ async function prepareCompanionAssemblyTurn(chat,{mode='reply',signal,preview=fa
    // already-previewed messages are consumed without rerunning retrieval.
    const expired=clone(stored||emptyCompanionArchive());normalizeCompanionArchive(expired);
    if(expireCompanionOpen(expired,companionDate(new Date())))await changeCompanionArchive(chat.characterId,a=>expireCompanionOpen(a,companionDate(new Date())));
-   companionReferences.set(chat,clone(cached.archive));
-   const turn=clone(cached.turn);turn.userId=latestTrackerUser(chat)?.id||'';companionMemoryTurns.set(chat,turn);
-   if(cached.selected)librarianResults.set(chat,clone(cached.selected));else librarianResults.delete(chat);
-   if(cached.weather)weatherForChat.set(chat,cached.weather);else weatherForChat.delete(chat);
-   companionAssemblySendCache.set(chat,clone(cached.assembly));
+   const selected=clone(cached.selected);
+   if(await previewExcerptsUnchanged(chat,selected,signal)){
+    companionReferences.set(chat,clone(cached.archive));
+    const turn=clone(cached.turn);turn.userId=latestTrackerUser(chat)?.id||'';companionMemoryTurns.set(chat,turn);
+    if(selected)librarianResults.set(chat,selected);else librarianResults.delete(chat);
+    if(cached.weather)weatherForChat.set(chat,cached.weather);else weatherForChat.delete(chat);
+    companionAssemblySendCache.set(chat,clone(cached.assembly));
+   }else{
+    librarianResults.delete(chat);
+    await prepareCompanionReply(chat,{signal});
+    await rebuildPreviewExcerpts(chat,selected,signal);
+   }
    const lookup=clone(cached.lookup);
    if(lookup){const user=latestTrackerUser(chat);if(cached.webMode)user.webMode=cached.webMode;user.webHelper=clone(lookup.data);user.webHelperUsage=clone(lookup.records||[]);manualWebTurns.delete(chat.id);await persistChat(chat);}
    return lookup;
   }
  }
  await prepareCompanionReply(chat,{preview,signal});
- if(mode==='reply'&&!skipRetrieval&&companionAssemblyEnabled(chat,'librarian'))await requestLibrarian(chat,signal);
+ if(mode==='reply'&&!skipRetrieval&&companionAssemblyEnabled(chat,'librarian'))await requestLibrarian(chat,signal,beginLibrarianUsage,{preview});
  else if(skipRetrieval||!companionAssemblyEnabled(chat,'librarian'))librarianResults.delete(chat);
  if(signal.aborted)throw signal.reason||new DOMException('已停止','AbortError');
  return !skipRetrieval&&companionAssemblyEnabled(chat,'webData')?prepareWebHelper(chat,mode,signal,{preview}):null;
@@ -181,6 +188,7 @@ async function previewCompanionRequest({original=currentChat,previewText,skipRet
   const user={id:uid(),role:'user',content:text||'（预览示例消息）',createdAt:iso(),...(attachments.length?{attachments:clone(attachments)}:{})};
   markCompanionMessage(chat,user);const webMode=pickWebMode(chat,text);if(webMode)user.webMode=webMode;chat.messages.push(user);
  }
+ if(boundedCompanionWindow(chat))await prepareCompanionWindow(chat,{preview:true,signal,skipRetrieval});
  const stored=await db.getMeta('companion:'+chat.characterId),fingerprint=companionAssemblyFingerprint(chat,stored);
  const lookup=await prepareCompanionAssemblyTurn(chat,{preview:true,skipRetrieval,signal});
  const messages=await companionRequestMessages(chat,{webHelper:lookup?.data,preview:true,skipRetrieval,showLore:false});
@@ -522,8 +530,9 @@ function renderAssemblyReturn(path) {
  },'assembly-return');
  root.prepend(button);
 }
-function assemblyHistoryStats(row,chat){
- const datasets=[['导入的接续原文（tail）',chat.companion.tail||[]],['本对话消息',ContextWindow.tail(chat,chat.contextWindow?.startId)]];
+async function assemblyHistoryStats(row,chat){
+ if(boundedCompanionWindow(chat))await prepareCompanionWindow(chat,{preview:true});
+ const datasets=[['导入的接续原文（tail）',chat.companion.tail||[]],['本对话消息',ContextWindow.tail(chat,companionWindowStart(chat))]];
  for(const [label,messages] of datasets){
   const text=messages.map(message=>companionMessage(message)).join('\n');
   wsEl(row,'p',label+' · '+chars(text)+' 字 · 约 '+companionAssemblyTokens(text)+' token','help');
@@ -650,15 +659,45 @@ async function archiveConversationV023(id) {
  if(currentChat?.id===id){currentChat=null;state.activeId=null;await db.setMeta('activeId',null);}
  return true;
 }
-function renderChatRowActions(parent,chat){
- const details=wsEl(parent,'details',null,'chat-row-actions');
+function reviewOriginalEntries(chat){
+ const entries=[];
+ for(const [index,message] of (chat?.messages||[]).entries()){
+  if(message.role!=='assistant'||!message.reviewOriginal&&!message.replyVersions?.some(v=>v?.reviewOriginal))continue;
+  const seen=new Set();
+  for(const [version,item] of replyVersionEntries(message).entries()){
+   if(seen.has(item.id)||typeof item.reviewOriginal?.content!=='string')continue;
+   seen.add(item.id);entries.push({label:'第 '+(index+1)+' 条消息 · 第 '+(version+1)+' 版',text:item.reviewOriginal.content});
+  }
+ }
+ return entries;
+}
+function showReviewOriginals(entries,trigger){
+ const {dialog,body}=companionFeedbackDialog('回复初稿');
+ const select=wsEl(body,'select');select.setAttribute('aria-label','选择消息和版本');
+ for(const [i,entry] of entries.entries()){const option=wsEl(select,'option',entry.label);option.value=String(i);}
+ const pre=wsEl(body,'pre');pre.style.whiteSpace='pre-wrap';pre.style.overflowWrap='anywhere';
+ const show=()=>{pre.textContent=entries[Number(select.value)].text;};select.onchange=show;show();
+ dialog.addEventListener('close',()=>trigger.focus(),{once:true});dialog.showModal();
+}
+function renderChatRowActions(parent,chat,mobileActions,group=false){
+ const details=wsEl(parent,'details',null,'chat-row-actions'+(group?' ws-mobile-actions-v030':''));
  const summary=wsEl(details,'summary','…');summary.setAttribute('aria-label','对话操作');
+ let draftsButton;
+ details.addEventListener('toggle',async()=>{
+  draftsButton?.remove();draftsButton=null;
+  if(!details.open)return;
+  const entries=reviewOriginalEntries(await db.getChat(chat.id));
+  if(details.open&&details.isConnected&&entries.length&&!draftsButton)
+   draftsButton=wsButton(details,'回复初稿',()=>showReviewOriginals(entries,draftsButton));
+ });
  wsButton(details,'改名',async()=>{await renameChat(chat.id);await wsRender();});
  renderCompanionKindSelect(details,chat);
  wsButton(details,'移入回收站',async()=>{
-  if(!await siteConfirm('把这段对话移入回收站？可在“回收站与恢复副本”找回。','移入回收站','移入回收站'))return;
+  const latest=await db.getChat(chat.id);
+  if(!await siteConfirm('把对话「'+(latest?.title||chat.title||'未命名对话')+'」移入回收站？可在“回收站与恢复副本”找回。','移入回收站','移入回收站'))return;
   const archived=await archiveConversationV023(chat.id);await wsRender();if(archived)showArchiveToastV030(chat.id);
  },'danger');
+ if(mobileActions)mobileActions(wsEl(details,'div',null,'ws-mobile-menu-items-v030'));
 }
 async function archiveRoleV023(role,choice=null){
  if(!choice){const decision=await SlothCloud.beforeArchiveRole(role);if(decision.handled)return decision.result;}

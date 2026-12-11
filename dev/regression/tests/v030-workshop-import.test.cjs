@@ -199,7 +199,10 @@ test('R1 C03 accepted settings reach local history and host consumers',async()=>
   const [ref]=host.photoAppearance(card).references;
   assert.ok(ref.id&&ref.id!=='source-reference');assert.equal(ref.data,photo);
   assert.equal(ref.id,saved.photoAppearance.references[0].id);
-  assert.deepEqual(host.referenceSettings(card),{...settings,chapterEvery:40});
+  assert.deepEqual(host.referenceSettings(card),{
+   ...settings,chapterEvery:40,dayDraft:false,crossChat:false,review:false,reviewPrefilter:false,reviewFix:'patch',
+   dayDraftTuning:{idleMinutes:15,minNewMessages:4,minGapMinutes:20,maxPerDay:12}
+  });
   assert.deepEqual(card.companionSettings.weatherCity,city);assert.equal(host.validWeatherCity(card.companionSettings.weatherCity),true);
   const prompt=host.companionTime({messages:[],companion:{language:'en',tail:[],anniversaries:card.companionSettings.anniversaries}});
   assert.match(prompt,/Anniversary today: 合成纪念日/);

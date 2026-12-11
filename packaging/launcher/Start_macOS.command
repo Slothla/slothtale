@@ -1,5 +1,5 @@
 #!/bin/bash
-# SlothTale v0.30.2 - macOS launcher. Double-click to start; keep the Terminal window open.
+# SlothTale v0.31.0 - macOS launcher. Double-click to start; keep the Terminal window open.
 # Only starts local_server.py next to this file. Never receives or stores a model API key.
 
 finish() {
@@ -16,7 +16,7 @@ cd "$(dirname "$0")" || {
   finish 1
 }
 
-echo "正在打开 树懒物语 SlothTale v0.30.2，请稍等……"
+echo "正在打开 树懒物语 SlothTale v0.31.0，请稍等……"
 
 if [ ! -f "./local_server.py" ]; then
   echo "启动文件不完整。请先解压整个压缩包，不要只把 Start_macOS.command 拖出来。"

@@ -201,9 +201,9 @@ function cloudOriginBadgeV029(parent,role){
  const link=mzCards.get(role.id),name=link?.remoteId?'云端':'本机';
  return wsEl(parent,'small',name,'tag cloud-origin-v029');
 }
-function cloudMissingChatV029(row,chat){
+function cloudMissingChatV029(row,chat,surface){
  if(!cloudAccountV029()||characters.some(role=>role.id===(chat.characterId||'mizuki'))||!cloudRemoteForChatV029(chat))return;
- wsButton(row,'从云端恢复这张卡',async()=>{if(await cloudRestoreChatV029(chat,{ask:false}))await wsGo('chat/'+encodeURIComponent(chat.id));},'cloud-restore-v029');
+ wsButton(row,'从云端恢复这张卡',async()=>{if(await cloudRestoreChatV029(chat,{ask:false}))await wsGo('chat/'+encodeURIComponent(chat.id));},'cloud-restore-v029'+(surface==='desktop'?' ws-desktop-action-v030':''));
 }
 function cloudStubVisibleV029(){
  const cached=cloudCachedV029(),hidden=new Set(cached.hidden),locals=new Set(characters.map(role=>role.id));

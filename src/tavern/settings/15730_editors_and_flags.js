@@ -49,7 +49,7 @@ function tavernRegexEditorV025(parent,c=null){
  const read=()=>[...list.children].map(row=>row.readTavernRow());
  const actions=wsEl(section,'div',null,'actions');wsButton(actions,'添加正则',()=>{const row=addRow({id:uid(),scriptName:'新正则',placement:[2],markdownOnly:true});row.open=true;});
  wsButton(actions,'导入正则',()=>tavernFileV025(async text=>{const r=TavernRegexV025.importScripts(text);for(const script of r.scripts)addRow(script);tavernReportV025('正则导入报告',['已加入 '+r.scripts.length+' 条，请点“保存正则”保存。',...r.warnings]);}));
- wsButton(actions,'导出正则',()=>downloadJSON(read(),(global?'全局':cleanFilename(c.name))+'_正则_v0.30.2.json'));
+ wsButton(actions,'导出正则',()=>downloadJSON(read(),(global?'全局':cleanFilename(c.name))+'_正则_v0.31.0.json'));
  wsButton(actions,'保存正则',async()=>{const scripts=read();for(const script of scripts)if(script.minDepth!==null&&script.maxDepth!==null&&script.maxDepth>=0&&script.minDepth>script.maxDepth)throw appError('最小深度不能大于最大深度。');
   if(global){state.settings.tavernRegex=scripts;await persistSettings();showToast('全局正则已保存。');}
   else await tavernSaveRoleV025(c,latest=>{latest.cardV2.data.extensions={...(latest.cardV2.data.extensions||{}),regex_scripts:scripts};latest.tavern={...tavernPrefsV025(latest),htmlPanels:tavernPrefsV025(latest).htmlPanels??scripts.some(r=>r.markdownOnly)};});
@@ -75,7 +75,7 @@ function tavernQuickEditorV025(parent,c=null){
  const read=()=>[...list.children].map(row=>row.readTavernRow());const actions=wsEl(section,'div',null,'actions');
  wsButton(actions,'添加快捷回复',()=>{const row=addRow({id:uid(),label:'新按钮',content:'',behavior:'fill'});row.open=true;});
  wsButton(actions,'导入快捷回复',()=>tavernFileV025(async text=>{const r=TavernQuickRepliesV025.importCollection(text);for(const row of r.buttons)addRow(row);tavernReportV025('快捷回复导入报告',['已加入 '+r.buttons.length+' 个按钮，请点“保存快捷回复”保存。',...r.warnings]);}));
- wsButton(actions,'导出快捷回复',()=>downloadJSON({version:1,name:global?'全局':c.name,buttons:read()},(global?'全局':cleanFilename(c.name))+'_快捷回复_v0.30.2.json'));
+ wsButton(actions,'导出快捷回复',()=>downloadJSON({version:1,name:global?'全局':c.name,buttons:read()},(global?'全局':cleanFilename(c.name))+'_快捷回复_v0.31.0.json'));
  wsButton(actions,'保存快捷回复',async()=>{
   const rows=read().map((row,i)=>({...row,...TavernQuickRepliesV025.normalize(row,i)}));
   if(global){state.settings.quickReplies=rows;await persistSettings();showToast('全局快捷回复已保存。');tavernRenderQuickBarV025();}

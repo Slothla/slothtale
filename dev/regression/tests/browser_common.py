@@ -26,6 +26,26 @@ class QuietHandler(http.server.SimpleHTTPRequestHandler):
     def log_message(self, *args):
         pass
 
+# Suites use synthetic model IDs that have no known price. The unknown-price cost reminder would open a modal
+# before every first send, so it starts switched off (its own "以后不再提示" key) unless a suite opts back in.
+COST_REMINDER_OFF = "if(window.top===window){try{localStorage.setItem('sloth-cost-reminder:disabled','1')}catch{}}"
+
+
+def quiet_cost_reminder(browser):
+    if os.environ.get('MIZUKI_COST_REMINDER') == '1':
+        return
+    new_context, new_page = browser.new_context, browser.new_page
+    async def context(*args, **kwargs):
+        created = await new_context(*args, **kwargs)
+        await created.add_init_script(COST_REMINDER_OFF)
+        return created
+    async def page(*args, **kwargs):
+        created = await new_page(*args, **kwargs)
+        await created.context.add_init_script(COST_REMINDER_OFF)
+        return created
+    browser.new_context, browser.new_page = context, page
+
+
 class BrowserSession:
     def __init__(self, listen=True):
         self.listen=listen
@@ -48,6 +68,7 @@ class BrowserSession:
                 self.server.shutdown()
                 self.server.server_close()
             raise
+        quiet_cost_reminder(self.browser)
         return self
     async def __aexit__(self, *exc):
         await self.browser.close()

@@ -13,12 +13,14 @@
   'use strict';
   const own=(v,k)=>v!==null&&typeof v==='object'&&Object.prototype.hasOwnProperty.call(v,k);
   const count=v=>typeof v==='number'&&Number.isSafeInteger(v)&&v>=0?v:undefined;
-  const KEYS=['prompt_tokens','completion_tokens','prompt_cache_hit_tokens','prompt_cache_miss_tokens'];
+  const KEYS=['prompt_tokens','completion_tokens','prompt_cache_hit_tokens','prompt_cache_miss_tokens','cache_write_tokens'];
   const META=['request_count','prompt_reported_count','completion_reported_count','cache_reported_count'];
   function rawNumbers(raw){
     if(!raw||typeof raw!=='object'||Array.isArray(raw))return {};
     const out={};
     for(const key of KEYS){const value=count(raw[key]);if(value!==undefined)out[key]=value;}
+    const writes=count(raw.prompt_tokens_details?.cache_write_tokens);
+    if(writes!==undefined)out.cache_write_tokens=writes;
     const standard=count(raw.prompt_tokens_details?.cached_tokens);
     if(!own(out,'prompt_cache_hit_tokens')&&standard!==undefined)out.prompt_cache_hit_tokens=standard;
     return out;
@@ -46,7 +48,8 @@
     else if(own(next,'prompt_tokens')&&!own(next,'prompt_cache_miss_tokens')&&own(out,'prompt_cache_hit_tokens'))delete out.prompt_cache_miss_tokens;
     reconcile(out);return Object.keys(out).length?out:null;
   }
-  const kinds=['chat','tracker-user','tracker-character','world','summary','photo-prompt','image','web-helper','mvu-update'];
+  const kinds=['chat','tracker-user','tracker-character','world','summary','photo-prompt','image','web-helper','mvu-update',
+    'day-draft','librarian','archive','cross-chat','review','review-fix'];
   function record(raw){
     const out=normalize(raw)||{};
     if(kinds.includes(raw?.kind))out.kind=raw.kind;
@@ -73,7 +76,7 @@
       if(own(u,'prompt_tokens')){out.prompt_tokens=(out.prompt_tokens||0)+u.prompt_tokens;out.prompt_reported_count++;}
       if(own(u,'completion_tokens')){out.completion_tokens=(out.completion_tokens||0)+u.completion_tokens;out.completion_reported_count++;}
       if(own(u,'prompt_tokens')&&own(u,'prompt_cache_hit_tokens'))out.cache_reported_count++;
-      for(const key of ['prompt_cache_hit_tokens','prompt_cache_miss_tokens'])if(own(u,key))out[key]=(out[key]||0)+u[key];
+      for(const key of ['prompt_cache_hit_tokens','prompt_cache_miss_tokens','cache_write_tokens'])if(own(u,key))out[key]=(out[key]||0)+u[key];
     }
     // Do not serialize unsafe sums. Missing values will display as unavailable.
     for(const key of [...KEYS,...META])if(own(out,key)&&count(out[key])===undefined)delete out[key];
@@ -109,6 +112,10 @@
     let cache='接口未返回缓存数据';const rate=ratio(u);
     if(u.cache_reported_count===n&&n>0&&own(u,'prompt_cache_hit_tokens'))cache=`缓存命中 ${fmt(u.prompt_cache_hit_tokens)}`+(rate===null?'':` · ${Math.round(rate*100)}%`)+(own(u,'prompt_cache_miss_tokens')?` · 未命中 ${fmt(u.prompt_cache_miss_tokens)}`:'');
     else if((u.cache_reported_count||0)>0)cache=`部分接口未返回缓存数据；${u.cache_reported_count}/${n} 次有数据，已知命中 ${fmt(u.prompt_cache_hit_tokens||0)}`;
+    if(own(u,'cache_write_tokens')){
+      const read=own(u,'prompt_cache_hit_tokens')?'缓存读取 '+fmt(u.prompt_cache_hit_tokens):'缓存读取未返回';
+      cache=read+' · 已报告写入 '+fmt(u.cache_write_tokens)+(rate===null?'':' · 命中率 '+Math.round(rate*100)+'%');
+    }
     parts.push(`${input}（${cache}）`);
     parts.push(own(u,'completion_tokens')?`${u.completion_reported_count<n?'已知':''}输出 ${fmt(u.completion_tokens)}`:'输出用量未返回');
     return parts.join(' · ')+(n>1?`（合计 ${n} 次请求）`:'');
@@ -157,6 +164,36 @@
   pins.delete(key);pins.set(key,{...value,bytes});pinBytes+=bytes;
   while(pins.size>64||pinBytes>4*1048576){const [id,row]=pins.entries().next().value;pins.delete(id);pinBytes-=row.bytes;}
  }
+ // Stop before any gap, dynamic component or image. Several blocks may share one index.
+ function stablePrefix(messages,descriptor){
+  const layers=new Map();
+  for(const row of descriptor?.blockIds||[]){
+   if(!layers.has(row.index))layers.set(row.index,[]);
+   layers.get(row.index).push(row.layer);
+  }
+  const lastUser=descriptor?.historyMessageIds?.filter(row=>row.role==='user').at(-1)?.index;
+  let end=-1,long=-1,allA=true;
+  for(let i=0;i<messages.length;i++){
+   const group=layers.get(i),content=messages[i].content;
+   if(!group||group.some(layer=>!['A','B','C'].includes(layer))||i===lastUser)break;
+   if(typeof content!=='string'&&!(Array.isArray(content)&&content.length&&content.every(p=>p?.type==='text'&&typeof p.text==='string')))break;
+   allA=allA&&group.every(layer=>layer==='A');
+   if(!canMark(messages[i]))break;
+   end=i;if(allA)long=i;
+  }
+  return {end,long};
+ }
+ function markGPT(messages,index,ttl){
+  const source=messages[index].content;
+  const parts=typeof source==='string'?[{type:'text',text:source}]:source.slice();
+  const last=parts.findLastIndex(p=>p.text.length>0);
+  parts[last]={...parts[last],prompt_cache_breakpoint:{mode:'explicit',...(ttl?{ttl}:{})}};
+  const result=messages.slice();result[index]={...messages[index],content:parts};return result;
+ }
+ function cacheFamily(model){
+  if(/^openai\/gpt-5\.6(?:-[a-z0-9-]+)?$/.test(model))return 'gpt';
+  return /^anthropic\/claude-/.test(model)?'claude':null;
+ }
  function markAnthropic(messages,descriptor,options={}){
   if(!Array.isArray(messages))return messages;
   const b=bounds(messages,descriptor),rows=b.historyMessageIds;
@@ -169,23 +206,28 @@
    // the context epoch changes or the source message is edited/removed.
    const before=previous?.index??latest?.index??b.historyEnd;
    historyPin=rows.filter(row=>row.index<before&&canMark(messages[row.index])).at(-1)||null;
-   if(historyPin&&key&&options.commit===true)remember(key,{id:historyPin.id,text:signature(messages[historyPin.index])});
+   if(historyPin&&key&&options.commit===true){
+    const pin={id:historyPin.id,text:signature(messages[historyPin.index])};
+    if(options.afterSuccess)options.afterSuccess(()=>remember(key,pin));else remember(key,pin);
+   }
   }
   const candidates=[b.permanentEnd-1,b.sceneEnd==null?-1:b.sceneEnd-1,historyPin?.index??-1,latest?latest.index-1:-1];
-  const indices=[...new Set(candidates.filter(index=>index>=0&&index<messages.length&&canMark(messages[index])))].slice(0,4);
+  const long=options.longIndex??-1;
+  const selected=long<0?candidates:[long,...candidates.filter(i=>i>long&&i<=options.shortEnd)];
+  const indices=[...new Set(selected.filter(index=>index>=0&&index<messages.length&&canMark(messages[index])))].slice(0,4);
   const output=messages.map(message=>{
    const copy={...message};delete copy.cache_control;
    if(Array.isArray(message.content))copy.content=message.content.map(part=>{if(!part||typeof part!=='object')return part;const value={...part};delete value.cache_control;return value;});
    return copy;
   });
   for(const index of indices){
-   const message=output[index];
-   if(typeof message.content==='string')message.content=[{type:'text',text:message.content,cache_control:{type:'ephemeral'}}];
-   else{const last=message.content.findLastIndex(part=>part?.type==='text'&&typeof part.text==='string'&&part.text.length>0);if(last>=0)message.content[last]={...message.content[last],cache_control:{type:'ephemeral'}};}
+   const message=output[index],control=index===long?{type:'ephemeral',ttl:'1h'}:{type:'ephemeral'};
+   if(typeof message.content==='string')message.content=[{type:'text',text:message.content,cache_control:control}];
+   else{const last=message.content.findLastIndex(part=>part?.type==='text'&&typeof part.text==='string'&&part.text.length>0);if(last>=0)message.content[last]={...message.content[last],cache_control:control};}
   }
   return output;
  }
- return Object.freeze({explicitCapability,fallback,markAnthropic});
+ return Object.freeze({explicitCapability,fallback,markAnthropic,cacheFamily,stablePrefix,markGPT});
 });
 
 
@@ -372,6 +414,22 @@
     if(flavor==='openrouter'){
       const sid=plain(o.sessionId||(typeof root.mzSessionId==='function'?root.mzSessionId():'')||'').trim();
       if(sid) payload.session_id=('mizuki-'+sid).slice(0,128);
+      const transport=root.MizukiCacheTransportV029;
+      const family=profile.id==='openrouter'?transport.cacheFamily(model):null;
+      const prefs=routerOptionsV029(s).openRouterCache||{};
+      const explicitGPT=family==='gpt'&&prefs.gpt===true;
+      const longClaude=family==='claude'&&prefs.claude===true;
+      let boundaries=null;
+      if(explicitGPT||transport.explicitCapability(model)==='anthropic'){
+        try{boundaries=root.cacheBoundariesV029?.(o.messages);}catch{}
+      }
+      const prefix=explicitGPT||longClaude?transport.stablePrefix(o.messages,boundaries):null;
+      if(explicitGPT&&prefix.end>=0){
+        payload.prompt_cache_options={mode:'explicit',ttl:'30m'};
+        if(prefs.gptLong===true&&prefix.long>=0)payload.messages=transport.markGPT(payload.messages,prefix.long,'12h');
+        if(prefs.gptLong!==true||prefix.end!==prefix.long)payload.messages=transport.markGPT(payload.messages,prefix.end);
+      }
+      if((explicitGPT&&prefix.end<0)||(longClaude&&prefix.long<0)||(explicitGPT&&prefs.gptLong===true&&prefix.long<0))warnings.push('本轮缺少可确认的稳定前缀，已跳过对应缓存写入标记。');
       if(/^google\//.test(model)){
         const msgs=payload.messages.map(m=>({...m})),lastUser=msgs.map(m=>m.role).lastIndexOf('user');
         const mark=i=>{if(i>=0&&typeof msgs[i].content==='string'&&msgs[i].content)msgs[i].content=[{type:'text',text:msgs[i].content,cache_control:{type:'ephemeral'}}]};
@@ -379,8 +437,7 @@
         let tail=-1;for(let i=0;i<lastUser;i++)if(msgs[i].role==='assistant')tail=i;mark(tail);
         payload.messages=msgs;
       }else if(root.MizukiCacheTransportV029.explicitCapability(model)==='anthropic'){
-        let boundaries=null;try{boundaries=typeof root.cacheBoundariesV029==='function'?root.cacheBoundariesV029(o.messages):null;}catch{}
-        payload.messages=root.MizukiCacheTransportV029.markAnthropic(o.messages,boundaries,{sessionId:sid,model,kind,commit:o.cacheCommitV029===true});
+        payload.messages=root.MizukiCacheTransportV029.markAnthropic(o.messages,boundaries,{sessionId:sid,model,kind,longIndex:longClaude?prefix.long:-1,shortEnd:prefix?.end,afterSuccess:longClaude?o.cacheAfterSuccess:undefined,commit:o.cacheCommitV029===true});
       }
     }
     if(flavor==='openrouter'){const route=root.MizukiRouterTransportV029.preference(routerOptionsV029(s));if(route.error)throw new ApiError(0,route.error,'','configuration');if(route.mode!=='none')payload.provider={order:route.order,allow_fallbacks:route.mode!=='only'};}
@@ -413,11 +470,36 @@
     const error=new Error('已停止生成');error.name='AbortError';return error;
   }
   const routerMetadataStatusV030=new Map();
+  const reviewCaptures=new WeakMap(), reviewReplays=new WeakMap();
+  function captureReview(signal){
+    let snapshot=null,used=false;
+    const handle={
+      seal(){reviewCaptures.delete(signal);},
+      includes(text){return !!text&&snapshot?.payload.messages.some(m=>contentText(m.content).includes(text));},
+      async correct(options,append){
+        if(!snapshot||used||signal.aborted||options.signal.aborted||typeof append!=='string'||!append.trim())throw abortError();
+        const {payload,provider,budgetInfo}=snapshot;
+        if(profileOf(options.profile).id!==provider||options.profile.model!==payload.model||endpoint(profileOf(options.profile))!==snapshot.destination)throw abortError();
+        used=true;
+        reviewReplays.set(options.signal,{budgetInfo,payload:{...payload,messages:[...payload.messages,{role:'user',content:append}]}});
+        try{return await request({...options,kind:'chat'});}
+        finally{reviewReplays.delete(options.signal);}
+      },
+      close(){handle.seal();snapshot=null;}
+    };
+    reviewCaptures.set(signal,(config,provider)=>{
+      snapshot={provider,destination:config.url,budgetInfo:{...config.budgetInfo},payload:JSON.parse(JSON.stringify(config.payload))};
+    });
+    return handle;
+  }
   async function request(options) {
     const o=options||{}, key=plain(o.key).trim();
     if(!key) throw new ApiError(401,'还没有填写 API Key','请打开设置，填写所选接口的 Key。','missing_key');
     if(/[^\x21-\x7e]/.test(key)) throw new ApiError(401,'API Key 里混入了空格或其他字符','请从服务商页面重新复制完整 Key，不要复制引号、中文说明或换行。','invalid_key');
-    const config=buildRequest({...o,cacheCommitV029:true}),provider=profileOf(o.profile).id;
+    let commitPin;
+    const replay=reviewReplays.get(o.signal),provider=profileOf(o.profile).id;
+    const config=replay?{...replay,url:endpoint(profileOf(o.profile))}:buildRequest({...o,cacheCommitV029:true,cacheAfterSuccess:fn=>{commitPin=fn;}});
+    if(o.kind==='chat')reviewCaptures.get(o.signal)?.(config,provider);
     const label=value=>typeof value==='string'&&value.trim()&&!value.includes(key)&&redact(value,key)===value?value.trim().slice(0,200):'';
     const metadata={provider,model:label(config.payload.model)||'[已隐藏]'};
     const webLookup=!!config.payload.tools;
@@ -508,7 +590,7 @@
         let data;try{data=await response.json();}catch(error){if(o.signal?.aborted)throw abortError();throw new ApiError(0,'接口返回的内容不是有效 JSON',redact(error.message,key),'invalid_response');}
         consume(data,false);
         if(!Array.isArray(data.choices))throw new ApiError(0,'接口返回格式不兼容',redact(JSON.stringify(data),key),'invalid_response');
-        return result;
+        commitPin?.();return result;
       }
       if(!response.body)throw new ApiError(0,'接口没有返回可读取的内容','流式正文为空。请稍后重试，或在高级设置中关闭流式输出。','invalid_response');
       const reader=response.body.getReader(), decoder=new TextDecoder();
@@ -537,7 +619,7 @@
         }
       } finally {try{await reader.cancel();}catch(_){}reader.releaseLock();}
       if(!ended&&!result.finishReason) throw new ApiError(0,'连接在回复完成前断开了','没有收到结束标记。已收到的文字可以保留，请使用“继续生成”。','incomplete_stream');
-      return result;
+      commitPin?.();return result;
     } catch(error) {
       if(error.name==='AbortError'||o.signal?.aborted) throw abortError();
       if(error instanceof ApiError) {error.message=redact(error.message,key);error.detail=redact(error.detail,key);throw error;}
@@ -564,6 +646,6 @@
     else if(e.code==='invalid_response'||e.code==='invalid_stream'){title='接口返回的格式暂时无法读取';message='请检查是否选择了 Chat Completions 兼容接口，也可以在高级设置关闭流式输出后再试。';}
     return {title,message,actionLabel,actionUrl,detail:raw};
   }
-  root.MizukiAPI=Object.freeze({profiles,buildRequest,request,humanize,ApiError,redact,APP_MAX_TOKENS});
+  root.MizukiAPI=Object.freeze({profiles,buildRequest,request,captureReview,humanize,ApiError,redact,APP_MAX_TOKENS});
 })(typeof window!=='undefined'?window:globalThis);
 

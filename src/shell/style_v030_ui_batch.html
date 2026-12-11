@@ -1,0 +1,41 @@
+<style>
+html,body{overflow-x:clip}
+#wsChatHead,#wsChatTitle{min-width:0}
+#wsChatTitle{flex:1 1 auto}
+#wsChatBack,#menuBtn,#wsOptionsOpen,#settingsBtn,#mzSiteBtn{flex:none}
+.backup-no-key-v030{color:var(--danger)}
+.ws-mobile-actions-v030,.ws-mobile-menu-items-v030,.ws-storage-v030:empty{display:none!important}
+#mzChoiceText{overflow-wrap:anywhere}
+.script-toast-log-v030{padding:.35rem;overflow-wrap:anywhere}
+@media (max-width:760px){
+ .top>.top-actions:first-child,#chooseCharacter{flex:1 1 auto;min-width:0}
+ #chooseCharacter>span:nth-child(2){min-width:0;overflow:hidden}
+ #chooseCharacter #characterName,#chooseCharacter #status{max-width:none;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;display:block}
+ #chooseCharacter>.role-source-v028{display:none}
+ #wsChatHead{flex:none}
+ .message-actions:popover-open{box-sizing:border-box;width:min(100%,100dvw);max-width:100dvw}
+ #wsPage .ws-row{
+  position:relative;display:grid;grid-template-columns:minmax(0,1fr) max-content 2rem;
+  grid-template-areas:"main time menu";column-gap:.45rem;align-items:start;min-width:0;
+ }
+ #wsPage .ws-row>.ws-row-main{grid-area:main;width:100%;max-width:100%;text-align:left}
+ #wsPage .ws-row>.ws-row-main .avatar{flex:none}
+ #wsPage .ws-row>.ws-row-main>span:not(.avatar){min-width:0;flex:1 1 0}
+ #wsPage .ws-row>.ws-row-main .role-source-v028{
+  max-width:100%;white-space:normal;overflow-wrap:anywhere;text-overflow:clip;
+ }
+ #wsPage .ws-row>time{grid-area:time;align-self:start;padding-top:.45rem}
+ #wsPage .ws-row>.ws-desktop-action-v030{display:none!important}
+ .ws-mobile-actions-v030{display:block!important}
+ #wsPage .ws-row>.chat-row-actions{grid-area:menu;justify-self:end;min-width:0;width:2rem}
+ #wsPage .ws-row>.chat-row-actions>summary{min-height:2rem;text-align:center;list-style:none;padding:.2rem}
+ #wsPage .ws-row>.chat-row-actions[open]{
+  grid-area:auto / 1 / auto / -1;position:static;display:grid;grid-template-columns:minmax(0,1fr);gap:.3rem;
+  width:100%;min-width:0;justify-content:stretch;justify-items:stretch;align-items:stretch;
+  padding:.45rem;border:1px solid var(--line);border-radius:.65rem;background:var(--panel);
+ }
+ #wsPage .ws-row>.chat-row-actions[open]>summary{position:absolute;inset:0 0 auto auto;width:2rem}
+ #wsPage .chat-row-actions[open] .ws-mobile-menu-items-v030{display:contents!important}
+ #wsPage .chat-row-actions[open] :is(button,label){width:100%;margin:0;min-width:0;white-space:normal}
+}
+</style>

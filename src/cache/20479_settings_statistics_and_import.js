@@ -145,7 +145,7 @@ function cacheRenderPricingV029(){
  const section=wsEl(parent,'details',null,'advanced');section.id='cachePricesV029';
  wsEl(section,'summary','缓存测算价格');const body=wsEl(section,'div',null,'advanced-body'),p=profile(),price=cachePriceV029(p);
  wsEl(body,'p','当前模型：'+p.model+'。以下均为每百万 token 的美元价格，只用于本地比较，不改变服务商计费。','help');
- wsEl(body,'p',price?.source||'没有已核对的参考价。填写所用服务商的价格后，费用门槛才会允许调整场景区。','help');
+ wsEl(body,'p',price?.source||'未取得价格，按 token 估算。','help');
  const input=tavernFieldV025(body,'未缓存输入价格',price?.input??'',{type:'number',min:0,max:10000});
  const read=tavernFieldV025(body,'缓存读取价格',price?.read??'',{type:'number',min:0,max:10000});
  const write=tavernFieldV025(body,'缓存写入价格（含输入，不是附加费）',price?.write??'',{type:'number',min:0,max:10000});
@@ -181,6 +181,18 @@ function cacheRecentRecommendationV029(replies,prefs,price,model,virtual={}){
  }
  return candidates.sort((a,b)=>b.saving-a.saving)[0]||null;
 }
+function cacheUsageCoefficientV030(chat,model,limit){
+  let actual=0,local=0;
+  for(const message of chat.messages.filter(m=>m.cacheEstimateV029?.model===model).slice(-limit)){
+   const record=Usage.recordsFor(message).filter(r=>r.kind==='chat'||!r.kind).at(-1);
+   const usage=record?Usage.total([record]):{};
+   if(record?.estimated||record?.usage?.estimated||(record?.model&&record.model!==model))continue;
+   if(usage.prompt_tokens>0&&message.cacheEstimateV029.totalTokens>0){
+    actual+=usage.prompt_tokens;local+=message.cacheEstimateV029.totalTokens;
+   }
+  }
+  return local?actual/local:null;
+}
 function cacheStatisticsV029(host,chat=currentChat){
  if(!chat)return;
  const state=chat.cacheSceneV029,prefs=cachePrefsV029(),replies=chat.messages.filter(m=>m.cacheEstimateV029).slice(-prefs.n);
@@ -192,35 +204,45 @@ function cacheStatisticsV029(host,chat=currentChat){
  const table=wsEl(section,'table'),head=wsEl(table,'thead'),hr=wsEl(head,'tr');
  for(const text of ['轮次','本地共同前缀','实际缓存','服务商','其他布局参考'])wsEl(hr,'th',text);
  const tbody=wsEl(table,'tbody'),providers=[];
+ const coefficients=new Map();
+ function coefficient(model){
+  if(!coefficients.has(model))coefficients.set(model,cacheUsageCoefficientV030(chat,model,prefs.n));
+  return coefficients.get(model);
+ }
  for(const [i,message] of replies.entries()){
   const estimate=message.cacheEstimateV029,records=Usage.recordsFor(message).filter(r=>r.kind==='chat'||!r.kind);
   const usage=Usage.total(records.slice(-1)),real=usage.prompt_cache_hit_tokens;
   const provider=records.at(-1)?.upstreamProvider||'未返回';if(provider!=='未返回')providers.push(provider);
+  const factor=coefficient(estimate.model),display=tokens=>Math.round(tokens*(factor??1)),label=factor?'已按服务商校准':'本地粗估';
   const row=wsEl(tbody,'tr');
-  const alternatives=Object.entries(estimate.alternatives||{}).map(([mode,v])=>cacheModeNameV029(mode)+'：'+(v.skipped?'已跳过（'+v.reason+'）':v.available?'约 '+v.tokens+' token':'样本不足')).join('；');
-  for(const text of [String(i+1),estimate.available?estimate.chars+' 字 · 约 '+estimate.tokens+' token':'暂无上一轮样本',
+  const alternatives=Object.entries(estimate.alternatives||{}).map(([mode,v])=>cacheModeNameV029(mode)+'：'+(v.skipped?'已跳过（'+v.reason+'）':v.available?'约 '+display(v.tokens)+' token（'+label+'）':'样本不足')).join('；');
+  for(const text of [String(i+1),estimate.available?estimate.chars+' 字 · 约 '+display(estimate.tokens)+' token（'+label+'）':'暂无上一轮样本',
    Number.isFinite(real)?real+' token':'未返回',provider,alternatives||'尚无对照样本'])wsEl(row,'td',text);
  }
  if(!replies.length)wsEl(section,'p','发送后会记录本机估算；旧消息没有数据时不会补造数值。','help');
  const last=replies.at(-1),lastEstimate=last?.cacheEstimateV029,lastUsage=last?Usage.total(Usage.recordsFor(last).filter(r=>r.kind==='chat'||!r.kind).slice(-1)):{};
- if(new Set(providers).size>1&&lastEstimate?.available&&Number.isFinite(lastUsage.prompt_cache_hit_tokens)&&lastEstimate.tokens>Math.max(100,lastUsage.prompt_cache_hit_tokens*1.5)){
+ if(new Set(providers).size>1&&lastEstimate?.available&&Number.isFinite(lastUsage.prompt_cache_hit_tokens)&&lastEstimate.tokens*(coefficient(lastEstimate.model)??1)>Math.max(100,lastUsage.prompt_cache_hit_tokens*1.5)){
   wsEl(section,'p','请求在几家服务商之间切换，建议固定一家。');
   wsButton(section,'设置服务商偏好',()=>typeof window.openRoutingSettingsV029==='function'?window.openRoutingSettingsV029():wsGo('settings'));
  }
  const gap=lastEstimate?.previousAt?Date.parse(lastEstimate.at)-Date.parse(lastEstimate.previousAt):0;
  if(/^anthropic\//.test(lastEstimate?.model||'')&&gap>5*60*1000)
   wsEl(section,'p','距离上一轮超过 Claude 默认 5 分钟缓存保留时间，缓存可能已过期。这不会自动改动布局。','help');
- const decision=state?.decisions?.at(-1);if(decision)wsEl(section,'p','最近评估：'+decision.reason+(decision.estimate?.bootstrap?'（新对话起步估算）':''),'help');
+ const decision=state?.decisions?.at(-1);if(decision)wsEl(section,'p','最近评估：'+decision.reason+(decision.estimate?.basis==='tokens'?'（未取得价格，按 token 估算）':'')+(decision.estimate?.bootstrap?'（新对话起步估算）':''),'help');
  if(state?.scene?.length){
   wsEl(section,'h4','场景区条目');
   for(const entry of state.scene)wsEl(section,'p',entry.title+' · '+entry.reason+' · '+(entry.class?.kind==='conditional'?'条件规则':'背景资料'));
  }
  const entryDetail=wsEl(section,'details',null,'advanced');wsEl(entryDetail,'summary','条目触发记录');
  const entries=TavernWorldbookV025.normalizeEntries(tavernWorldEntriesV025());
+ const reasons=new Map();
+ for(const message of chat.messages)for(const item of message.tavernTriggered||[]){
+  if(item.reasons?.length)reasons.set(String(item.id),item.reasons.join('；'));
+ }
  for(const entry of entries){
   const stats=state?.stats?.[String(entry.id)];if(!stats)continue;
   wsEl(entryDetail,'p',entry.title+' · 连续 '+stats.consecutive+' / 累计 '+stats.total+' 次 · '+['','永久区','场景区','历史区','实时区'][stats.region]+
-   ' · 最近 '+(stats.last?new Date(stats.last).toLocaleString():'未触发')+(CacheLayoutV029.exclusion(entry)?' · '+CacheLayoutV029.exclusion(entry):''),'help');
+   ' · 最近 '+(stats.last?new Date(stats.last).toLocaleString():'未触发')+(reasons.has(String(entry.id))?' · '+reasons.get(String(entry.id)):'')+(CacheLayoutV029.exclusion(entry,{allowConditional:true})?' · '+CacheLayoutV029.exclusion(entry,{allowConditional:true}):''),'help');
  }
  if(!chat.companion){
   wsButton(section,'立即重新评估',async()=>{await cacheReevaluateV029();$('cacheBreakdownDialog').close();showCacheBreakdown();});

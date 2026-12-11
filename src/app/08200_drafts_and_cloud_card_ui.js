@@ -170,7 +170,9 @@ async function switchDraftGreeting(chat,index){
  worldReplay(next);renderAll();
 }
 
-const APP_VERSION='v0.30.2',APP_VERSION_LINE='树懒物语 SlothTale '+APP_VERSION;
+const APP_VERSION='v0.31.0',APP_VERSION_LINE='树懒物语 SlothTale '+APP_VERSION;
+// Hotfix 0.31: tools/assemble.py replaces the token with a fingerprint of the built page, so testers can tell builds apart.
+const APP_BUILD_V031='@SRCFP@';
 const ROLE_TABS=[
  ['overview','概览','选择开场白、开始新对话，或继续这个角色的已有对话。'],
  ['memory','记忆档案','按实际日期保存关系说明和时间档案。'],
@@ -248,13 +250,15 @@ async function renderChatWorld(){
  await diceRecords(history,currentCharacter,chat);
 }
 function releaseVersion(parent){
- return wsButton(parent,APP_VERSION_LINE,()=>{
+ const button=wsButton(parent,APP_VERSION_LINE,()=>{
   const dialog=$('releaseHistoryDialog'),body=$('releaseHistoryBody');body.replaceChildren();
   for(const entry of RELEASE_CHANGES){
    const section=wsEl(body,'section',null,'section');wsEl(section,'h3',entry[0]);wsEl(section,'p',entry[1]);
   }
   dialog.showModal();
  },'version-link');
+ wsEl(button,'span',' · 构建 '+APP_BUILD_V031,'build-tag-v031');
+ return button;
 }
 
 function roleIntro(parent,text){

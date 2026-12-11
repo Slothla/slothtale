@@ -63,7 +63,16 @@ function renderDiagnosticsV028(chat,rows=[]){
  banner.hidden=!items.length||dismissed===key;banner.replaceChildren();if(banner.hidden)return;
  const details=wsEl(banner,'details',null,'diagnostic-detail-v028');wsEl(details,'summary',diagnosticSummaryV028(items));
  for(const line of diagnosticLinesV0301(items))wsEl(details,'p',line,'help');
- wsEl(details,'p','聊天照常。没执行的正则只是替换或美化没有生效，可以到这张卡的酒馆兼容里检查规则；世界书超出预算时在那里调高预算。','help');
+ const groups=diagnosticGroupsV0301(items);
+ if(groups.regex.size)wsEl(details,'p','没执行的酒馆正则：只是替换或美化没有生效，聊天照常。','help');
+ if(groups.worldKeys.size){
+  wsEl(details,'p','被跳过的世界书正则关键词：这些条目这次不会按关键词触发（常驻条目和其他关键词不受影响）。','help');
+  const reasons={timeout:'执行超时',regex_length:'扫描文字太长',work_limit:'表达式可能卡住页面',unsafe_pattern:'表达式可能卡住页面',worker_unavailable:'隔离执行环境不可用'};
+  const codes=[...new Set([...groups.worldKeys.values()].flat().map(row=>reasons[row.code]).filter(Boolean))];
+  if(codes.length)wsEl(details,'p',codes.join('、')+'。','help');
+ }
+ if(groups.budget)wsEl(details,'p','超出预算的条目没有发送。','help');
+ renderWorldBudgetAdjustmentV030(details,items.find(row=>row.code==='constant_budget_overflow'));
  if(currentCharacter)wsButton(details,'打开酒馆兼容',()=>wsGo(tavernRolePathV027(currentCharacter)));
  const close=wsButton(banner,'×',()=>{diagnosticDismissedV028.set(chatId,key);try{localStorage.setItem('mizuki-diagnostic-dismiss:'+chatId,key);}catch{}banner.hidden=true;},'diagnostic-close-v028');close.setAttribute('aria-label','关闭这组诊断');
 }
@@ -98,25 +107,31 @@ function settingsGroupV028(root,id,label){
 function settingsLayoutV028(){
  if(!UI_FEATURES_V028.F)return;
  const root=$('wsSettingsPage')?.querySelector('.dialog-body')||$('settingsDialog')?.querySelector('.dialog-body');if(!root)return;
- const basic=settingsGroupV028(root,'basicSettingsV028','基础设置'),advanced=settingsGroupV028(root,'advancedSettings','高级设置'),compat=settingsGroupV028(root,'platformSettingsV028','平台兼容'),backup=settingsGroupV028(root,'backupSettingsV028','备份与恢复');
+ const basic=settingsGroupV028(root,'basicSettingsV028','基础设置'),advanced=settingsGroupV028(root,'advancedSettings','高级设置'),compat=settingsGroupV028(root,'platformSettingsV028','平台兼容'),backup=settingsGroupV028(root,'backupSettingsV028','备份与恢复'),sync=settingsGroupV028(root,'syncSettingsV030','同步');
  advanced.querySelector(':scope > summary').textContent='高级设置';
  const body=group=>group.querySelector(':scope > .advanced-body'),move=(el,group)=>{if(el&&el!==group&&!group.contains(el))body(group).append(el);};
  // Keep intact sections and existing element IDs so all save handlers keep their original binding.
  for(const child of [...root.children]){
   if(child.classList.contains('settings-group-v028')||['settingsError'].includes(child.id))continue;
-  if(child.matches('section.section'))move(child,child.querySelector('#backupNow')?backup:basic);
-  else if(child.id==='backupPanel'||child.id==='mzSiteSettings')move(child,backup);
+  if(child.id==='mzSiteSettings')move(child,sync);
+  else if(child.matches('section.section')&&!['backupFileSettingsV030','backupRecoverySettingsV030'].includes(child.id))move(child,child.querySelector('#backupNow')?backup:basic);
   else if(child.matches('label.check')&&child.querySelector('#showReplyUsage'))move(child,basic);
  }
- move($('wsSiteSettings'),backup);move($('tavernHubV027'),compat);
+ const auto=$('backupNow')?.closest('section');
+ for(const el of [$('backupFileSettingsV030'),auto,$('backupRecoverySettingsV030')])if(el)body(backup).append(el);
+ void refreshMigrationBackupV030();
+ const syncHost=$('wsSiteSettings')||wsEl(body(sync),'section',null,'section');syncHost.id='wsSiteSettings';
+ if(!syncHost.childElementCount)syncHost.hidden=true;
+ move(syncHost,sync);move($('tavernHubV027'),compat);
  if(!$('odSettingsV028')){const od=wsEl(body(compat),'section',null,'section');od.id='odSettingsV028';od.hidden=true;wsEl(od,'h3','OD 导入');wsButton(od,'导入 OD 角色卡',()=>wsStartOD());wsEl(od,'p','导入角色原文和追踪器；当前角色的 OD 字段在角色主页编辑。','help');}
  for(const id of ['auxModel','webLookupSetting','specialModelSettings'])move(id==='auxModel'?$(id)?.closest('label'):$(id),advanced);
  for(const id of ['greetingChoice','replyLanguage','streaming','narrativeStyle','autoMemoryInterval','autoMemoryMaxChars'])move($(id)?.closest('label'),basic);
  for(const id of ['htmlSource','hiddenFieldMode','includeHiddenFields'])move($(id)?.closest('label'),compat);
- move($('backupInterval')?.closest('label'),backup);
+ const interval=$('backupInterval')?.closest('label');
+ if(auto&&interval&&!auto.contains(interval))auto.append(interval);
  for(const label of advanced.querySelectorAll('h3.group-label'))if(['OD 显示与状态','自动记忆与备份'].includes(label.textContent))label.remove();
  // v0.30.1：高级设置放到最下面。
- root.append(basic,compat,backup,advanced);
+ root.append(basic,compat,backup,sync,advanced);
  if(!$('debugSettingsV028')){const debug=wsEl(body(advanced),'section',null,'section');debug.id='debugSettingsV028';wsEl(debug,'h3','调试');if(typeof showAppearanceLogV028==='function')wsButton(debug,'参考照写入记录',showAppearanceLogV028);}
  personaAvatarEditorV028($('personaPanel'));personaAvatarEditorV028($('chatPersonaFields'),true);
 }

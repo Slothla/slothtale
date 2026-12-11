@@ -80,7 +80,7 @@
     return depths;
   }
   function hasScripts(ctx={}) {return list(ctx).some(s=>!s.disabled&&s.findRegex);}
-  return Object.freeze({version:'0.29.0',fixedLazyEnvelope,fixedLazyWorkEstimate,applyPrompt,displayWorkEstimate,mapRegions,PLACEMENT,LIMITS,normalize,importScripts,parsePattern,syncGuard,escapeRegex,apply,applyAsync,cacheImpact,hasDepth,hasScripts,depthSnapshot});
+  return Object.freeze({version:'0.29.0',fixedLazyEnvelope,fixedLazyWorkEstimate,applyPrompt,displayWorkEstimate,mapRegions,PLACEMENT,LIMITS,normalize,importScripts,parsePattern,syncGuard,keywordGuard,workerMatches,escapeRegex,apply,applyAsync,cacheImpact,hasDepth,hasScripts,depthSnapshot});
 });
 
 

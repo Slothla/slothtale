@@ -209,7 +209,7 @@ def run(html_path):
             a.locator('#wsNavItems [data-path=characters]').click()
             card = a.locator('.ws-role-card').filter(has_text=lina['data']['name'])
             expect(card.get_by_text('🔒 私人', exact=True)).to_be_visible()
-            expect(card.get_by_text('云端 · 第 1 版', exact=True)).to_be_visible()
+            expect(card.get_by_text('我发布的 · 第 1 版', exact=True)).to_be_visible()
             a.evaluate("id=>ghTest.open(id)", ids['chat'])
             a.reload()
             a.wait_for_function("window.ghTest?.started && ghTest.ready")

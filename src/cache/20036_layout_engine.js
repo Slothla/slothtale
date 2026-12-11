@@ -24,14 +24,14 @@
   const instruction=/(必须|应当|应立即|需要|禁止|不得|不要|停止|立刻|立即|执行|切换|输出|回复|触发|只允许|必须避免|\b(?:must|shall|should|stop|never|do not|don't|respond|execute|switch|output|refuse|abort)\b)/i.test(text);
   return {kind:condition&&instruction?'conditional':'background',source:'heuristic'};
  }
- function exclusion(entry){
+ function exclusion(entry,{allowConditional=false}={}){
   if(entry?.constant)return '常驻条目保留在永久区';
   if(entry?.enabled===false)return '条目已停用';
   if(Number(entry?.position)===4||entry?.position==='atDepth'||entry?.position==='at_depth')return '深度注入保留原位';
   if((Array.isArray(entry?.group)?entry.group.length:str(entry?.group).trim()))return '互斥组保留原位';
   if(Number(entry?.probability??100)<100)return '概率条目保留原位';
   if(Number(entry?.sticky)>0||Number(entry?.cooldown)>0||Number(entry?.delay)>0)return '持续、冷却或延迟条目保留原位';
-  if(label(entry).kind==='conditional')return '条件规则只在触发时发送';
+  if(!allowConditional&&label(entry).kind==='conditional')return '条件规则只在触发时发送';
   return '';
  }
  function fresh(mode='history',epoch=''){
@@ -56,7 +56,7 @@
   // scene eligibility. This is a semantic invalidation, not a cost optimization.
   return (state.scene||[]).filter(row=>{
    const entry=byId.get(str(row.id));
-   return entry&&!exclusion(entry)&&entry.fingerprint===row.fingerprint&&str(row.source?.title??row.title)===str(entry.title);
+   return entry&&!exclusion(entry,{allowConditional:true})&&(!row.class||row.class.kind===label(entry).kind)&&entry.fingerprint===row.fingerprint&&str(row.source?.title??row.title)===str(entry.title);
   });
  }
  function candidate(state,entries,triggered,preferences){
@@ -64,11 +64,11 @@
   if(prefs.mode==='history')return [];
   const keep=retainedScene(state,entries).filter(row=>{
    const stats=own(state.stats,row.id)?state.stats[row.id]:{};
-   return prefs.mode==='hybrid'?Number(stats.misses||0)<prefs.m:hits.has(str(row.id));
+   return prefs.mode==='hybrid'&&row.class?.kind!=='conditional'?Number(stats.misses||0)<prefs.m:hits.has(str(row.id));
   });
   const ids=new Set(keep.map(e=>str(e.id)));
-  const add=triggered.filter(e=>!ids.has(str(e.id))&&!exclusion(e)&&
-   (prefs.mode==='worldbook'||Number(state.stats[str(e.id)]?.consecutive||0)>=prefs.k))
+  const add=triggered.filter(e=>!ids.has(str(e.id))&&!exclusion(e,{allowConditional:true})&&
+   ((prefs.mode==='worldbook'&&label(e).kind!=='conditional')||Number(state.stats[str(e.id)]?.consecutive||0)>=prefs.k))
    .sort((a,b)=>(Number(a.index)||0)-(Number(b.index)||0));
   return [...keep,...add.map(e=>({id:str(e.id),index:e.index,fingerprint:e.fingerprint,title:e.title,
    source:{id:str(e.id),title:e.title,content:e.content},text:null,
@@ -122,19 +122,26 @@
   return {messages,blocks,historyStart,historyEnd,sceneEnd,permanentEnd:frame.historyStart-1};
  }
  function compare(frames,oldScene,newScene,price,{bootstrap=false}={}){
-  if(!price||![price.input,price.read,price.write].every(v=>Number.isFinite(v)&&v>=0)||price.read>=price.input)
+  if(price&&(![price.input,price.read,price.write].every(v=>Number.isFinite(v)&&v>=0)||price.read>=price.input))
    return {ok:false,reason:'缺少有效的模型缓存价格',samples:frames.length};
   if(frames.length<2)return {ok:false,reason:'本机可用样本不足，保持当前布局',samples:frames.length};
   const run=scene=>{
    let previous=null,cost=0,read=0,input=0;
    for(const frame of frames){
-    const text=serialize(arrange(frame,scene).messages),total=tokens(text),common=prefix(previous,text).tokens;
-    if(previous!==null){input+=total;read+=common;cost+=((total-common)*price.write+common*price.read)/1e6;}
+    const hits=new Set(frame.triggered.map(entry=>str(entry.id)));
+    const active=scene.filter(row=>row.class?.kind!=='conditional'||hits.has(str(row.id)));
+    const text=serialize(arrange(frame,active).messages),total=tokens(text),common=prefix(previous,text).tokens;
+    if(previous!==null){input+=total;read+=common;if(price)cost+=((total-common)*price.write+common*price.read)/1e6;}
     previous=text;
    }
    return {cost,read,input};
   };
   const keep=run(oldScene),change=run(newScene);
+  if(!price){
+   const share=result=>result.input?result.read/result.input:0;
+   return {ok:true,samples:frames.length-1,bootstrap,keep,change,basis:'tokens',price:null,
+    savings:100*(share(change)-share(keep))};
+  }
   // A new scene has to be written once. Charging the full changed scene is a
   // conservative local estimate; it cannot promise provider retention or hits.
   const changed=serialize(oldScene.map(e=>({role:'system',content:e.text})))!==serialize(newScene.map(e=>({role:'system',content:e.text})));
@@ -164,9 +171,9 @@
   if(same)return finish(invalidated>0,'场景区无需其他变化');
   const retreat=options.mode==='history'&&boundary==='manual-retreat';
   if(!retreat&&(!estimate?.ok||!Number.isFinite(estimate.savings)||estimate.savings<=options.threshold))
-   return finish(invalidated>0,estimate?.reason||'预计节省未超过 '+options.threshold+'%，保持其余布局');
+   return finish(invalidated>0,estimate?.reason||'换布局预计省不到 '+options.threshold+'%，先不换');
   next.mode=options.mode;next.scene=copy(proposed);
-  return finish(true,retreat?'用户一键退回历史优先':'预计节省 '+estimate.savings.toFixed(1)+'% · '+boundary);
+  return finish(true,retreat?'用户一键退回历史优先':(estimate.basis==='tokens'?'可缓存 token 占比预计提高 '+estimate.savings.toFixed(1)+' 个百分点':'预计节省 '+estimate.savings.toFixed(1)+'%')+' · '+boundary);
  }
  function pack(frames){
   const strings=[],index=new Map();

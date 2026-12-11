@@ -118,24 +118,40 @@
   function compare(a,b) {return a.position-b.position||a.insertionOrder-b.insertionOrder||a.index-b.index||a.id.localeCompare(b.id);}
   function priority(a,b) {return Number(!!b._sticky)-Number(!!a._sticky)||b.priority-a.priority||b.insertionOrder-a.insertionOrder||a.index-b.index||a.id.localeCompare(b.id);}
   const warn = (list,id,code,message) => {if(!list.some(w=>w.id===id&&w.code===code&&w.message===message))list.push({module:'worldbook',id,code,message});};
-  function regexTest(key,text,entry,warnings,force=false) {
+  let keywordResolver;
+  function withKeywordResolver(resolve,callback) {
+    const previous=keywordResolver;keywordResolver=resolve;
+    try{return callback();}finally{keywordResolver=previous;}
+  }
+  function regexTest(key,text,entry,warnings,force=false,level=0) {
     const delimited=/^\/(.*)\/([a-z]*)$/is.exec(key);
     if(!delimited&&!force)return null;
-    if(key.length>2048||text.length>65536){warn(warnings,entry.id,'regex_length','世界书正则关键词或扫描文字超过处理上限，已跳过该关键词。');return false;}
+    const lengthWarning={error:'regex_length',message:'世界书正则关键词或扫描文字超过处理上限，已跳过该关键词。'};
+    if(key.length>2048){warn(warnings,entry.id,lengthWarning.error,lengthWarning.message);return false;}
     const api=root.TavernRegexV025;
-    let pattern=api?.parsePattern?api.parsePattern(key):{source:delimited?delimited[1]:key,flags:delimited?delimited[2]:''};
-    let reason=api?.syncGuard?api.syncGuard(pattern,text.length):null;
-    // Independent --without B fallback remains safe: no repetition,
-    // lookarounds or backreferences run on the main thread in that build.
+    const pattern=api?.parsePattern?api.parsePattern(key):{source:delimited?delimited[1]:key,flags:delimited?delimited[2]:''};
+    let reason=api?.syncGuard?api.syncGuard(pattern,text.length,text.length<=65536?text:undefined):null;
+    // The standalone worldbook build retains its conservative fallback.
     if(!api?.syncGuard&&/[+*?{]|\\[1-9]|\\k</.test(pattern.source))reason={error:'unsafe_pattern',message:'复杂世界书正则需要正则模块的安全检查，已跳过。'};
-    if(reason){warn(warnings,entry.id,reason.error||'unsafe_pattern',reason.message||'世界书正则不满足安全执行条件，已跳过。');return false;}
+    if(text.length>65536&&(!reason||reason.error==='work_limit'))reason=lengthWarning;
+    if(reason?.error==='work_limit'&&api?.keywordGuard)reason=api.keywordGuard(pattern,text,reason);
+    if(['work_limit','regex_length'].includes(reason?.error)){
+      const resolution=keywordResolver?.(pattern,text,level);
+      if(typeof resolution==='boolean')return resolution;
+      if(resolution?.error)reason={error:resolution.error,message:{
+        timeout:'世界书关键词正则执行超时，已跳过。',
+        worker_unavailable:'世界书关键词正则的隔离执行环境不可用，已跳过。',
+        invalid_regex:'世界书关键词正则无效，已跳过。',
+      }[resolution.error]||'世界书关键词正则未能在隔离环境执行，已跳过。'};
+    }
+    if(reason){warn(warnings,entry.id,reason.error,reason.message||'世界书正则不满足安全执行条件，已跳过。');return false;}
     try {return new RegExp(pattern.source,pattern.flags).test(text);}
     catch {warn(warnings,entry.id,'invalid_regex','世界书关键词正则无效，已跳过：'+key);return false;}
   }
-  function matchKey(key,text,entry,options,warnings) {
+  function matchKey(key,text,entry,options,warnings,level) {
     if(typeof options.expandKey==='function')key=str(options.expandKey(key,entry));
     if(!key.trim())return false;
-    const regex=regexTest(key,text,entry,warnings,entry.useRegex);if(regex!==null)return regex;
+    const regex=regexTest(key,text,entry,warnings,entry.useRegex,level);if(regex!==null)return regex;
     const sensitive=entry.caseSensitive??options.caseSensitive??DEFAULTS.caseSensitive;
     if(!sensitive){key=key.toLowerCase();text=text.toLowerCase();}
     if(!(entry.matchWholeWords??options.matchWholeWords??DEFAULTS.matchWholeWords)||key.split(/\s+/).length>1)return text.includes(key);
@@ -151,12 +167,12 @@
       return '\x01'+((options.includeNames??DEFAULTS.includeNames)&&name?name+': ':'')+str(m.content??m.mes);
     }).join('\n');
   }
-  function conditions(entry,text,options,warnings) {
-    const matched=entry.keys.filter(k=>matchKey(k,text,entry,options,warnings));
+  function conditions(entry,text,options,warnings,level) {
+    const matched=entry.keys.filter(k=>matchKey(k,text,entry,options,warnings,level));
     if(!matched.length)return null;
     let secondary=[];
     if(entry.selective&&entry.secondaryKeys.length) {
-      secondary=entry.secondaryKeys.filter(k=>matchKey(k,text,entry,options,warnings));
+      secondary=entry.secondaryKeys.filter(k=>matchKey(k,text,entry,options,warnings,level));
       const any=secondary.length>0,all=secondary.length===entry.secondaryKeys.length;
       if(![any,!all,!any,all][entry.selectiveLogic])return null;
     }
@@ -238,6 +254,7 @@
     if(constantDemand>constantMax){
       const nice=n=>n.toLocaleString('en-US');
       warn(warnings,'constants','constant_budget_overflow','常驻条目共 '+nice(constantDemand)+' 字，已超过世界书预算 '+nice(constantMax)+' 字；可在角色页提高预算（最高 2,000,000）。每轮完整发送粗估：英文约 '+nice(Math.ceil(constantDemand/4))+' tokens，中文约 '+nice(Math.ceil(constantDemand/1.5))+' tokens。');
+      Object.assign(warnings.at(-1),{demand:constantDemand,budget:constantMax,suggested:Math.min(2000000,Math.ceil(constantDemand*1.1/10000)*10000)});
     }
     const suppliedSnapshot=Array.isArray(options.constantsSnapshot)?options.constantsSnapshot:null;
     const frozen=suppliedSnapshot||(!options.resetConstants&&previous.constantsInitialized&&Array.isArray(previous.constantRows)?previous.constantRows:null);
@@ -259,7 +276,7 @@
         if(count<entry.delay||!sticky&&effect?.cooldownUntil&&count<effect.cooldownUntil)continue;
         if(!sticky&&(level===0&&entry.delayUntilRecursion||level>0&&(entry.excludeRecursion||entry.delayUntilRecursion>level)))continue;
         const text=scanBuffer(messages,entry.scanDepth??defaultScan,options)+(level>0?'\n'+recursionContents.join('\n'):'');
-        const matches=sticky?{matched:[],secondary:[],score:0}:conditions(entry,text,options,warnings);
+        const matches=sticky?{matched:[],secondary:[],score:0}:conditions(entry,text,options,warnings,level);
         if(!matches)continue;
         const row=prepared(entry);row._sticky=sticky;row._score=matches.score;
         row.recursionDepth=level;row.matchedKeys=matches.matched;
@@ -288,7 +305,7 @@
     const state={version:1,turnId,rerollCount,messageCount:count,constantsInitialized:true,constantRows:clone(constantRows),effects,...(Object.keys(constantBudgetDropped).length?{constantBudgetDropped}:{})};
     return {constants,triggered,depthEntries,selected:ordered,state,reasons:ordered.map(e=>({id:e.id,title:e.title,reasons:[...e.reasons],constant:e.constant,recursionDepth:e.recursionDepth||0})),warnings,budgetDropped:[...budgetDropped.values()],templateSkipped:entries.filter(row=>row.ejsSkipped).map(({id,title})=>({id,title})),chars:used,triggerChars:used-usedConstants,constantChars:usedConstants,remainingEntries:Math.max(0,maxEntries-ordered.length+(split?constantCount:0)),remainingChars:Math.max(0,maxChars-used+(split?usedConstants:0)),recursionDepth:maxLevel};
   }
-  return Object.freeze({POSITION,LOGIC,DEFAULTS,normalizeEntries,hasAdvancedRules,describeUnsupported,evaluate,compare,random,fingerprint});
+  return Object.freeze({POSITION,LOGIC,DEFAULTS,normalizeEntries,hasAdvancedRules,describeUnsupported,evaluate,withKeywordResolver,compare,random,fingerprint});
 });
 
 

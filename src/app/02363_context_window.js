@@ -127,6 +127,30 @@ const ContextWindow = (() => {
       nextWindow: options.preserve && valid ? { ...window, startId } : { startId }
     };
   }
+  // Rebuild from the oldest boundary. A gap prevents every later block from moving.
+  function companionPlan(chat, settings, covered, preserve = false) {
+    const rs = rounds(chat), {floor, ceiling} = limits(settings);
+    const step = Math.max(1, ceiling - floor);
+    const previous = chat.companionWindowState;
+    const maximum = preserve ? (previous?.chatId === chat.id ? rs.findIndex(r => r.id === previous.startId) : 0) : rs.length;
+    const all = messages(chat), seen = new Set();
+    for (const m of all) {
+      if (!m?.id || seen.has(m.id)) return null;
+      seen.add(m.id);
+    }
+    let first = 0, index = 0;
+    while (rs.length - first > ceiling && first + step <= maximum) {
+      const next = first + step, end = rs[next].startIndex;
+      if (rs.slice(first, next).some(r => !r.complete)) break;
+      for (; index < end; index++) {
+        const m = all[index];
+        if (!isHistory(m) || m.kind === 'greeting') continue;
+        if ((m.role === 'assistant' && !isCompleteReply(m)) || !covered.has(m.id)) return first ? rs[first].id : null;
+      }
+      first = next;
+    }
+    return first ? rs[first].id : null;
+  }
   function invalidate(chat, affectedIndex) {
     const prior = chat?.contextWindow && typeof chat.contextWindow === 'object' ? { ...chat.contextWindow } : { startId: null };
     const rs = rounds(chat), start = rs.find(r => r.id === prior.startId);
@@ -137,7 +161,21 @@ const ContextWindow = (() => {
     // Reporting must never silently trim or initialize a persistent window.
     return plan(chat, settings, { preserve: true });
   }
-  return Object.freeze({ limits, rounds, completedReplies, tail, coverage, plan, invalidate, info, version: '0.8.2' });
+  return Object.freeze({ limits, rounds, completedReplies, tail, coverage, plan, companionPlan, invalidate, info, version: '0.8.2' });
 })();
 if (typeof module === 'object' && module.exports) module.exports = ContextWindow;
 
+
+const companionWindowTurns = new WeakMap();
+function boundedCompanionWindow(chat) {
+ return !!chat?.companion && !chat.sourceTranscript && currentCharacter?.id===chat.characterId &&
+  companionWindowMode(currentCharacter)==='bounded';
+}
+function companionWindowStart(chat) {
+ const turn=chat?.companion&&companionWindowTurns.get(chat),legacy=chat?.contextWindow?.startId;
+ if(!turn||!boundedCompanionWindow(chat))return legacy;
+ // Never send more than the baseline slice: keep the later of the PE start and a
+ // legacy start that still names a user round (the same lookup as ContextWindow.tail).
+ const rs=ContextWindow.rounds(chat),at=id=>id?rs.findIndex(r=>r.id===id):-1;
+ return at(legacy)>at(turn.startId)?legacy:turn.startId;
+}

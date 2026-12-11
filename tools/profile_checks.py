@@ -1,6 +1,6 @@
 import hashlib, json, re, subprocess
 from html.parser import HTMLParser
-from assemble import SRC, profile_files, fragment_bytes
+from assemble import SRC, profile_files, fragment_bytes, stamp_build
 
 BANNED = ('siteLibraryEnabledV028', '/library', '/admin', 'mzAdminPanel', '组内', '站长管理', '受邀成员')
 LOCAL_IDENTIFIERS = ('mzApi', 'mzMe', 'mzManifest')
@@ -13,7 +13,7 @@ LOCAL_WORDS = ('小站', '云端', '同步')
 OPEN_SOURCE_NAME = ('Our'+'Dream')
 OPEN_SOURCE_ATTRIBUTIONS = tuple('('+name+')' for name in ('Claude','Codex','GPT','Gemini')) + ('Claude '+'acceptance','acceptance '+'fix')
 LOCAL_EXEMPTIONS = {
-    'data/08199_release_changes.js': '3128c70e98939e07a6ea4c8bdb026d1c9d269e49a117edf8cc2466bc23b2667d',
+    'data/08199_release_changes.js': '87b153319ac534f217c21ba305d1558924360461f28e22be4b78f7e29c1b8adb',
     'sandbox/16945_shared_core.js': '228fb32046bbc8fb4878fa268b248aef2e3271aa3a2db00aa92f2261f89b6fd3',
     'sandbox/17401_serialized_bootstrap.js': 'fd2c7a30819aa9e94bc8ce4cc37cdf359d645a2f484ef4d54fd75de41724d896',
     'scripts/21262_mirror_coalescing.js': 'c8e36aed7d1b628b376eeaa69d8f488a4b981b02a9aed3181cdada6344889b00',
@@ -159,8 +159,11 @@ def local_artifact_fragments(data, manifest):
     """Split the shipped bytes at the local projection's fragment boundaries."""
     chunks = []
     offset = 0
-    for name in profile_files('local', manifest):
-        projected = fragment_bytes(name, 'local', [])
+    projections = [(name, fragment_bytes(name, 'local', [])) for name in profile_files('local', manifest)]
+    # The build token is stamped with a same-length fingerprint of the whole page; compare against that.
+    expected = stamp_build(b''.join(projected for _, projected in projections))
+    for name, projected in projections:
+        projected = expected[offset:offset+len(projected)]
         raw = data[offset:offset+len(projected)]
         require(raw == projected, f'Local fragment mismatch: {name}')
         chunks.append((name, raw))
@@ -202,6 +205,11 @@ def scan_local(fragments, sandbox):
     exempted = {}
     for name, raw in fragments:
         counts = {word: raw.count(word.encode()) for word in LOCAL_WORDS}
+        # Only the name of the empty settings section appears in the local client.
+        if name == 'ui/19777_presentation_layout.js':
+            placeholder = "sync=settingsGroupV028(root,'syncSettingsV030','同步')".encode()
+            if raw.count(placeholder) == 1:
+                counts['同步'] -= 1
         digest = LOCAL_EXEMPTIONS.get(name)
         if digest and sha(raw) == digest and sha((SRC / name).read_bytes()) == digest:
             exempted[name] = {'sha256': digest, 'hits': counts}

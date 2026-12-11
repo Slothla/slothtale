@@ -153,7 +153,7 @@ async def main():
     async def press_restore(page):
         await close_dialogs(page)
         await open_settings(page)
-        panel = page.locator('#backupPanel')
+        panel = page.locator('#backupSettingsV028')
         if not await panel.evaluate('node=>node.open'):
             await panel.locator(':scope > summary').click()
         button = panel.get_by_role('button', name='恢复内置示范卡', exact=True)

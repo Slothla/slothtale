@@ -1,5 +1,6 @@
 """Build the two open SlothTale clients. Output is disposable."""
 import argparse
+import hashlib
 import json
 from pathlib import Path
 import re
@@ -9,6 +10,8 @@ ROOT=Path(__file__).resolve().parents[1]
 SRC=ROOT/'src'
 PROFILES=('public','local')
 EXCLUDED=('node_modules','.wrangler','__pycache__')
+# Same build tag as the private assembler: a same-length fingerprint of the page, computed with the token in place.
+BUILD_TOKEN=b'@SRCFP@'
 MARKER=re.compile(rb'(/\*@|<!--@)(?:(if:site|else|endif)(\*/|-->))?')
 
 def project(raw,profile):
@@ -37,6 +40,10 @@ def fragment_bytes(name,profile,ranges=()):
     if p.resolve()!=p or not p.is_relative_to(SRC) or '..' in Path(name).parts:raise ValueError('Invalid fragment path')
     return project(p.read_bytes(),profile)
 
+def stamp_build(data):
+    if data.count(BUILD_TOKEN)!=1:return data
+    return data.replace(BUILD_TOKEN,hashlib.sha256(data).hexdigest()[:len(BUILD_TOKEN)].encode())
+
 def build(profile,output):
     if profile not in PROFILES:raise ValueError('Unsupported profile')
     folder=output/profile
@@ -49,7 +56,7 @@ def build(profile,output):
         (folder/'worker.mjs').write_bytes(fragment_bytes('site/worker.mjs',profile))
     manifest=json.loads((SRC/'manifest.json').read_text())
     page=web/'index.html'
-    page.write_bytes(b''.join(fragment_bytes(n,profile) for n in profile_files(profile,manifest)))
+    page.write_bytes(stamp_build(b''.join(fragment_bytes(n,profile) for n in profile_files(profile,manifest))))
     shutil.copyfile(SRC/'sandbox-v026.html',web/'sandbox-v026.html')
     shutil.copytree(ROOT/'plugins-v026',web/'plugins')
     return page

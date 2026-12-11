@@ -472,7 +472,7 @@ test('版本历史记不进去就整个中止；角色不存在时新建；回�
 });
 
 test('界面文字：入口在“备份与恢复”里；默认角色名和简介已换；不出现平台全称',()=>{
- const panel=HTML.match(/<details class="advanced" id="backupPanel">[\s\S]*?<\/details>/)[0];
+ const panel=HTML.match(/<section class="section" id="backupRecoverySettingsV030">[\s\S]*?<\/section>/)[0];
  assert.ok(panel.includes('<button id="restoreBuiltinCard">恢复内置示范卡</button>'));
  assert.equal(HTML.split('id="restoreBuiltinCard"').length,2);
  assert.ok(HTML.includes("$('restoreBuiltinCard').onclick=()=>runUI(restoreBuiltinCard);"));

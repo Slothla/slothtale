@@ -4,9 +4,19 @@
  */
 const tavernPromptRegexEngineV029='ordered-worker-v029';
 async function tavernPreparePromptRegexV029(chat,options={}){
+ // Every actual assembly, including refusal retries, passes through this hook.
+ // Revalidate the selected boundary after asynchronous retrieval, without advancing.
+ const prior=chat&&companionWindowTurns.get(chat);
+ if(prior?.startId&&prior.archive&&boundedCompanionWindow(chat)){
+  const signal=options.preview?undefined:activeRequest?.signal;
+  await prepareCompanionWindow(chat,{preview:true,preserve:true,signal,boundary:{chatId:chat.id,startId:prior.startId}});
+  if(signal?.aborted)throw signal.reason;
+  const live=companionWindowTurns.get(chat);
+  if(prior.startId!==live?.startId||prior.archive!==live?.archive)companionAssemblySendCache.delete(chat);
+ }
  if(!chat||!tavernRegexAllowedV025(chat)||!TavernRegexV025.hasScripts(tavernScriptsV025()))return;
- const character=currentCharacter,tail=ContextWindow.tail(chat,chat.contextWindow?.startId);
- const epoch=chat.contextWindow?.startId||tail[0]?.id||'initial';
+ const character=currentCharacter,tail=ContextWindow.tail(chat,companionWindowStart(chat));
+ const epoch=companionWindowStart(chat)||tail[0]?.id||'initial';
  const scripts=tavernScriptsV025(),signature=JSON.stringify(scripts);
  const depths=TavernRegexV025.depthSnapshot(chat,tail,epoch);
  const previous=chat.tavernPromptCache;

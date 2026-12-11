@@ -92,6 +92,10 @@ const REQUEST_LABELS={
  chat:'聊天','tracker-user':'追踪器 · 用户侧','tracker-character':'追踪器 · 角色侧',
  world:'世界模型',summary:'摘要',unknown:'未分类'
 };
+const M1_REQUEST_LABELS={
+ 'day-draft':'暂记',librarian:'图书管理员',archive:'每日整理','cross-chat':'跨对话检索',
+ review:'回复复核','review-fix':'复核后改写'
+};
 
 function addUsageRecords(message,records){
  if(!message||!records.length)return;
@@ -125,9 +129,9 @@ function renderReplyUsage(parent,message,label=''){
  wsEl(detail,'summary',label?(showSummary?label+' · '+summary:label):summary,!label||showSummary?'help message-usage':'help');
  if(label&&!showSummary)wsEl(detail,'p',summary,'help message-usage');
  const body=wsEl(detail,'div',null,'usage-breakdown');
- for(const [kind,label] of Object.entries(REQUEST_LABELS)){
+ for(const [kind,label] of Object.entries({...REQUEST_LABELS,...M1_REQUEST_LABELS})){
   const list=records.filter(record=>(record.kind||'unknown')===kind);
-  if(!list.length&&['unknown','photo-prompt','image','web-helper','mvu-update'].includes(kind))continue;
+  if(!list.length&&(['unknown','photo-prompt','image','web-helper','mvu-update'].includes(kind)||Object.hasOwn(M1_REQUEST_LABELS,kind)))continue;
   const section=wsEl(body,'section',null,'usage-section');section.dataset.kind=kind;
   wsEl(section,'h4',label);
   if(!list.length){wsEl(section,'p','这一轮无此类请求','help');continue}
@@ -178,9 +182,9 @@ function showCacheBreakdown(){
  host.replaceChildren();
  wsEl(host,'p','最近 '+count+' 轮回复 · 按每轮命中率求平均','help');
  const grid=wsEl(host,'div',null,'usage-groups');
- for(const [kind,label] of Object.entries(REQUEST_LABELS)){
+ for(const [kind,label] of Object.entries({...REQUEST_LABELS,...M1_REQUEST_LABELS})){
   const groupsByProvider=groups.get(kind);
-  if(!groupsByProvider&&['unknown','web-helper'].includes(kind))continue;
+  if(!groupsByProvider&&(['unknown','web-helper'].includes(kind)||Object.hasOwn(M1_REQUEST_LABELS,kind)))continue;
   const section=wsEl(grid,'section',null,'usage-section');section.dataset.kind=kind;
   wsEl(section,'h3',label);
   wsEl(section,'p',usageRollup(groupsByProvider?.get('all')));

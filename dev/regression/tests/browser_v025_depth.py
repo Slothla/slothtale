@@ -12,7 +12,7 @@ from browser_mock import CORS,handle,usage
 
 async def role_advanced(page,role_id):
  await act(page,'go','character/'+role_id)
- if await page.locator('#wsPage .ws-role-header .ws-role-more').count():
+ if await page.locator('#wsPage .ws-role-header .ws-role-more').count() or await page.locator('#wsPage .ws-tabs').get_by_role('button',name='酒馆兼容',exact=True).count():
      await act(page,'go','character/'+role_id+'/compat')
  else:
      await page.get_by_role('button',name='角色卡',exact=True).click()

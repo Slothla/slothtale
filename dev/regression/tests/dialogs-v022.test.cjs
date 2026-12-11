@@ -10,7 +10,7 @@ assert.match(HTML,/entity\.reads\.includes\(f\.key\),async v=>/);
 assert.match(HTML,/item\.reads\.includes\(f\.key\),async v=>/);
 assert.match(HTML,/await change\(type==='checkbox'/);
 assert.match(HTML,/window\.addEventListener\('hashchange',async\(\)=>/);
-assert.match(HTML,/const name=\(await sitePrompt\('给这段对话起个名字'/);
+assert.match(HTML,/const name=\(await sitePrompt\('修改对话标题'/);
 assert.match(HTML,/sitePrompt\('编辑这一轮的世界事件',event\.text,'编辑世界事件',\{multiline:true\}\)/);
 assert.match(HTML,/return answer\.value==='yes'\?answer\.input:null/);
 assert.match(HTML,/#mzChoiceActions\{[^}]*flex-direction:row;flex-wrap:nowrap/);

@@ -249,7 +249,14 @@ function bind(){
  $('memo').oninput=e=>{if(!currentChat||loading)return;currentChat.memo=e.target.value;currentChat.updatedAt=iso();clearTimeout(memoTimer);const c=currentChat;memoTimer=setTimeout(()=>{memoTimer=null;persistChat(c).catch(()=>{})},300)};
  $('autoMemory').oninput=e=>{if(!currentChat||loading)return;repairMemory(currentChat);currentChat.memory.summary=e.target.value;delete currentChat.memory.prepared;const h=currentChat.memory.history.at(-1);if(h&&h.throughId===currentChat.memory.throughId)h.text=e.target.value;currentChat.updatedAt=iso();renderMemory();clearTimeout(summaryTimer);const c=currentChat;summaryTimer=setTimeout(()=>{summaryTimer=null;persistChat(c).catch(()=>{})},300)};
  $('summarizeNow').onclick=()=>runUI(()=>summarizeMemory(currentChat,true));$('clearAutoMemory').onclick=()=>runUI(clearMemory);
- $('exportAll').onclick=()=>runUI(()=>exportBackup(true));$('exportOne').onclick=()=>runUI(()=>exportBackup(false));$('exportJsonl').onclick=()=>runUI(exportJsonl);$('importBtn').onclick=()=>$('importFile').click();$('importFile').onchange=e=>{const f=e.target.files[0];e.target.value='';runUI(()=>importBackup(f))};$('deleteChat').onclick=()=>runUI(async()=>{await archiveCurrent();settingsArchiveLabelV030()});$('showRecovery').onclick=()=>runUI(showRecovery);$('restoreBuiltinCard').onclick=()=>runUI(restoreBuiltinCard);
+ $('exportAll').onclick=()=>runUI(()=>exportBackup(true));
+ const backupCurrent=action=>()=>runUI(()=>{
+  if(!currentChat||isDraft(currentChat)){showToast('请先打开一段已保存的对话。');return;}
+  return action();
+ });
+ $('exportOne').onclick=backupCurrent(()=>exportBackup(false));
+ $('exportJsonl').onclick=backupCurrent(exportJsonl);
+ $('importBtn').onclick=()=>$('importFile').click();$('importFile').onchange=e=>{const f=e.target.files[0];e.target.value='';runUI(()=>importBackup(f))};$('showRecovery').onclick=()=>runUI(showRecovery);$('restoreBuiltinCard').onclick=()=>runUI(restoreBuiltinCard);
  $('downloadAgain').onclick=()=>runUI(async()=>{if(lastBackupObject)downloadJSON(lastBackupObject,`SlothTale_备份_${day()}_${Date.now()}.json`);else await exportBackup(true)});$('dismissBackup').onclick=()=>{$('backupBanner').hidden=true;placeDownloadPanelV030()};$('errorSettings').onclick=()=>{$('errorDialog').close();settingsReturnChatV030=wsReady&&currentChat&&String(wsPage||'').startsWith('chat/')?currentChat.id:null;openSettings()};
  $('setupNext').onclick=()=>runUI(setupNext);$('setupBack').onclick=()=>{if(loading)return;setupStep=Math.max(0,setupStep-1);setupPassed=false;renderSetup()};$('setupLater').onclick=()=>{if(loading){activeRequest?.abort();return}runUI(async()=>{await db.setMeta('onboardingSeen',true);$('setupDialog').close()})};$('setupDialog').addEventListener('cancel',e=>{e.preventDefault()});
  $('importCharacter').onclick=()=>$('characterFile').click();$('characterFile').onchange=e=>{const f=e.target.files[0];e.target.value='';workshopDispatchFile(f)};$('characterFile').oncancel=()=>workshopTakeImportContext();$('exportCard').onclick=()=>runUI(exportCharacter);$('setAvatar').onclick=()=>RoleEditorsC6.pickAvatar(RoleEditorsC6.active($('setAvatar')));$('avatarFile').onchange=e=>{const f=e.target.files[0];e.target.value='';runUI(()=>RoleEditorsC6.avatar(f))};
@@ -259,6 +266,7 @@ function bind(){
   if(RoleEditorsC6.active())return;await roleWriteV027(currentCharacter.id,role=>{role.lore||=[];role.lore.push({id:uid(),title:'新条目',keys:[],content:'',constant:false,enabled:false,priority:0});});renderLore()});
  $('openSplit').onclick=()=>{if(!idle())return;if(!currentChat){showToast('先打开一段对话，再导入旧摘要。');return}if(!$('splitDialog').open)$('splitDialog').showModal()};$('splitRun').onclick=()=>runUI(splitSummary);$('splitApply').onclick=()=>runUI(applySplit);$('splitDialog').addEventListener('close',()=>{splitToken++;if(splitting)activeRequest?.abort();splitDraft=null;splitContext=null;$('splitReview').hidden=true});
  window.addEventListener('beforeunload',e=>{if(loading||pendingWrites||memoTimer||summaryTimer){e.preventDefault();e.returnValue=''}});
+ document.addEventListener('visibilitychange',()=>{if(document.hidden)scheduleCompanionDayDraft('leave');});
  document.addEventListener('visibilitychange',()=>{if(document.hidden&&currentChat&&!loading&&!operationBusy)flushEdits().catch(()=>{})});
  window.addEventListener('storage',e=>{if(e.key===STORAGE_KEY&&uiReady)backupNotice('旧版页面又写入了记录。请关闭旧版；需要合并时，从旧版导出 JSON 后在这里导入，当前新版记录不会被覆盖。')});
 }
