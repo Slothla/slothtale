@@ -160,7 +160,7 @@ async def chat_layout(server,mobile):
     await page.wait_for_function('v016.chat()?.draft')
     await send(page,'晚安')
     if mobile:
-        await expect(page.locator('#wsChatTitle')).to_be_hidden()
+        await expect(page.locator('#wsChatTitle')).to_be_visible()
         await screenshot(page,'chat_390')
     else:
         for width in (1366,1920,2560):
@@ -214,7 +214,7 @@ async def role_archive(server):
     await group.locator('summary').first.click()
     await group.get_by_label('对话操作',exact=True).click()
     await expect(group.get_by_role('button',name='移入回收站',exact=True)).to_be_visible()
-    await expect(group.get_by_role('button',name='改名',exact=True)).to_be_visible()
+    await expect(group.get_by_role('button',name='改标题',exact=True)).to_be_visible()
     await group.get_by_role('button',name='恢复角色',exact=True).click()
     await expect(group).to_have_count(0)
     await act(page,'go','characters')

@@ -25,10 +25,15 @@ async function cleanEmptyChats(){
  return all.filter(row=>!removed.has(row.id));
 }
 function askChoice(title,message,options,{remember=false,help='',danger=false,inputValue=null,multiline=false}={}){
- const dialog=$('mzChoice'),body=$('mzChoiceActions'),check=$('mzRememberPrivate');
+ const dialog=$('mzChoice'),body=$('mzChoiceActions');
+ let check=null;
  $('mzChoiceTitle').textContent=title;$('mzChoiceText').textContent=message;
  if(help)wsEl($('mzChoiceText'),'small',help,'help confirm-help');
- if(check){check.checked=false;check.closest('label').hidden=!remember;}
+ if(remember){
+  const label=wsEl(body.parentElement,'label','以后都自动作为私人卡上传，不再询问','check');
+  check=document.createElement('input');check.type='checkbox';check.id='mzRememberPrivate';
+  label.prepend(check);$('mzChoiceInputWrap').before(label);
+ }
  const input=$('mzChoiceInput');$('mzChoiceInputWrap').hidden=inputValue===null;
  input.value=inputValue===null?'':String(inputValue);input.rows=multiline?4:1;
  input.setAttribute('aria-label',message);input.dataset.multiline=String(multiline);
@@ -43,7 +48,10 @@ function askChoice(title,message,options,{remember=false,help='',danger=false,in
   if(e.key==='Enter'&&!e.shiftKey&&!multiline){e.preventDefault();body.querySelector('button[value="yes"]')?.click();}
  };
  return new Promise(resolve=>{
-  dialog.addEventListener('close',()=>resolve({value:dialog.returnValue,remember:!!check?.checked,input:input.value}),{once:true});
+  dialog.addEventListener('close',()=>{
+   const result={value:dialog.returnValue,remember:!!check?.checked,input:input.value};
+   check?.closest('label').remove();resolve(result);
+  },{once:true});
   dialog.showModal();
   const cancel=body.querySelector('button[value="cancel"]');
   if(inputValue!==null&&!destructive)input.focus();else (cancel||body.querySelector('button'))?.focus();
@@ -170,7 +178,7 @@ async function switchDraftGreeting(chat,index){
  worldReplay(next);renderAll();
 }
 
-const APP_VERSION='v0.31.0',APP_VERSION_LINE='树懒物语 SlothTale '+APP_VERSION;
+const APP_VERSION='v0.32.0',APP_VERSION_LINE='树懒物语 SlothTale '+APP_VERSION;
 // Hotfix 0.31: tools/assemble.py replaces the token with a fingerprint of the built page, so testers can tell builds apart.
 const APP_BUILD_V031='@SRCFP@';
 const ROLE_TABS=[

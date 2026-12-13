@@ -810,7 +810,9 @@
         "local"
       ],
       "inputs": [
-        "dev/cache-layout-v029.js",
+        "src/cache/20036_layout_engine.js",
+        "build/public/public/index.html",
+        "build/local/index.html",
         "dev/regression/测试卡/v029_synthetic/Lina_v029_large_worldbook_synthetic.json",
         "dev/tavern-worldbook-v027.js"
       ],

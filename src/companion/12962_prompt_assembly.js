@@ -119,6 +119,8 @@ function companionAssembleMessages(chat,options={}){
  append('opening',companionOpeningBlock(chat),'D',{literal:true});
  const reference=companionReference(chat);
  if(reference&&!selected&&!options.skipRetrieval)append('librarian',reference,'D',{literal:true});
+ const recall=companionRecallRule(chat,blocks.filter(b=>b.id==='librarian').map(b=>b.text).join('\n'),lang);
+ if(recall)push('librarian',recall,'D','system',true);
  if(options.webHelper&&!options.skipRetrieval)append('webData',webHelperPrompt(chat,options.webHelper),'D',{literal:true});
  // Companion mode has no world facts; preserve the shared helper if an old
  // imported conversation still has a supported fact block.
@@ -136,11 +138,13 @@ function companionAssembleMessages(chat,options={}){
 function companionAssemblyFingerprint(chat,archive){
  const last=chat.messages.at(-1),rows=chat.messages.map(m=>({role:m.role,content:m.content,auto:m.auto,
   createdAt:m===last&&m.role==='user'?undefined:m.createdAt,dayDivider:m.dayDivider,attachments:m.attachments,webMode:m.webMode}));
- return JSON.stringify({id:chat.id,character:currentCharacter,settings:state.settings,persona:personaFor(chat),
+ const time=companionTurnTime(chat,new Date(),false);
+ return JSON.stringify({id:chat.id,time:[time.date,time.showWeather,time.gap>TIME_GAP_HOURS*3600000],character:currentCharacter,settings:state.settings,persona:personaFor(chat),
   companion:chat.companion,memo:chat.memo,memory:chat.memory,window:chat.contextWindow,companionStart:companionWindowStart(chat),rows,archive});
 }
 async function prepareCompanionAssemblyTurn(chat,{mode='reply',signal,preview=false,skipRetrieval=false,beginLibrarianUsage}={}){
  signal??=new AbortController().signal;
+ if(mode==='reply'||!companionRolePrevious.has(chat))await prepareCompanionRoleTime(chat,signal);
  companionAssemblySendCache.delete(chat);
  if(!preview&&mode==='reply'){
   const cached=companionAssemblyPreviews.get(chat.id);
@@ -157,8 +161,10 @@ async function prepareCompanionAssemblyTurn(chat,{mode='reply',signal,preview=fa
     companionReferences.set(chat,clone(cached.archive));
     const turn=clone(cached.turn);turn.userId=latestTrackerUser(chat)?.id||'';companionMemoryTurns.set(chat,turn);
     if(selected)librarianResults.set(chat,selected);else librarianResults.delete(chat);
-    if(cached.weather)weatherForChat.set(chat,cached.weather);else weatherForChat.delete(chat);
-    companionAssemblySendCache.set(chat,clone(cached.assembly));
+    if(cached.timeState===companionTurnWeatherState(chat)){
+      if(cached.weather)weatherForChat.set(chat,cached.weather);else weatherForChat.delete(chat);
+      companionAssemblySendCache.set(chat,clone(cached.assembly));
+     }else await refreshCompanionTurnWeather(chat,{signal});
    }else{
     librarianResults.delete(chat);
     await prepareCompanionReply(chat,{signal});
@@ -196,7 +202,7 @@ async function previewCompanionRequest({original=currentChat,previewText,skipRet
  const payload=API.buildRequest({profile:requestProfile,settings:clone(state.settings),kind:'chat',stream:state.settings.streaming,messages}).payload;
  if(!skipRetrieval&&canReuse)companionAssemblyPreviews.set(chat.id,{at:Date.now(),fingerprint,assembly:clone(assembly),
   archive:clone(companionReferences.get(chat)),turn:clone(companionMemoryTurns.get(chat)),selected:clone(librarianResults.get(chat)||null),
-  weather:weatherForChat.get(chat),webMode:latestTrackerUser(chat)?.webMode,lookup:clone(lookup)});
+  weather:weatherForChat.get(chat),timeState:companionTurnWeatherState(chat),webMode:latestTrackerUser(chat)?.webMode,lookup:clone(lookup)});
  // Provider cache annotations are part of the final wire messages. Keep the
  // raw assembly only in the ephemeral send cache; show/copy the API result.
  return {payload,...assembly,messages:payload.messages,skipRetrieval,model:requestProfile.model};
@@ -690,8 +696,10 @@ function renderChatRowActions(parent,chat,mobileActions,group=false){
   if(details.open&&details.isConnected&&entries.length&&!draftsButton)
    draftsButton=wsButton(details,'回复初稿',()=>showReviewOriginals(entries,draftsButton));
  });
- wsButton(details,'改名',async()=>{await renameChat(chat.id);await wsRender();});
- renderCompanionKindSelect(details,chat);
+ wsButton(details,'改标题',async()=>{details.open=false;await renameChat(chat.id);await wsRender();});
+  renderCompanionKindSelect(details,chat,{rowMenu:true});
+  wsButton(details,'下载',async()=>{details.open=false;await exportBackup(false,chat.id);});
+  wsButton(details,'导入这段对话',()=>{details.open=false;return openImportChat(chat.companion?'companion':'rp');});
  wsButton(details,'移入回收站',async()=>{
   const latest=await db.getChat(chat.id);
   if(!await siteConfirm('把对话「'+(latest?.title||chat.title||'未命名对话')+'」移入回收站？可在“回收站与恢复副本”找回。','移入回收站','移入回收站'))return;
@@ -802,7 +810,7 @@ function renderContinuationTail(list,chat){
  const box=wsEl(list,'section',null,'continuation-tail');
  wsEl(box,'h3','接续的前文');
  const title=chat.companion.tailTitle;
- wsEl(box,'p',(title?'接续自《'+title+'》':'接续的对话')+' · 只读 · 这些内容会作为前文发给他','help');
+ wsEl(box,'p',(title?'接续自《'+title+'》':'接续的对话')+' · 只读 · 这些内容会作为前文发给 Ta','help');
  const append=(host,rows)=>{for(const entry of rows){
   const row=wsEl(host,'article',null,'continuation-tail-row');row.dataset.tailRole=entry.role;
   wsEl(row,'small',entry.role==='assistant'?(currentCharacter?.displayName||currentCharacter?.name||'角色'):'用户','help');

@@ -43,7 +43,7 @@ function renderChatWindowV024(list,chat){
  for(const [i,m] of messages.slice(w.start).entries()){
   if(autoUser(m))continue;
   const previous=messages[w.start+i-1];
-  const signature=JSON.stringify([m,(m.finishReason==='length'||m.partial)&&lastId===m.id,previous?.id||null,m.kind==='greeting'?draftGreetingIndices.get(chat):null,!!(m.partial&&messages.at(-1)?.id===m.id),photoJob?.messageId===m.id&&photoJob?.chatId===chat.id,chat.companion?companionFeedbackKind(chat,m):null,tavernDisplayDepthV025(chat,m,w.start+i)]);
+  const signature=JSON.stringify([displayVariableValues(chat,m),Object.fromEntries(Object.entries(m).filter(([key])=>!['tavernVariableSnapshot','mvuReportV026','usage','usageRequests','cacheEstimateV029','backupCounted'].includes(key))),(m.finishReason==='length'||m.partial)&&lastId===m.id,previous?.id||null,m.kind==='greeting'?draftGreetingIndices.get(chat):null,!!(m.partial&&messages.at(-1)?.id===m.id),photoJob?.messageId===m.id&&photoJob?.chatId===chat.id,chat.companion?companionFeedbackKind(chat,m):null,tavernDisplayDepthV025(chat,m,w.start+i)]);
   let entry=w.nodes.get(m.id);
   if(!entry||entry.signature!==signature||w.context!==context||!entry.node.isConnected){
    const node=messageNode(m,previous);

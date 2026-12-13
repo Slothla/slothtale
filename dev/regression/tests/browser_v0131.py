@@ -79,7 +79,7 @@ async def main():
             # Download fallback inside the chat options sheet.
             await pg.click('#wsOptionsOpen')
             # Hotfix 0.31: the per-chat download keeps its ID and sits at the top level of the chat menu.
-            async with pg.expect_download() as d: await pg.locator('#wsChatOptions > .dialog-body > #exportOne').click()
+            async with pg.expect_download() as d: await pg.locator('#wsChatOptions #exportOne').click()
             assert (await d.value).suggested_filename.endswith('.json')
             panel=pg.locator('#wsChatOptions #mzDownloadPanel');await panel.wait_for(state='visible')
             link=panel.get_by_role('link',name='点此下载');assert (await link.get_attribute('href')).startswith('blob:') and (await link.get_attribute('download')).endswith('.json')

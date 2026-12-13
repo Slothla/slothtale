@@ -113,7 +113,7 @@ function cacheRenderRoleV029(parent,c){
  const prefs=cachePrefsV029(c),section=wsEl(parent,'details',null,'advanced cache-settings-v029');section.id='cacheSettingsV029';
  wsEl(section,'summary','缓存布局');const body=wsEl(section,'div',null,'advanced-body');
  const mode=tavernSelectV025(body,'世界书与历史顺序',prefs.mode,cacheModesV029);
- wsEl(body,'p','历史优先沿用旧版。世界书优先把可稳定使用的背景放到历史之前；混合只纳入连续触发的背景。保存后在新对话、上下文裁剪或手动重新评估时生效。','help');
+ wsEl(body,'p','历史优先沿用旧版。世界书优先把可稳定使用的背景放到历史之前；混合会在评估时纳入连续触发满 K 轮的背景和条件规则。已纳入的规则本轮未触发时仍保留，到评估边界再调整。每 5 个新用户回合，或条目连续触发达到 K 轮时，会重新评估，有变化则从下一回合生效。新对话、上下文裁剪和手动评估也会检查。','help');
  if(tavernWorldModeV025(c,{})==='librarian')wsEl(body,'p','当前世界书策略是图书管理员。布局偏好可先保存；要启用场景区，请在世界书策略中选择酒馆关键词触发或两者并用。','help');
  const advanced=wsEl(body,'details',null,'advanced');wsEl(advanced,'summary','高级 · 调整规则');
  const k=tavernFieldV025(advanced,'连续触发 K 轮才升级',prefs.k,{type:'number',min:1,max:100});

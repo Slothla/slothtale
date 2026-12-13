@@ -89,15 +89,6 @@ function cacheBootstrapV029(frame,n){
  return frames;
 }
 const CACHE_REEVALUATE_TURNS_V029=5;
-function cacheActiveSceneV029(scene,entries,triggered){
- const hits=new Set(triggered.map(e=>String(e.id)));
- const sources=new Map(entries.map(e=>[String(e.id),e]));
- return scene.filter(row=>{
-  const entry=sources.get(String(row.id));
-  const conditional=row.class?.kind==='conditional'||(entry&&CacheLayoutV029.label(entry).kind==='conditional');
-  return !conditional||hits.has(String(row.id));
- });
-}
 const cacheBaseAssembleV029=tavernAssembleRPV025;
 async function cachePrepareV029(chat,options={}){
  if(chat.companion||currentCharacter?.mode==='companion'||!tavernActiveV025(chat)||tavernWorldModeV025(currentCharacter,chat)==='librarian')return;
@@ -125,8 +116,6 @@ async function cachePrepareV029(chat,options={}){
  const base=cacheBaseAssembleV029(chat,{...options,showLore:false,preview:true});
  // Prepare factual data once. Only optional counterfactual layouts have a time budget.
  const simulationStart=cacheClockV029(),rendered=new Map();
- const active=cacheActiveSceneV029(state.scene,entries,world.triggered);
- if(active.length!==state.scene.length){state.scene=active;state.revision=(state.revision||0)+1;}
  const sceneIds=new Set(state.scene.map(row=>String(row.id)));
  for(const [id,stats] of Object.entries(state.stats))if(stats.region===2&&!sceneIds.has(id))stats.region=4;
  chat.cacheSceneV029=state;
@@ -140,7 +129,7 @@ async function cachePrepareV029(chat,options={}){
   const selectedProfile={...profile(),model:frame.model};
   const retained=CacheLayoutV029.retainedScene(state,entries);
   estimate=CacheLayoutV029.compare(frames,retained,proposed,cachePriceV029(selectedProfile),{bootstrap});
-  decision=CacheLayoutV029.decide(state,proposed,prefs,estimate,boundary,entries);
+  decision=CacheLayoutV029.decide(state,proposed,prefs,estimate,boundary,entries,world.triggered);
   if((boundary==='streak'||boundary==='periodic')&&decision.changed){
    state.pending={turn,epoch,mode:decision.state.mode,scene:decision.state.scene};
   }else state=decision.state;
@@ -174,12 +163,13 @@ function cacheSceneDynamicV029(result,scene,chat,rendered){
  result.currentState=unique;return result;
 }
 tavernAssembleRPV025=function(chat,options={}){
- const base=cacheBaseAssembleV029(chat,options),stored=chat.cacheSceneV029?.scene||[];
- if(chat.companion||!stored.length||chat.cacheSceneV029?.mode==='history')return base;
- const scene=cacheActiveSceneV029(stored,TavernWorldbookV025.normalizeEntries(tavernWorldEntriesV025()),base.world?.triggered||[]);
- if(chat.companion||!scene.length||chat.cacheSceneV029?.mode==='history')return base;
- const prepared=cachePreparedV029.get(chat);
- const rendered=!options.preview&&prepared?.world===base.world?prepared.rendered:new Map();
+ const base=cacheBaseAssembleV029(chat,options),state=chat.cacheSceneV029;
+ if(chat.companion||!state?.scene?.length||state.mode==='history')return base;
+ const prepared=cachePreparedV029.get(chat),fresh=!options.preview&&prepared&&prepared.world===base.world;
+ const entries=fresh?prepared.entries:TavernWorldbookV025.normalizeEntries(tavernWorldEntriesV025());
+ const scene=CacheLayoutV029.retainedScene(state,entries);
+ if(!scene.length)return base;
+ const rendered=fresh?prepared.rendered:new Map();
  const frame=cacheFrameV029(base,chat,rendered);
  const result={...base,...CacheLayoutV029.arrange(frame,scene)};
  return cacheSceneDynamicV029(result,scene,chat,rendered);
@@ -199,8 +189,9 @@ function cacheBoundariesForV029(chat,messages,assembly){
  const start=Number.isInteger(assembly.historyStart)?assembly.historyStart:history[0]?.index??firstDynamic;
  const end=Number.isInteger(assembly.historyEnd)?assembly.historyEnd:history.length?history.at(-1).index+1:start;
  const scene=blocks.find(b=>b.layer==='S');
+ const summary=blocks.find(b=>b.id==='自动摘要');
  return {chatId:chat.id,epoch:companionWindowStart(chat)||source[0]?.id||chat.messages[0]?.id||'initial',
-  permanentEnd:scene?scene.index:Math.max(0,start),sceneEnd:scene?scene.index+1:null,
+  permanentEnd:summary?.index??(scene?scene.index:Math.max(0,start)),sceneEnd:scene?scene.index+1:null,
   historyStart:Math.max(0,start),historyEnd:Math.max(0,end),historyMessageIds:history,
   blockIds:blocks.map(({index,id,layer})=>({index,id,layer}))};
 }
@@ -236,20 +227,20 @@ window.cacheRequestObservedV029=function(config,options){
      delete virtual.pending;
     }
     virtual.stats=clone(state.stats);virtual.turnIds=[...state.turnIds];
-    virtual.scene=cacheActiveSceneV029(virtual.scene,entries,world.triggered);
     if(boundary){
      const proposed=cacheFillSceneV029(CacheLayoutV029.candidate(virtual,entries,world.triggered,{...prefs,mode}),frame,clone(chat));
      let frames=[...local.frames.filter(f=>f.turnId!==frame.turnId&&f.model===frame.model),frame].slice(-(prefs.n+1));
      const bootstrap=frames.length<2&&boundary==='new-chat';if(bootstrap)frames=cacheBootstrapV029(frame,prefs.n);
      const retained=CacheLayoutV029.retainedScene(virtual,entries);
      const estimate=CacheLayoutV029.compare(frames,retained,proposed,cachePriceV029({...profile(),model:frame.model}),{bootstrap});
-     const choice=CacheLayoutV029.decide(virtual,proposed,{...prefs,mode},estimate,boundary,entries);
+     const choice=CacheLayoutV029.decide(virtual,proposed,{...prefs,mode},estimate,boundary,entries,world.triggered);
      if((boundary==='streak'||boundary==='periodic')&&choice.changed){
       virtual.pending={turn:frame.turnId,epoch:frame.epoch,mode:choice.state.mode,scene:choice.state.scene};
      }else virtual=choice.state;
     }
-    const simulated=CacheLayoutV029.arrange(frame,mode==='history'?[]:virtual.scene);
-    const computed=CacheLayoutV029.serialize(cacheSceneDynamicV029({...simulated,currentState:prepared.base.currentState,depthRows:prepared.base.depthRows},mode==='history'?[]:virtual.scene,clone(chat),prepared.rendered).messages);
+    const scene=mode==='history'?[]:CacheLayoutV029.retainedScene(virtual,entries);
+    const simulated=CacheLayoutV029.arrange(frame,scene);
+    const computed=CacheLayoutV029.serialize(cacheSceneDynamicV029({...simulated,currentState:prepared.base.currentState,depthRows:prepared.base.depthRows},scene,clone(chat),prepared.rendered).messages);
     const value=CacheLayoutV029.prefix(local.virtual[mode]?.last,computed);
     if(clock()>deadline)throw Error('timeout');
     record.alternatives[mode]={chars:value.chars,tokens:value.tokens,available:value.available,totalTokens:CacheLayoutV029.tokens(computed),activeMode:virtual.mode};

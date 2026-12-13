@@ -146,18 +146,24 @@ const RoleEditorsC6=(()=>{
   const merged=ODTracker.merge(base,parsed.definition,mode);
   return {mode,text,chatId,baseDefinition,mergeBase,definition:merged.definition,skipped:merged.skipped||[],warnings:[...(parsed.ignoredText?['已忽略 JSON 以外的文字']:[]),...(parsed.warnings||[]),...(merged.warnings||[])]};
  }
- function confirmWorldBook(result){
+ function confirmWorldBook(result,budget){
   return new Promise(resolve=>{
    const dialog=wsEl(document.body,'dialog');
    wsEl(dialog,'h3','世界书导入预览 · '+result.name);
    wsEl(dialog,'p',result.total+' 条原始条目 · 新增 '+result.added+' 条');
    for(const e of result.entries)wsEl(dialog,'p',e.title);
    for(const row of result.report)wsEl(dialog,'p',row.title+' · '+row.fields.join('、'));
-   // The import action is awaiting this dialog inside runUI.
-   for(const [label,value] of [['暂存并返回','stage'],['放弃本次修改','cancel']]){
+   const choices=[['暂存并返回','stage'],['放弃本次修改','cancel']];
+   if(budget?.demand>2000000)wsEl(dialog,'p','常驻条目超过世界书预算上限，需要精简条目。','help');
+   else if(budget?.suggested>budget?.budget){
+    const amount=budget.suggested.toLocaleString('en-US')+' 字';
+    wsEl(dialog,'p','建议把预算调到 '+amount+'。','help');
+    choices.unshift(['一键调整到 '+amount+'并暂存','stage-budget']);
+   }
+   for(const [label,value] of choices){
     const button=wsEl(dialog,'button',label);button.type='button';button.onclick=()=>dialog.close(value);
    }
-   dialog.addEventListener('close',()=>{resolve(dialog.returnValue==='stage');dialog.remove();},{once:true});
+   dialog.addEventListener('close',()=>{resolve(dialog.returnValue||'cancel');dialog.remove();},{once:true});
    dialog.showModal();
   });
  }
@@ -188,7 +194,8 @@ const RoleEditorsC6=(()=>{
      if(!text)throw Error('原文不能为空');
      const reason=voice?undefined:companionFeedbackText(op.reason,2000);
      if(entry[key]!==text||!voice&&reason!==(entry.reason||'')){
-      entry[key]=text;if(!voice)entry.reason=reason;entry.editedAt=op.at;
+      entry[key]=text;entry.editedAt=op.at;
+      if(!voice){entry.reason=reason;delete entry.bansReviewed;refreshCompanionBans(a.corrections);}
      }
     }else throw Error('不支持的人工档案操作');
    }

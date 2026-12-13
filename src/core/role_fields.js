@@ -16,7 +16,7 @@ const RoleFieldsC1=(()=>{
  groups('F04','卡文',data,'description personality mes_example creator_notes system_prompt post_history_instructions');
  groups('F05','场景与开场白',data,'scenario first_mes alternate_greetings');groups('F05','开场白语言',ext,'mizuki_greeting_languages');
  groups('F06','补充与形象','','supplement avatar voiceSamples');groups('F06','补充',pack,'supplement');
- groups('F07','检索设置','referenceSettings','mode budget excerptBudget timeout chapterEvery companionWindow dayDraft crossChat review reviewPrefilter reviewFix dayDraftTuning');
+ groups('F07','检索设置','referenceSettings','mode companionMode workMode mixedMode showCompanionCitations budget excerptBudget timeout chapterEvery companionWindow dayDraft crossChat review reviewPrefilter reviewFix dayDraftTuning');
  groups('F08','追踪器','tracker','definition enabled');groups('F08','追踪器',pack+'.tracker','definition enabled');groups('F08','追踪器定义',odm,'tracker');
  groups('F09','世界表',ext,'mizuki_world');groups('F10','资料库','','lore worldBookImports');groups('F10','资料库',pack,'lore');groups('F10','世界书',data,'character_book');
  groups('F11','兼容内容',ext,'regex_scripts depth_prompt tavern_helper TavernHelper_scripts');groups('F11','快捷回复','','quickReplies');groups('F11','快捷回复',pack,'quickReplies');

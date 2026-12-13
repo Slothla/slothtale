@@ -90,7 +90,7 @@ async def main():
             await pg.locator('#chatContent .footer').last.get_by_role('button',name='继续生成',exact=True).click();await pg.wait_for_function("!document.getElementById('send').disabled && !document.getElementById('streamRow')");assert (await active_chat(pg))['contextWindow']['startId']==start
             checks.append('实际按钮重写/继续生成保持窗口起点')
             row=pg.locator('#chatContent .bubble-row.user').last;await row.locator('.message-tools > summary').click();await row.get_by_role('button',name='编辑原文',exact=True).click();await row.locator('.message-edit textarea').fill('Edited historical user message')
-            old_id=(await active_chat(pg))['id'];await row.get_by_role('button',name='保存原文',exact=True).click()
+            old_id=(await active_chat(pg))['id'];await row.get_by_role('button',name='只保存',exact=True).click()
             await pg.wait_for_function("[...document.querySelectorAll('#chatContent .bubble-row.user .content')].some(e=>e.textContent.includes('Edited historical user message'))")
             edited=await active_chat(pg);assert edited['id']!=old_id;assert edited['contextWindow']['startId'] in [m['id'] for m in edited['messages'] if m['role']=='user'];checks.append('编辑旧消息新建分支并校验窗口起点')
             # Simulate the exact old schema: changed historyLimit, absent new settings/window.

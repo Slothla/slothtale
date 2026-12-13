@@ -1,0 +1,11 @@
+<style>
+.companion-citation-actions { display:flex;align-items:baseline;justify-content:flex-end;gap:6px;margin-top:10px }
+.companion-citation-actions>.message-tools { margin-top:0 }
+.companion-citation { display:none;border:0;background:transparent;color:var(--muted);font-size:calc(12px * var(--fs));line-height:inherit;padding:0 6px }
+.show-companion-citations .companion-citation-actions:has(>.message-tools:not([hidden]):not([style*="display: none"]):not([style*="display:none"]))>.companion-citation { display:inline-block }
+.bubble:has(.message-edit) .companion-citation { display:none !important }
+@media (max-width:760px) {
+ .companion-citation-actions { margin-top:0 }
+ .companion-citation { line-height:1 }
+}
+</style>

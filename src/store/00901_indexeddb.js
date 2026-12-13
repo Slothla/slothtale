@@ -611,7 +611,7 @@
       ]);
       const archives = (await Promise.all(characters.map(async c=>[c.id,await this.getMeta('companion:'+c.id)]))).filter(([,value])=>value);
       return {
-        format: 'mizuki-local-chat-backup', version: 2, appVersion: 'v0.31.0', exportedAt: now(),
+        format: 'mizuki-local-chat-backup', version: 2, appVersion: 'v0.32.0', exportedAt: now(),
         settings: withoutCredentials(settingsRecord?.value || {}),
         activeId: activeRecord?.value || null, activeCharacterId: activeCharacterRecord?.value || null,
         characters, chats, recoverySnapshots:recoverySnapshots.filter(record=>record.kind!=='companion'),
@@ -717,7 +717,7 @@
       try { await done; } catch (error) { throw verificationError || error; }
       return { status:'migrated', migrated:true, count:chats.length, activeId:ids.has(legacy.activeId) ? legacy.activeId : (chats[0]?.id || null), backupTriggered:true };
     }
-    async importBackup(data) {
+    async importBackup(data,attach=null) {
       if (!object(data) || ![1,2].includes(data.version) || !Array.isArray(data.chats) ||
           (data.format && data.format !== 'mizuki-local-chat-backup')) {
         throw new Error('这不是 SlothTale 的聊天备份，请选择本程序导出的 JSON 文件');
@@ -736,7 +736,11 @@
       const existingIds = new Set(existingCharacters.map(item => item.id));
       const chatIdMap = Object.assign(Object.create(null),Object.fromEntries(chats.map(chat => [chat.id, uid()])));
       const characterIdMap = Object.assign(Object.create(null),Object.fromEntries(normalizedCharacters.map(character => [character.id, uid()])));
-      const importedCharacters = normalizedCharacters.map(character => ({...character, id:characterIdMap[character.id], importedFromId:character.id}));
+      if(attach){
+        if(normalizedCharacters.length!==1||normalizedCharacters[0].id!==attach.from||!existingIds.has(attach.to))throw new Error('角色挂载目标已变化，请重新选择');
+        characterIdMap[attach.from]=attach.to;
+      }
+      const importedCharacters = normalizedCharacters.filter(c=>c.id!==attach?.from).map(character => ({...character, id:characterIdMap[character.id], importedFromId:character.importedFromId||character.id}));
       const importedChats = chats.map(chat => {
         const copy = clone(chat), oldId = copy.id;
         copy.id = chatIdMap[oldId]; copy.importedFromId = oldId;
@@ -781,7 +785,7 @@
         importedSnapshots.forEach(record => tx.objectStore('snapshots').put(record));
         importedArchiveSnapshots.forEach(record=>tx.objectStore('snapshots').put(record));
         for (const [id, archive] of Object.entries(data.companionArchives || {})) {
-          if (!characterIdMap[id] || !object(archive)) continue;
+          if (id===attach?.from || !characterIdMap[id] || !object(archive)) continue;
           const copy = clone(archive);
           const remapCompanionIds=value=>{if(!value||typeof value!=='object')return;
             if(typeof value.chatId==='string'&&chatIdMap[value.chatId])value.chatId=chatIdMap[value.chatId];
@@ -797,7 +801,18 @@
           }
           tx.objectStore('meta').put({key:'companion:' + characterIdMap[id],value:copy});
         }
-        if(pluginImportV026)tx.objectStore('meta').put({key:'mizuki:plugins:v026',value:pluginImportV026});
+        if(pluginImportV026){
+          const meta=tx.objectStore('meta'),key='mizuki:plugins:v026';
+          let plugins=pluginImportV026;
+          if(chats.length===1&&normalizedCharacters.length===1){
+            const installed=(await request(meta.get(key)))?.value||[];
+            const known=new Set(installed.map(plugin=>plugin.id));
+            plugins=[...installed,...plugins.filter(plugin=>!known.has(plugin.id))];
+            const limits=globalThis.MizukiPluginFormatV026;
+            if(plugins.length>limits.MAX_PLUGINS||plugins.reduce((sum,p)=>sum+p.bytes,0)>limits.MAX_TOTAL)throw new Error('合并后的插件数量或体积超过上限');
+          }
+          meta.put({key,value:plugins});
+        }
         tx.objectStore('meta').put({key:'lastImport',value:{at:now(),settings:importedSettings,count:importedChats.length}});
       } catch (error) {try {tx.abort();} catch {} await done.catch(()=>{});throw error;}
       await done;

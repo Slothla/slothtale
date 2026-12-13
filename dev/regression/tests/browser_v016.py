@@ -64,6 +64,10 @@ class SyntheticModel:
                     'overwrite':{'2026-10-28':{'summary':'禁止写入的旧档改动'}},'date':'1999-01-01'}
         elif kind=='L4-MERGE':
             result={'summary':'合并同一天的全部记录。','tags':['灯塔'],'quotes':data['parts'][0]['quotes']}
+        elif kind=='AGED':
+            assert set(data)=={'days'} and 1<=len(data['days'])<=6
+            assert all(set(row)=={'date','summary','points'} for row in data['days'])
+            result={'days':[{'date':row['date'],'summary':'Lina 与伙伴讨论灯塔的约定。'} for row in data['days']]}
         elif kind=='L2':
             result={'summary':'Lina 与伙伴持续核对灯塔日志，并在月底确认新的日常约定。'}
         elif kind=='PERSONA':
@@ -112,10 +116,14 @@ async def create_companion(page,device):
     await import_lina(page,start=False)
     role=await act(page,'role');path='character/'+role['id']
     await page.get_by_role('button',name='角色卡',exact=True).click()
-    await page.get_by_role('button',name='改为长期陪伴',exact=True).click()
+    switch=page.get_by_role('button',name='把这个角色整体改为 陪伴（它的所有对话一起改）',exact=True)
+    legacy=page.get_by_role('button',name='改为长期陪伴',exact=True)
+    action=switch.or_(legacy)
+    split=(await action.inner_text())!='改为长期陪伴'
+    await action.click()
     await expect(page.locator('#mzChoice[open]')).to_be_visible()
     if device:await shot(page,device,'mode')
-    await page.locator('#mzChoice[open]').get_by_role('button',name='长期陪伴',exact=True).click()
+    await page.locator('#mzChoice[open]').get_by_role('button',name='确认改为 陪伴' if split else '长期陪伴',exact=True).click()
     if at_least(await page.title(),'v0.23.0'):
         date_switch = page.get_by_role('switch', name='记录认识日期')
         await expect(date_switch.or_(page.locator('input[type=date]:visible'))).to_be_visible()

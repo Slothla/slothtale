@@ -126,6 +126,7 @@ async def main():
             await page.locator('#wsChatBack').click()
             await page.locator('#wsNavItems [data-path="characters"]').click()
             await expect(page.locator('#wsPage h1')).to_have_text('我的角色')
+            await page.locator('#wsPage .ws-tabs').get_by_role('button', name='陪伴', exact=True).click()
             await check_visible(page)
             card = page.locator('.ws-role-card').filter(has_text=name)
             await card.locator('.ws-card-main').click()

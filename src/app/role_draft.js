@@ -3,7 +3,7 @@ const RoleDraftC6=(()=>{
  const sessions=new Map(), F=RoleFieldsC1;
  // Only fields with a C6 editor are accepted. Paths and labels come from C1.
  const fields=new Map([...F.fields.filter(f=>['F01','F02','F03','F04','F05','F06','F07','F13','F14'].includes(f.id)),
-  ...F.fields.filter(f=>f.path==='tracker.enabled'),...F.localFields.filter(f=>f.path==='hideOdGreetingTitle')].map(f=>[f.path,f]));
+  ...F.fields.filter(f=>f.path==='tracker.enabled'),...F.localFields.filter(f=>['hideOdGreetingTitle','tavern.worldBudgetChars'].includes(f.path))].map(f=>[f.path,f]));
  function editBase(role){
   return role.builtIn&&!role.od&&roleOD(role)?{...role,od:roleOD(role)}:role;
  }

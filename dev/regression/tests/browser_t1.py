@@ -41,6 +41,7 @@ async def main():
             await pg.select_option('#modelPreset','deepseek/deepseek-v4.1-flash-1017');await pg.wait_for_timeout(400);await close_dialogs(pg)
             checks.append('模型预设/自定义/供应商切换保持对应连接设置')
             await pg.click('#wsChatTitle')
+            await pg.locator('#wsChatSwitcher').get_by_role('button',name='✎ 改名',exact=True).click()
             await pg.wait_for_function("document.querySelector('.chat-entry.active .chat-title').textContent.includes('合成测试线路')")
             checks.append('对话重命名')
             fixtures=Path(__file__).parent.parent/'测试卡/Lina_cases'

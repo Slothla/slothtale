@@ -129,6 +129,7 @@ Object.assign(v016,{pluginIDs027:()=>scriptPluginsV026.map(p=>p.id),compatPermit
         await expect(tab).to_have_count(0)
         await act(page,'setRole',{'mode':'companion'})
         await act(page,'go','characters')
+        await page.locator('#wsPage .ws-tabs').get_by_role('button',name='陪伴',exact=True).click()
         await page.locator('.ws-role-card').filter(has_text='Lina 普通合成卡').locator('.ws-card-main').click()
         await expect(tab).to_have_count(0)
         await act(page,'go','create')

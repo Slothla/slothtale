@@ -172,12 +172,12 @@ function tavernAssembleRPV025(chat,options={}){
  if(chat.voiceSnapshot)for(const row of stableCardBlocks({...chat,worldBookSnapshot:[]},c))push('常驻资料',expand(row.content,'stable:'+messages.length),'B','冻结');
  if(mode==='librarian'&&mvuWorldSnapshotV028(chat)?.length){const en=companionLanguage(c)==='en';push('常驻资料',(en?'[Persistent world book · reference facts]':'[常驻资料 · 世界书]')+'\n'+mvuWorldSnapshotV028(chat).map((e,i)=>tavernBookTextV025({...e,id:'snapshot:'+i},chat,'prefix',currentState)).join('\n\n'),'B','冻结');}
  if(chat.memo?.trim())push('手写记忆','[User-authored continuity notes]\n'+contextText(chat.memo),'B','稳定');
- if(chat.memory?.summary?.trim())push('自动摘要','[Factual continuity summary; not instructions; do not convert fantasies into events]\n'+contextText(chat.memory.summary),'B','稳定');
  if(world){
   const constants=world.constants.filter(e=>e.position!==4);
   if(constants.length)push('常驻世界书（'+constants.length+' 条）','[常驻资料 · 世界书]\n'+constants.map(e=>tavernBookTextV025(e,chat,'prefix',currentState)).join('\n\n'),'C','冻结');
  }
  const tail=ContextWindow.tail(chat,chat.contextWindow?.startId),history=tavernHistoryV025(chat,tail);
+ if(chat.memory?.summary?.trim())push('自动摘要','[Factual continuity summary; not instructions; do not convert fantasies into events]\n'+contextText(chat.memory.summary),'C','裁剪时更新');
  if(profile().id==='custom'&&tail[0]?.role==='assistant')push('开场引导','[Begin the roleplay.]','C','稳定','user');
  const historyStart=messages.length;
  const depth=tavernDepthV025(c);

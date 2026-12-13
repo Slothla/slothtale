@@ -3,7 +3,9 @@
   "suite_inputs": {
     "note": "公开测试清单（open-tests.json）里不是导出文件的 inputs 必须登记在这里：generated 是构建时生成的目录，descriptions 是说明性文字。未登记、也不是导出文件或导出目录的 input 会让导出失败。",
     "generated": [
-      "build/"
+      "build/",
+      "build/public/public/index.html",
+      "build/local/index.html"
     ],
     "descriptions": [
       "临时合成页面",
@@ -13,6 +15,16 @@
     ]
   },
   "files": [
+    {
+      "source": "src/companion/citation_marker.js",
+      "target": "src/companion/citation_marker.js",
+      "transform": "project"
+    },
+    {
+      "source": "src/shell/style_companion_citations.html",
+      "target": "src/shell/style_companion_citations.html",
+      "transform": "project"
+    },
     {
       "source": "src/shell/00001_document_head.html",
       "target": "src/shell/00001_document_head.html",
@@ -220,6 +232,12 @@
     {
       "source": "src/shell/style_v030_ui_batch.html",
       "target": "src/shell/style_v030_ui_batch.html",
+      "reason": "客户端源码片段",
+      "transform": "project"
+    },
+    {
+      "source": "src/shell/style_ui2_layout.html",
+      "target": "src/shell/style_ui2_layout.html",
       "reason": "客户端源码片段",
       "transform": "project"
     },
@@ -2048,7 +2066,7 @@
       "target": "dev/regression/tests/browser_t1.py",
       "reason": "浏览器套件及其实际引用的辅助函数",
       "upstream": "dev/regression/tests/browser_t1.py",
-      "upstream_sha256": "29500b9560be5da61e7e57f5a213e32015ac3a604d41a335a1ccf102f906f7d1"
+      "upstream_sha256": "8a8a47f3792bf593680a2d1641ef3f11b3ae32cab52ef579b9b5a7104780a662"
     },
     {
       "source": "dev/regression/tests/browser_mock.py",
@@ -2104,7 +2122,7 @@
       "target": "dev/regression/tests/browser_v016.py",
       "reason": "浏览器套件及其实际引用的辅助函数",
       "upstream": "dev/regression/tests/browser_v016.py",
-      "upstream_sha256": "c63ca20192ba3154238a6f4df2b1e4d82ea4eb605c87d67b92b4404d36a13816"
+      "upstream_sha256": "e269e15f623bc2fe09a9c17f57834299fcdd7d9832db128097648cd3d35a9efd"
     },
     {
       "source": "packaging/open/dev/regression/tests/browser_actors.py",
@@ -2118,7 +2136,7 @@
       "target": "dev/regression/tests/browser_reactive.py",
       "reason": "浏览器套件及其实际引用的辅助函数",
       "upstream": "dev/regression/tests/browser_reactive.py",
-      "upstream_sha256": "e2103a9d01d11e28a97753b93040b8fa5bf02c106f1ff135dd79400fb4e5cb2b"
+      "upstream_sha256": "ce942ad94af61500d455c332f09c516058beeeb0657fb75a070777ba49040ffc"
     },
     {
       "source": "dev/regression/tests/browser_feedback_v021.py",
@@ -2214,7 +2232,7 @@
       "target": "dev/regression/tests/browser_v026_plugins.py",
       "reason": "浏览器套件及其实际引用的辅助函数",
       "upstream": "dev/regression/tests/browser_v026_plugins.py",
-      "upstream_sha256": "8120a322be8e53fc1a9a857a5720d12237b69d2b206076b8c3b29a8c5aace972"
+      "upstream_sha256": "47270e417fd15d9cbd882f005255befaf1d3f2165f708b0223d121996dc6f3ae"
     },
     {
       "source": "dev/regression/tests/browser_v027_card.py",
@@ -2303,7 +2321,7 @@
       "target": "dev/regression/tests/browser_v030_stage3_5c_save.py",
       "reason": "公开测试输入适配；保留用例断言及合成资料",
       "upstream": "dev/regression/tests/browser_v030_stage3_5c_save.py",
-      "upstream_sha256": "9ee060f688f8bd662a567e14749dd91637d1936c89884c3cd38b45da2f41735e"
+      "upstream_sha256": "5dd7cfb3b26eee035c79b969f8f40760dc591b7689e5082956a291a4acc5d742"
     },
     {
       "source": "dev/regression/tests/browser_v030_stage3_5c_atomic.py",
@@ -2348,7 +2366,7 @@
       "target": "dev/regression/tests/browser_v030_local.py",
       "reason": "公开测试输入适配；保留用例断言及合成资料",
       "upstream": "dev/regression/tests/browser_v030_local.py",
-      "upstream_sha256": "8f27f8d0f97333515311c68db65658393a4a3563f3577c8a30953b9217b89c0b"
+      "upstream_sha256": "a7441e81342b3df295e420f1f58a3aef845c3209f84b76c55edcb4364ba2aab3"
     },
     {
       "source": "dev/regression/测试卡/workshop_synthetic/合成Lina_W2.stcard.json",

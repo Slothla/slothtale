@@ -13,6 +13,7 @@ const ctx=vm.createContext({console,structuredClone,clone:structuredClone,Math,D
 const run=s=>vm.runInContext(s,ctx);
 if(atLeast(html,'v0.23.0'))run(extract('function tailPreviewMedia(', 'function renderContinuationTail('));
 run(extract('function tailMessages(', '\nfunction importChunks('));
+run(extract('function companionObsoleteFacts(', '\nfunction foreignGroups('));
 run(extract('function companionRounds(', '\nfunction markCompanionMessage('));
 run(fs.readFileSync(path.join(__dirname,'../../continue-v022.js'),'utf8'));
 run(`globalThis.createChat=async({previous})=>{

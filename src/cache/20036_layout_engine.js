@@ -128,9 +128,7 @@
   const run=scene=>{
    let previous=null,cost=0,read=0,input=0;
    for(const frame of frames){
-    const hits=new Set(frame.triggered.map(entry=>str(entry.id)));
-    const active=scene.filter(row=>row.class?.kind!=='conditional'||hits.has(str(row.id)));
-    const text=serialize(arrange(frame,active).messages),total=tokens(text),common=prefix(previous,text).tokens;
+    const text=serialize(arrange(frame,scene).messages),total=tokens(text),common=prefix(previous,text).tokens;
     if(previous!==null){input+=total;read+=common;if(price)cost+=((total-common)*price.write+common*price.read)/1e6;}
     previous=text;
    }
@@ -150,10 +148,14 @@
   return {ok:true,samples:frames.length-1,bootstrap,keep,change,rebuild,
    savings:keep.cost>0?(keep.cost-change.cost)/keep.cost*100:0,price:copy(price)};
  }
- function decide(state,proposed,prefs,estimate,boundary,entries=null){
+ function decide(state,proposed,prefs,estimate,boundary,entries=null,triggered=null){
   const next=copy(state),options=settings(prefs);
   if(!boundary)return {state:next,changed:false,reason:'等待新对话、上下文裁剪或手动重新评估'};
-  const retained=Array.isArray(entries)?retainedScene(next,entries):next.scene;
+  let retained=Array.isArray(entries)?retainedScene(next,entries):next.scene;
+  if(triggered){
+   const hits=new Set(triggered.map(entry=>str(entry.id)));
+   retained=retained.filter(row=>row.class?.kind!=='conditional'||hits.has(str(row.id)));
+  }
   const invalidated=next.scene.length-retained.length;
   next.scene=retained;
   const finish=(changed,reason)=>{

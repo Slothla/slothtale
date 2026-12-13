@@ -228,9 +228,22 @@ function bindImport(){$('importChatBtn').onclick=()=>runUI(openImportChat);$('ho
 
 function appearance(){try{return JSON.parse(localStorage.getItem('mizuki_ui_appearance')||'{}')}catch(e){return {}}}
 function applyAppearance(a){const r=document.documentElement;if(a.theme==='light'||a.theme==='dark')r.dataset.theme=a.theme;else delete r.dataset.theme;if(['s','l','xl'].includes(a.fs))r.dataset.fs=a.fs;else delete r.dataset.fs}
-function bindAppearance(){const a=appearance();$('uiTheme').value=a.theme||'auto';$('uiFontSize').value=a.fs||'m';const save=()=>{const next={theme:$('uiTheme').value,fs:$('uiFontSize').value};applyAppearance(next);try{localStorage.setItem('mizuki_ui_appearance',JSON.stringify(next))}catch(e){showToast('这个浏览器不允许保存外观偏好，本次打开仍然有效。')}};$('uiTheme').onchange=save;$('uiFontSize').onchange=save}
-function bind(){
- bindAppearance();bindImport();bindV08();bindAttachments();bindPhoto();
+function bindAppearance(defaultTheme){
+ const a=appearance();
+ const theme=['auto','light','dark'].includes(a?.theme)?a.theme:defaultTheme;
+ $('uiTheme').value=theme;$('uiFontSize').value=a?.fs||'m';
+ applyAppearance({theme,fs:$('uiFontSize').value});
+ const save=()=>{
+  const next={theme:$('uiTheme').value,fs:$('uiFontSize').value};applyAppearance(next);
+  try{localStorage.setItem('mizuki_ui_appearance',JSON.stringify(next));}catch{showToast('这个浏览器不允许保存外观偏好，本次打开仍然有效。');}
+ };
+ if(!a?.theme&&defaultTheme==='dark'){
+  try{localStorage.setItem('mizuki_ui_appearance',JSON.stringify({...a,theme}));}catch{}
+ }
+ $('uiTheme').onchange=save;$('uiFontSize').onchange=save;
+}
+function bind(defaultTheme){
+ bindAppearance(defaultTheme);bindImport();bindV08();bindAttachments();bindPhoto();
  for(const button of document.querySelectorAll('[data-close]'))button.onclick=()=>$(button.dataset.close).close();
  $('settingsBtn').onclick=openSettings;$('menuBtn').onclick=()=>setDrawer(!$('sidebar').classList.contains('open'));bindLayout();$('chooseCharacter').onclick=()=>runUI(async()=>{if(!idle())return;await flushEdits();await reloadCharacters();setHome(true)});
  $('autoTurnForm').onsubmit=event=>{
@@ -257,7 +270,7 @@ function bind(){
  $('exportOne').onclick=backupCurrent(()=>exportBackup(false));
  $('exportJsonl').onclick=backupCurrent(exportJsonl);
  $('importBtn').onclick=()=>$('importFile').click();$('importFile').onchange=e=>{const f=e.target.files[0];e.target.value='';runUI(()=>importBackup(f))};$('showRecovery').onclick=()=>runUI(showRecovery);$('restoreBuiltinCard').onclick=()=>runUI(restoreBuiltinCard);
- $('downloadAgain').onclick=()=>runUI(async()=>{if(lastBackupObject)downloadJSON(lastBackupObject,`SlothTale_备份_${day()}_${Date.now()}.json`);else await exportBackup(true)});$('dismissBackup').onclick=()=>{$('backupBanner').hidden=true;placeDownloadPanelV030()};$('errorSettings').onclick=()=>{$('errorDialog').close();settingsReturnChatV030=wsReady&&currentChat&&String(wsPage||'').startsWith('chat/')?currentChat.id:null;openSettings()};
+ $('downloadAgain').onclick=()=>runUI(async()=>{if(lastBackupObject)downloadJSON(lastBackupObject,`SlothTale_备份_${day()}_${Date.now()}.json`);else await exportBackup(true)});$('dismissBackup').onclick=hideBackupNotice;$('errorSettings').onclick=()=>{$('errorDialog').close();settingsReturnChatV030=wsReady&&currentChat&&String(wsPage||'').startsWith('chat/')?currentChat.id:null;openSettings()};
  $('setupNext').onclick=()=>runUI(setupNext);$('setupBack').onclick=()=>{if(loading)return;setupStep=Math.max(0,setupStep-1);setupPassed=false;renderSetup()};$('setupLater').onclick=()=>{if(loading){activeRequest?.abort();return}runUI(async()=>{await db.setMeta('onboardingSeen',true);$('setupDialog').close()})};$('setupDialog').addEventListener('cancel',e=>{e.preventDefault()});
  $('importCharacter').onclick=()=>$('characterFile').click();$('characterFile').onchange=e=>{const f=e.target.files[0];e.target.value='';workshopDispatchFile(f)};$('characterFile').oncancel=()=>workshopTakeImportContext();$('exportCard').onclick=()=>runUI(exportCharacter);$('setAvatar').onclick=()=>RoleEditorsC6.pickAvatar(RoleEditorsC6.active($('setAvatar')));$('avatarFile').onchange=e=>{const f=e.target.files[0];e.target.value='';runUI(()=>RoleEditorsC6.avatar(f))};
  $('saveCharacter').onclick=()=>runUI(async()=>{const draft=RoleEditorsC6.active($('saveCharacter'));if(draft){if($('characterIntro').dataset.charId!==draft.id)throw Error('草稿角色已切换');RoleEditorsC6.value(draft,'intro',$('characterIntro').value);RoleEditorsC6.value(draft,'supplement',$('characterSupplement').value);return;}if(!idle()||!currentCharacter)return;if($('characterIntro').dataset.charId!==currentCharacter.id){renderCharacterSettings();showToast('当前角色已经切换，表单已刷新成新角色的内容。请检查后再保存。');return}const intro=$('characterIntro').value,supplement=$('characterSupplement').value;await roleWriteV027(currentCharacter.id,role=>{role.intro=intro;role.supplement=supplement;if(role.od){role.od.fields.intro=intro;role.cardV2=ODImport.toV2(role.od,role.tracker?.definition||null,role.cardV2);}});await reloadCharacters();showToast('简介与补充设定已保存。')});
@@ -293,11 +306,13 @@ async function bootstrap(){
   photoDaily=await db.getMeta(photoDailyKey);liveKeys.set(photoWaveSecret,await db.getSecret(photoWaveSecret)||'');
   await reloadCharacters();const characterId=await db.getMeta('activeCharacterId')||'mizuki';currentCharacter=await db.getCharacter(characterId)||await db.getCharacter('mizuki');state.activeId=await db.getMeta('activeId');
   if(state.activeId){const c=await db.getChat(state.activeId);if(c&&!c.archivedAt&&await SlothCloud.allowRestoreActiveChat(c)){currentChat=c;currentCharacter=await diceMigrate(await db.getCharacter(c.characterId||'mizuki')||currentCharacter);worldReplay(c);repairMemory(c);ensureTracker(c);setHome(false)}}
-  await refreshList();populateSampling();$('calibrationText').textContent=CALIBRATION;bind();uiReady=true;renderSettings();renderAll();
+  const onboardingSeen=!!(await db.getMeta('onboardingSeen'));
+  const existingProfile=onboardingSeen||migration.migrated||(await db.listChats({includeDeleted:true})).length>0;
+  await refreshList();populateSampling();$('calibrationText').textContent=CALIBRATION;bind(existingProfile?'auto':'dark');uiReady=true;renderSettings();renderAll();
   if(migration.migrated){await db.setMeta('backupStatus',{lastDay:day(),roundsSince:0,lastTriggeredAt:iso()});backupNotice(`已迁移 ${migration.count} 段旧对话，原 localStorage 仍保留。升级前备份已请求下载；没看到文件请点“重新下载”。`)}
   else{const backupMeta=await db.getMeta('backupStatus')||{};if(state.settings.backupPreset!=='off'&&(await db.listChats({includeDeleted:true})).length&&backupMeta.lastDay!==day())await dailyBackupOnStart()}
   if(migration.legacyChanged)backupNotice('迁移后旧版又有改动。请从旧版导出并合并导入；新版不会用旧快照覆盖你的新剧情。');
-  if(!(await db.getMeta('onboardingSeen'))&&keyFor())await db.setMeta('onboardingSeen',true);else if(!(await db.getMeta('onboardingSeen'))){setupProvider=state.settings.provider;setupStep=0;renderSetup();$('setupDialog').showModal()}
+  if(!onboardingSeen&&keyFor())await db.setMeta('onboardingSeen',true);else if(!onboardingSeen){setupProvider=state.settings.provider;setupStep=0;renderSetup();$('setupDialog').showModal()}
   if(navigator.storage?.persist)navigator.storage.persist().catch(()=>{});
  }catch(error){if(window.MizukiStore.writeLockLost)return;showBlock('记录暂时没有打开，请先保留数据','迁移或读取没有完成。不要清空浏览器，不要换端口；先下载可读取的备份，再按详细信息处理。',API.redact(error.message||String(error)));$('emergencyExport').hidden=false;$('emergencyExport').onclick=()=>emergencyDownload().catch(e=>showToast(e.message,true))}
 }

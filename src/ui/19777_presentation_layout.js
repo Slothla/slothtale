@@ -124,7 +124,14 @@ function settingsLayoutV028(){
  if(!syncHost.childElementCount)syncHost.hidden=true;
  move(syncHost,sync);move($('tavernHubV027'),compat);
  if(!$('odSettingsV028')){const od=wsEl(body(compat),'section',null,'section');od.id='odSettingsV028';od.hidden=true;wsEl(od,'h3','OD 导入');wsButton(od,'导入 OD 角色卡',()=>wsStartOD());wsEl(od,'p','导入角色原文和追踪器；当前角色的 OD 字段在角色主页编辑。','help');}
- for(const id of ['auxModel','webLookupSetting','specialModelSettings'])move(id==='auxModel'?$(id)?.closest('label'):$(id),advanced);
+ move($('specialModelSettings'),advanced);
+  const connection=$('modelConnectionSettings');
+  for(const field of [$('auxModel')?.closest('label'),$('webLookupSetting')]){
+   if(field&&field.parentElement!==connection)connection.append(field);
+  }
+  const storyWeb=$('webSearchRP')?.closest('label');
+  if(storyWeb&&storyWeb.parentElement!==$('webLookupSetting'))$('webLookupSetting').append(storyWeb);
+  move($('photoSettings'),basic);
  for(const id of ['greetingChoice','replyLanguage','streaming','narrativeStyle','autoMemoryInterval','autoMemoryMaxChars'])move($(id)?.closest('label'),basic);
  for(const id of ['htmlSource','hiddenFieldMode','includeHiddenFields'])move($(id)?.closest('label'),compat);
  const interval=$('backupInterval')?.closest('label');
@@ -133,6 +140,7 @@ function settingsLayoutV028(){
  // v0.30.1：高级设置放到最下面。
  root.append(basic,compat,backup,sync,advanced);
  if(!$('debugSettingsV028')){const debug=wsEl(body(advanced),'section',null,'section');debug.id='debugSettingsV028';wsEl(debug,'h3','调试');if(typeof showAppearanceLogV028==='function')wsButton(debug,'参考照写入记录',showAppearanceLogV028);}
+  move($('debugSettingsV028'),compat);
  personaAvatarEditorV028($('personaPanel'));personaAvatarEditorV028($('chatPersonaFields'),true);
 }
 const bottomPinV028={chatId:null,active:false,frame:0,installed:false,lastY:0,lastTop:0,userUntil:0};

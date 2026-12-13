@@ -1,0 +1,44 @@
+<style>
+:root{color-scheme:light dark}
+:root[data-theme=light]{color-scheme:light}
+:root[data-theme=dark]{color-scheme:dark}
+.mizuki-script-sandbox{color-scheme:inherit;background:var(--panel)}
+#wsChatSwitcher{display:none;position:fixed;inset:var(--switcher-top,64px) var(--switcher-right,12px) auto auto;margin:0;width:min(27rem,calc(100vw - 24px));max-height:calc(100dvh - var(--switcher-top,64px) - 12px);overflow:auto;border:1px solid var(--line);border-radius:16px;background:var(--surface);color:var(--text);padding:16px;box-shadow:var(--shadow)}
+#wsChatSwitcher:popover-open{display:block}
+.ws-switcher-header,.ws-switcher-meta{display:flex;align-items:center;justify-content:space-between;gap:8px}
+.ws-switcher-header h2{margin:0;font-size:1.04em;min-width:0;overflow-wrap:anywhere}
+.ws-switcher-header button{flex:none}
+.ws-switcher-recent{display:grid;gap:6px;margin-block:12px}
+.ws-switcher-recent button{display:grid;gap:2px;text-align:start;overflow-wrap:anywhere}
+.ws-switcher-recent button[aria-current]{border-color:var(--accent)}
+.ws-switcher-meta{font-size:.86em;color:var(--muted)}
+#wsChatSwitcher footer{margin:0;gap:8px}
+#wsChatTitle{max-width:min(25vw,24rem)}
+#wsRolePanelOpen{flex:none;min-width:2.45rem;padding-inline:.5rem}
+#wsRolePanelDock{display:flex;justify-content:flex-end;flex:none;min-width:0;padding:4px 12px}
+#wsRolePanelDock #scriptPanelV026{position:static;width:min(100%,29rem);max-height:min(42dvh,26rem);margin:0;inset:auto;box-shadow:none}
+#wsRolePanelDock #scriptPanelV026>summary{display:none}
+#backupBanner{position:relative;z-index:91}
+#wsChatCommonActions{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px;margin-block:10px}
+.ws-chat-action{min-width:0;padding:10px;border:1px solid var(--line);border-radius:10px}
+.ws-chat-action .check{margin:.35rem 0 0}
+.ws-chat-action button{max-width:100%;white-space:normal}
+.ws-chat-persona{grid-column:1/-1}
+@media(max-width:760px){
+ #wsChatSwitcher{inset:auto 0 0;width:100%;max-height:75dvh;padding-bottom:max(16px,env(safe-area-inset-bottom));border-radius:16px 16px 0 0}
+ #wsChatHead{flex:0 1 auto}
+ #wsChatTitle{display:inline-block;max-width:34vw}
+ #wsRolePanelDock{padding-inline:8px}
+ #wsRolePanelDock #scriptPanelV026{width:100%;max-height:36dvh}
+ #wsChatCommonActions{grid-template-columns:1fr}
+ #wsPage .chat-row-actions .companion-kind-label.field{display:grid;grid-template-columns:max-content minmax(0,1fr);align-items:center;gap:.55rem;padding:.4rem .65rem}
+ #wsPage .chat-row-actions .companion-kind-label.field select{width:100%;min-width:0;max-width:none}
+}
+@media(max-width:480px){
+ #app[data-ws-page=chat] :is(#menuBtn,#wsChatBack){padding-inline:.42rem}
+ #app[data-ws-page=chat] .top-actions{gap:4px}
+ #app[data-ws-page=chat] .top{gap:6px}
+ #chooseCharacter .avatar{width:34px;height:34px}
+ #chooseCharacter #status{display:none}
+}
+</style>

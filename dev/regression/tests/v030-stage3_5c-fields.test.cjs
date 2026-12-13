@@ -561,11 +561,11 @@ test('C6 B3 builtin editor uses synthetic defaults and materializes complete OD 
  const role={...simple('synthetic-builtin'),builtIn:true,builtInRev:BUILTIN_CARD_REV};delete role.intro;
  const s=await seed(role),host=document.createElement('main');
  const paint=()=>{host.replaceChildren();roleEditor(host,role,s);};
- paint();assert.ok(!D.dirty(s));assert.equal(control(host,'APD').value,'Synthetic APD');
- input(control(host,'APD'),'Edit');paint();assert.equal(control(host,'APD').value,'Edit');
- input(control(host,'APD'),'Synthetic APD');assert.ok(!D.dirty(s));
+ paint();assert.ok(!D.dirty(s));assert.equal(control(host,'补充性格细节 Additional Personality Details（APD）').value,'Synthetic APD');
+ input(control(host,'补充性格细节 Additional Personality Details（APD）'),'Edit');paint();assert.equal(control(host,'补充性格细节 Additional Personality Details（APD）').value,'Edit');
+ input(control(host,'补充性格细节 Additional Personality Details（APD）'),'Synthetic APD');assert.ok(!D.dirty(s));
  const n=writes();await C.save(s);assert.equal(writes(),n);assert.ok(!(await read(s.id)).od);
- input(control(host,'APD'),'New synthetic APD');input(control(host,'开场白 · 1'),'New synthetic greeting');
+ input(control(host,'补充性格细节 Additional Personality Details（APD）'),'New synthetic APD');input(control(host,'开场白 · 1'),'New synthetic greeting');
  paint();assert.equal(control(host,'开场白 · 1').value,'New synthetic greeting');
  await C.save(s);const saved=await read(s.id),od=saved.od;
  assert.equal(od.header.name,'Lina');assert.equal(od.fields.ed,'Synthetic ED');assert.equal(od.greetings[1].text,'合成问候');
@@ -595,7 +595,7 @@ test('C6 B5 mirrored intro follows both editors and preserves an independent lis
  for(const independent of [false,true]){
   const role={...simple('synthetic-intro-'+independent),od,cardV2:ODImport.toV2(od,null),intro:independent?'listing':'A'};
   const s=await seed(role),host=document.createElement('main');
-  const card=()=>{host.replaceChildren();roleEditor(host,role,s);return control(host,'Intro');};
+  const card=()=>{host.replaceChildren();roleEditor(host,role,s);return control(host,'公开简介 Public Description（Intro）');};
   const supplement=()=>{host.replaceChildren();RoleEditorsC6.supplement(host,s);return host.querySelector('textarea');};
   input(card(),'B');assert.equal(supplement().value,independent?'listing':'B');
   if(!independent){input(supplement(),'A');assert.equal(card().value,'A');assert.ok(!D.dirty(s));input(card(),'B');}
@@ -621,7 +621,7 @@ test('C6 R1 intro controls follow the saved generation and independent changes',
  const open=(id,shared=false)=>seed({...simple('synthetic-r1-'+id),od,cardV2:ODImport.toV2(od,null),intro:shared?'A':'listing'});
  const host=document.createElement('main');
  const listing=s=>{host.replaceChildren();RoleEditorsC6.supplement(host,s);return host.querySelector('textarea');};
- const card=s=>{host.replaceChildren();roleEditor(host,s.base,s);return control(host,'Intro');};
+ const card=s=>{host.replaceChildren();roleEditor(host,s.base,s);return control(host,'公开简介 Public Description（Intro）');};
  const pair=(role,a,b)=>{assert.equal(role.intro,a);assert.equal(role.od.fields.intro,b);};
  const saved=await open('commit');
  input(listing(saved),'A');

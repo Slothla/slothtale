@@ -15,6 +15,14 @@ function frame(turn=0,{large=12000,changing=false}={}){
   historyStart:1,historyEnd:history.length+1,triggerIndex:history.length+1,triggered:[{id:'one',tail:scene,prefix:scene}],turnId:'u'+turn};
 }
 
+test('the assembled client executes the same cache planner bytes as the Node unit tests',()=>{
+ const source=fs.readFileSync(require.resolve('../../../src/cache/20036_layout_engine.js'));
+ const client=fs.readFileSync(process.env.MIZUKI_HTML||path.join(__dirname,'../../../release/index.html'));
+ const first=client.indexOf(source);
+ assert.notEqual(first,-1,'rebuild the client from the current cache-layout fragment');
+ assert.equal(client.indexOf(source,first+source.length),-1);
+});
+
 test('fixture dimensions are deterministic and match the large-worldbook acceptance shape',()=>{
  const d=fixture.data,rows=d.character_book.entries;
  assert.equal(['description','personality','scenario'].reduce((n,k)=>n+d[k].length,0),50000);
@@ -201,17 +209,19 @@ test('packed local samples round trip all message, boundary and trigger data wit
  assert.deepEqual(C.unpack({version:1,strings:['ok'],frames:[{$text:9}]}),[]);assert.deepEqual(C.unpack({version:2,frames:[],strings:[]}),[]);
 });
 
-test('连续触发的条件规则可进入场景，本轮未触发时不发送',()=>{
+test('条件条目跨轮保留，只在评估或裁剪边界退出场景并计入估算',()=>{
  const row=entry('conditional',0,{cacheClassV029:{kind:'conditional',source:'manual'}});
- let state=C.fresh('history');
- for(let i=0;i<5;i++)state=C.observe(state,[row],['conditional'],'conditional-'+i,'time');
- const active=filled(C.candidate(state,[row],[row],{mode:'hybrid',k:5}));
- assert.deepEqual(active.map(value=>value.id),[row.id]);
+ let state=C.fresh('hybrid');
+ for(let i=0;i<5;i++)state=C.observe(state,[row],[row.id],'conditional-'+i,'time');
+ state.scene=filled(C.candidate(state,[row],[row],{mode:'hybrid',k:5}));
+ assert.deepEqual(state.scene.map(value=>value.id),[row.id]);
  const hit=frame(0),miss={...frame(1),triggered:[]};
- hit.triggered=[{id:row.id,tail:active[0].text,prefix:active[0].text}];
- const result=C.compare([hit,miss],[],active,undefined);
- assert.ok(result.ok);
- assert.equal(result.basis,'tokens');
- assert.ok(Number.isFinite(result.savings));
- assert.equal(result.change.input,C.tokens(C.serialize(C.arrange(miss,[]).messages)));
+ hit.triggered=[{id:row.id,tail:state.scene[0].text,prefix:state.scene[0].text}];
+ const result=C.compare([hit,miss],[],state.scene);
+ assert.equal(result.change.input,C.tokens(C.serialize(C.arrange(miss,state.scene).messages)));
+ for(const boundary of [null,'periodic','window-trim']){
+  const decision=C.decide(state,[],{mode:'hybrid'},{ok:true,savings:0},boundary,[row],[]);
+  assert.deepEqual(decision.state.scene,boundary?[]:state.scene);
+  assert.equal(decision.changed,Boolean(boundary));
+ }
 });

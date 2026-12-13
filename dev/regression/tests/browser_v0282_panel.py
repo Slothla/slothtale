@@ -56,7 +56,12 @@ async def main():
             rid = await act(page, 'cacheSeed025', card())
             await act(page, 'preparePanel0282', rid)
             await start_role_chat(page)
-            await expect(page.locator('#scriptPanelV026 > summary')).to_have_text('角色面板')
+            panel_button=page.locator('#wsRolePanelOpen')
+            if await panel_button.count():
+                await expect(panel_button).to_have_attribute('aria-label','角色面板')
+                await panel_button.click()
+            else:
+                await expect(page.locator('#scriptPanelV026 > summary')).to_have_text('角色面板')
             frame = await panel_frame(page, '#lina-panel-clock')
             await expect(frame.locator('#lina-panel-clock')).to_have_text('Lina 时钟 18:40')
             await expect(frame.locator('#lina-panel-parent')).to_have_text('parent ok')
@@ -69,6 +74,9 @@ async def main():
                 await expect(frame.locator('#lina-panel-clock')).to_have_text('Lina 时钟 ' + after, timeout=10000)
                 assert not await frame.locator('#lina-panel-error').count()
             checks.append('Mizuki.setPanelHtml from a VARIABLE_UPDATE_ENDED listener redraws the panel on every MVU update')
+            if await panel_button.count():
+                await expect(panel_button).to_have_attribute('aria-expanded', 'false')
+                await panel_button.click()
             # v0.28.4: a tall card view grows its frame (cap 8000 px), so the wheel scrolls the outer container.
             await frame.evaluate("()=>Mizuki.setPanelHtml('<div id=\\'lina-tall\\' style=\\'height:4000px;background:linear-gradient(#fee,#eef)\\'>tall</div>')")
             frame = await panel_frame(page, '#lina-tall')

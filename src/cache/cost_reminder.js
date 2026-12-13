@@ -67,8 +67,11 @@ function costlyRequestDialogV030(estimate,p,action){
  else wsEl(body,'p','这条消息预计约 US$'+estimate.cost.toFixed(2)+'（'+name+'，'+tokens+(estimate.reasoning?'，含思考在内约 '+estimate.output.toLocaleString('en-US')+' 输出 token':'')+'，'+source+'）。今天第一次用这个模型，提醒一次。');
  wsEl(body,'p','费用为估算，实际以服务商账单为准。','help');
  const remember=tavernCheckV025(body,'以后不再提示',false),actions=wsEl(body,'div',null,'actions');
- const send=wsButton(actions,action,()=>dialog.close('yes'),'primary');
- const cancel=wsButton(actions,'取消',()=>dialog.close('cancel'));
+ // The caller is awaiting this dialog inside runUI, so close it directly.
+ const send=wsEl(actions,'button',action,'primary'),cancel=wsEl(actions,'button','取消');
+ send.type=cancel.type='button';
+ send.onclick=()=>dialog.close('yes');
+ cancel.onclick=()=>dialog.close('cancel');
  return new Promise(resolve=>{
   dialog.addEventListener('close',()=>resolve({value:dialog.returnValue,remember:remember.checked}),{once:true});
   dialog.showModal();cancel.focus();

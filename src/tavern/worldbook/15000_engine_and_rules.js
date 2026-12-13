@@ -140,6 +140,7 @@
       if(typeof resolution==='boolean')return resolution;
       if(resolution?.error)reason={error:resolution.error,message:{
         timeout:'世界书关键词正则执行超时，已跳过。',
+         worker_budget:'本轮世界书隔离扫描已达到关键词数量上限，已跳过该关键词。',
         worker_unavailable:'世界书关键词正则的隔离执行环境不可用，已跳过。',
         invalid_regex:'世界书关键词正则无效，已跳过。',
       }[resolution.error]||'世界书关键词正则未能在隔离环境执行，已跳过。'};

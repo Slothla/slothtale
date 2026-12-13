@@ -149,7 +149,7 @@ INTRO_REWORK = r"""
   await db.putCharacter(r);return D.open(await db.getCharacter(r.id));
  };
  const list=d=>{root.replaceChildren();RoleEditorsC6.supplement(root,d);return root.querySelector('textarea');};
- const card=d=>{root.replaceChildren();roleEditor(root,d.base,d);return root.querySelector('[aria-label="Intro"]');};
+ const card=d=>{root.replaceChildren();roleEditor(root,d.base,d);return root.querySelector('[aria-label="公开简介 Public Description（Intro）"]');};
  const stateOf=async d=>[await db.getCharacter(d.id),await db.getMeta(roleHistoryKey(d.id))];
  const d=await make('commit');input(list(d),'A');
  await C.save(d,async()=>{input(list(d),'local');return true;});

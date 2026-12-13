@@ -55,10 +55,13 @@ async def main():
         assert max(await lines(page, '#wsPage .ws-subrow .ws-row-main')) <= 3  # title + preview, not one word per line
         await shot(page, 'chats_group_expanded')
         report['tests'].append('batch panel only inside expanded group; subrows readable')
-        # desktop keeps the inline select
+        # Desktop keeps one category selector in the row menu, too.
         await page.set_viewport_size({'width': 1280, 'height': 900})
-        assert await page.locator('#wsPage .ws-subrow .companion-kind-label').first.is_visible()
-        report['tests'].append('desktop keeps inline kind select')
+        subrow=page.locator('#wsPage .ws-subrow').first
+        await expect(subrow.locator(':scope > .companion-kind-label')).to_have_count(0)
+        await subrow.locator('.chat-row-actions > summary').click()
+        await expect(subrow.locator('.chat-row-actions .companion-kind-label')).to_be_visible()
+        report['tests'].append('desktop uses one category selector inside the row menu')
         assert not errors, errors
     finish_report('browser_v0261_phone', report['tests'])
 

@@ -11,9 +11,11 @@ async function prepareWorldbookKeywordsV030(chat,options){
  if(!entries.some(entry=>entry.enabled&&!entry.constant&&(entry.useRegex||[...entry.keys,...entry.secondaryKeys].some(key=>key.startsWith('/')||key.includes('{{')))))return;
  const character=currentCharacter,signal=options.preview?undefined:activeRequest?.signal;
  const sourceMessages=JSON.stringify(chat.messages),preview=clone(chat);
- const resolved=new Map(),limit=64,maxLength=1000000;
+ const resolved=new Map(),limit=256,maxLength=1000000;
+ let calls=0;
+ // Keep individual jobs isolated and bounded even on cards with many distinct keywords.
  const find=(pattern,text)=>resolved.get(text)?.get(JSON.stringify([pattern.source,pattern.flags]));
- for(let pass=0,calls=0;pass<=TavernWorldbookV025.DEFAULTS.maxRecursion&&calls<limit;pass++){
+ for(let pass=0;pass<=TavernWorldbookV025.DEFAULTS.maxRecursion&&calls<limit;pass++){
   const pending=new Map();let level=Infinity,count=0;
   worldbookKeywordRunsV030.set(preview,(pattern,text,depth)=>{
    const key=JSON.stringify([pattern.source,pattern.flags]),known=find(pattern,text);
@@ -41,7 +43,8 @@ async function prepareWorldbookKeywordsV030(chat,options){
  if(!resolved.size)return;
  if(signal?.aborted)throw signal.reason;
  if(currentCharacter!==character||JSON.stringify(chat.messages)!==sourceMessages)throw appError('处理世界书关键词时对话已改变，请重新发送。','PROMPT_CHANGED');
- worldbookKeywordRunsV030.set(chat,find);
+ worldbookKeywordRunsV030.set(chat,(pattern,text)=>find(pattern,text)??
+  (calls===limit&&text.length<=maxLength?{error:'worker_budget'}:undefined));
  tavernWorldTurnsV025.delete(chat);
  companionAssemblySendCache.delete(chat);
 }

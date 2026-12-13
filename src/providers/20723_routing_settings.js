@@ -13,7 +13,7 @@ function renderRoutingSettingsV029(){
  wsEl(section,'p','开启后，在每次回复的用量旁显示实际接单的服务商。平台没有返回时显示“未知”。仅对 OpenRouter 生效。','help');
  const prefs=state.settings.openRouterCache||{};
  const field=wsEl(section,'div');
- const gpt=tavernCheckV025(field,'GPT-5.6 显式缓存稳定前缀',prefs.gpt===true);
+ const gpt=tavernCheckV025(field,'GPT-5.6 / GPT-6 显式缓存稳定前缀',prefs.gpt===true);
  const longer=tavernCheckV025(field,'固定前缀申请 12 小时（Sol 需实测）',prefs.gptLong===true);
  const claude=tavernCheckV025(field,'Claude 固定前缀申请 1 小时',prefs.claude===true);
  wsEl(field,'p','首次写入费用较高。停顿后多次复用相同前缀才可能省钱，实际保留时间和命中情况取决于服务商。','help');

@@ -67,7 +67,7 @@ async def main():
             await open_profile(page)
             await page.screenshot(path=str(REPORTS/'v010_profile_Lina.png'))
             await page.get_by_role('button',name='角色卡',exact=True).click()
-            ed=page.get_by_label('ED',exact=True)
+            ed=page.get_by_label('额外细节 Extra Details（ED）',exact=True)
             original=await ed.input_value()
             await ed.fill('DRAFT SHOULDN’T SAVE')
             reject[0]=True
@@ -143,7 +143,7 @@ async def main():
                 await page.get_by_label('模板',exact=True).select_option(template)
                 await page.get_by_role('button',name='新建空白角色').click();await choose_rp(page)
                 await page.get_by_role('button',name='角色卡',exact=True).click()
-                field=page.get_by_label('APD' if template=='od' else '设定 · description',exact=True)
+                field=page.get_by_label('补充性格细节 Additional Personality Details（APD）' if template=='od' else '设定 · description',exact=True)
                 await field.fill('测试定义');await page.get_by_role('button',name='保存角色卡').click()
                 await page.get_by_role('button',name='概览',exact=True).click()
                 await start_role_chat(page);await send(page,'为分组测试保存 Lina 对话')

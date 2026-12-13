@@ -191,8 +191,16 @@
   const result=messages.slice();result[index]={...messages[index],content:parts};return result;
  }
  function cacheFamily(model){
-  if(/^openai\/gpt-5\.6(?:-[a-z0-9-]+)?$/.test(model))return 'gpt';
+  if(/^openai\/gpt-(?:5\.6|6(?:\.\d+)*)(?:-[a-z0-9-]+)?$/.test(model))return 'gpt';
   return /^anthropic\/claude-/.test(model)?'claude':null;
+ }
+ function promptCacheKey(sessionId){
+  const key='mizuki-'+sessionId;
+  if(key.length<=64)return key;
+  // Hash the full ID so IDs with a shared leading segment stay distinct.
+  let hash=0xcbf29ce484222325n;
+  for(let i=0;i<sessionId.length;i++)hash=BigInt.asUintN(64,(hash^BigInt(sessionId.charCodeAt(i)))*0x100000001b3n);
+  return 'mizuki:'+hash.toString(16).padStart(16,'0');
  }
  function markAnthropic(messages,descriptor,options={}){
   if(!Array.isArray(messages))return messages;
@@ -213,8 +221,11 @@
   }
   const candidates=[b.permanentEnd-1,b.sceneEnd==null?-1:b.sceneEnd-1,historyPin?.index??-1,latest?latest.index-1:-1];
   const long=options.longIndex??-1;
-  const selected=long<0?candidates:[long,...candidates.filter(i=>i>long&&i<=options.shortEnd)];
-  const indices=[...new Set(selected.filter(index=>index>=0&&index<messages.length&&canMark(messages[index])))].slice(0,4);
+  const shortEnd=latest?latest.index-1:options.shortEnd;
+  const selected=long<0?candidates:[long,...candidates.filter(i=>i>long&&i<=shortEnd)];
+  const indices=[...new Set(selected.filter(index=>index>=0&&index<messages.length&&canMark(messages[index])))];
+  // With all five points available, keep the long, scene and two history points.
+  if(indices.length>4)indices.splice(1,1);
   const output=messages.map(message=>{
    const copy={...message};delete copy.cache_control;
    if(Array.isArray(message.content))copy.content=message.content.map(part=>{if(!part||typeof part!=='object')return part;const value={...part};delete value.cache_control;return value;});
@@ -227,7 +238,7 @@
   }
   return output;
  }
- return Object.freeze({explicitCapability,fallback,markAnthropic,cacheFamily,stablePrefix,markGPT});
+ return Object.freeze({explicitCapability,fallback,markAnthropic,cacheFamily,promptCacheKey,stablePrefix,markGPT});
 });
 
 
@@ -415,6 +426,7 @@
       const sid=plain(o.sessionId||(typeof root.mzSessionId==='function'?root.mzSessionId():'')||'').trim();
       if(sid) payload.session_id=('mizuki-'+sid).slice(0,128);
       const transport=root.MizukiCacheTransportV029;
+      if(sid&&model.startsWith('openai/'))payload.prompt_cache_key=transport.promptCacheKey(sid);
       const family=profile.id==='openrouter'?transport.cacheFamily(model):null;
       const prefs=routerOptionsV029(s).openRouterCache||{};
       const explicitGPT=family==='gpt'&&prefs.gpt===true;

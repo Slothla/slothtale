@@ -88,6 +88,7 @@ async function createEnv(options={}){
  const instrumentation=`
  const originalUI={messageNode,renderChat,renderMemory,renderSettings,renderTrackerHUD,renderText};
  if(typeof siteConfirm==='function')siteConfirm=async()=>true;
+ ${options.importAsCopy ? "askChoice=async(title,message,choices)=>{if(!choices.some(([key])=>key==='copy'))throw Error('Missing import copy choice');return {value:'copy'}};" : ''}
  if(typeof sitePrompt==='function')sitePrompt=async()=>null;
  renderAll=function(){};renderList=function(){};renderCharacters=function(){};renderChat=function(){};renderTrackerHUD=function(){};updateButtons=function(){};renderSettings=function(){};renderMemory=function(){};
  messageNode=function(){return testUI.row()};renderText=function(el,raw){el.textContent=raw};scrollBottom=function(){};showError=function(e){testUI.error(e)};showToast=function(s){testUI.toast(s)};

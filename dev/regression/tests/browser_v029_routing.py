@@ -58,7 +58,7 @@ async def main():
             await close_dialogs(page)
             await act(page,'routingModel029','openai/gpt-5.6-sol')
             await settings(page,'none','')
-            explicit=page.get_by_label('GPT-5.6 显式缓存稳定前缀',exact=True)
+            explicit=page.get_by_label('GPT-5.6 / GPT-6 显式缓存稳定前缀',exact=True)
             longer=page.get_by_label('固定前缀申请 12 小时（Sol 需实测）',exact=True)
             await expect(explicit).not_to_be_checked()
             await expect(longer).to_be_hidden()

@@ -237,10 +237,20 @@ function mvuShowDiagnosticsV026(m){
  dialog.showModal();
 }
 const mvuLegacyMessageCommonV026=addMessageCommonV024;
-addMessageCommonV024=function(actions,tools,m){mvuLegacyMessageCommonV026(actions,tools,m);if(mvuAvailableV026()&&m.mvuReportV026&&(m.kind!=='greeting'||/<UpdateVariable\b/i.test(m.tavernArchived?.source||m.content))){const r=m.mvuReportV026;wsButton(actions,'变量更新：成功 '+r.success+' 条，跳过 '+r.skipped+' 条',()=>{tools.open=false;mvuShowDiagnosticsV026(m);},'mvu-report-v026');}};
+function refreshMvuReportButton(actions,tools,m){
+ const button=actions.querySelector('button.mvu-report-v026'),report=m.mvuReportV026;
+ if(!mvuAvailableV026()||!report||(m.kind==='greeting'&&!/<UpdateVariable\b/i.test(m.tavernArchived?.source||m.content))){button?.remove();return;}
+ const label='变量更新：成功 '+report.success+' 条，跳过 '+report.skipped+' 条';
+ const open=()=>{tools.open=false;mvuShowDiagnosticsV026(currentChat?.messages.find(row=>row.id===m.id)||m);};
+ if(button)button.textContent=label;
+ else wsButton(actions.querySelector('.menu-more-v024')||actions,label,open,'mvu-report-v026');
+}
+addMessageCommonV024=function(actions,tools,m){mvuLegacyMessageCommonV026(actions,tools,m);refreshMvuReportButton(actions,tools,m);};
 const mvuMenuRecordV027=addMessageCommonV024;
 addMessageCommonV024=function(actions,tools,m){
  mvuMenuRecordV027(actions,tools,m);
+ const rewrite=actions.querySelector('[data-v024-latest-rewrite]');
+ if(rewrite)rewrite.onclick=()=>{if(currentChat?.messages.at(-1)?.id===m.id){tools.open=false;rerollOpen();}};
  if(!mvuEnabledV026()||m.role!=='assistant'||m.kind==='greeting'||mvuSourceHasUpdateV027(m.content))return;
  const note=wsEl(actions,'div',null,'mvu-report-v026 mvu-missing-v027');
  wsEl(note,'p','这一轮没有变量更新','help');

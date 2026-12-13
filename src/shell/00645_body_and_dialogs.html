@@ -4,11 +4,11 @@
 <main id="openingNotice" role="status" aria-live="polite">
  <div><h1>树懒物语 · SlothTale</h1><p>正在打开…</p></div>
 </main>
-<div id="blockingNotice" class="notice-full" hidden><div><span class="eyebrow">SLOTHTALE · v0.31.0</span><h1 id="blockingTitle"></h1><p id="blockingText"></p><code>http://127.0.0.1:18771/</code><div class="actions"><a href="http://127.0.0.1:18771/">打开正确的聊天页面</a><button id="emergencyExport" hidden>下载仍可读取的数据</button><button id="blockingTakeover" hidden>强制接管</button></div><details><summary>详细信息</summary><pre id="blockingDetail"></pre></details></div></div>
+<div id="blockingNotice" class="notice-full" hidden><div><span class="eyebrow">SLOTHTALE · v0.32.0</span><h1 id="blockingTitle"></h1><p id="blockingText"></p><code>http://127.0.0.1:18771/</code><div class="actions"><a href="http://127.0.0.1:18771/">打开正确的聊天页面</a><button id="emergencyExport" hidden>下载仍可读取的数据</button><button id="blockingTakeover" hidden>强制接管</button></div><details><summary>详细信息</summary><pre id="blockingDetail"></pre></details></div></div>
 <div class="app" id="app" inert hidden>
  <nav id="wsNav" aria-label="主导航"><div id="wsNavItems"></div></nav>
  <aside class="sidebar" id="sidebar">
-  <div class="brand"><span class="eyebrow">A little room for stories</span><h1>SlothTale<span style="color:var(--accent)">.</span></h1><small>树懒物语 · v0.31.0</small></div>
+  <div class="brand"><span class="eyebrow">A little room for stories</span><h1>SlothTale<span style="color:var(--accent)">.</span></h1><small>树懒物语 · v0.32.0</small></div>
   <button id="newChat" class="primary">＋ 新建对话</button><button id="importChatBtn" class="quiet">↑ 导入以前的聊天</button>
   <div id="chatList" class="chat-list" aria-label="对话列表"></div>
   <div class="side-foot" id="saveStatus">正在读取本地记录…</div>
@@ -18,8 +18,10 @@
  <div id="wsParking" hidden></div>
  <div id="wsPage" hidden></div>
  <section id="wsSettingsPage" hidden><h1>设置</h1><!--@if:site--><section class="section" id="wsSiteSettings" hidden><h3>小站</h3><label class="field">新对话默认保存在<select id="wsDefault"><option value="local">本地</option><option value="cloud">云端</option></select></label><button id="wsExport">下载我在小站的全部数据</button></section><!--@endif--></section>
-  <header class="top"><div class="top-actions"><button id="wsChatBack" aria-label="返回聊天列表">‹</button><button id="menuBtn" class="mobile-only quiet" aria-label="打开对话列表">☰</button><button id="chooseCharacter" class="identity" title="选择角色"><span id="topAvatar" class="avatar">周</span><span><strong id="characterName">周迟</strong><small id="status">把故事留在这里。</small></span></button></div><div id="wsChatHead" hidden><button id="wsChatTitle"></button><button id="wsOptionsOpen" aria-label="对话菜单">•••</button></div><div class="top-actions"><!--@if:site--><button id="mzSiteBtn" hidden></button><!--@endif--><button id="settingsBtn">设置</button></div></header>
+  <header class="top"><div class="top-actions"><button id="wsChatBack" aria-label="返回聊天列表">‹</button><button id="menuBtn" class="mobile-only quiet" aria-label="打开对话列表">☰</button><button id="chooseCharacter" class="identity" title="选择角色"><span id="topAvatar" class="avatar">周</span><span><strong id="characterName">周迟</strong><small id="status">把故事留在这里。</small></span></button></div><div id="wsChatHead" hidden><button id="wsChatTitle" type="button" popovertarget="wsChatSwitcher" aria-haspopup="dialog" aria-controls="wsChatSwitcher"></button><button id="wsRolePanelOpen" type="button" aria-label="角色面板" title="角色面板" aria-controls="scriptPanelV026" aria-expanded="false" hidden>▣</button><button id="wsOptionsOpen" aria-label="对话菜单">•••</button></div><div class="top-actions"><!--@if:site--><button id="mzSiteBtn" hidden></button><!--@endif--><button id="settingsBtn">设置</button></div></header>
+  <section id="wsChatSwitcher" popover role="dialog" aria-labelledby="wsChatSwitcherTitle"></section>
   <div id="backupBanner" class="banner" hidden><span id="backupBannerText"></span><div class="actions"><button id="downloadAgain">重新下载</button><button id="dismissBackup" aria-label="关闭备份提示">×</button></div></div>
+  <div id="wsRolePanelDock" hidden></div>
   <div id="loreBanner" class="banner warning" hidden></div>
   <div id="unifiedHud">
   <details id="trackerHUD" class="tracker-hud" hidden><summary><b class="hud-title">状态</b><span id="trackerLine" class="hud-line"></span><span id="trackerStatus">初始状态</span></summary><div id="trackerHUDFields" class="tracker-grid"></div><details class="tracker-detail"><summary>结算详情与 token 用量</summary><pre id="trackerDetailsText"></pre></details><button id="retryTracker" hidden>重试本轮状态</button></details>
@@ -68,6 +70,7 @@
 <div class="dialog-body"><label class="field">想怎么改（可选）<textarea id="rerollInput" rows="4" maxlength="1000"></textarea></label>
 <label class="field">用哪个模型<select id="rerollModel" aria-label="用哪个模型"></select></label>
 <label class="field" id="rerollModelIdField" hidden>其他模型 ID<input id="rerollModelId" aria-label="其他模型 ID" maxlength="200" autocomplete="off" spellcheck="false"></label>
+<label><input id="rerollReference" type="checkbox"> 参考原回复，写一版不一样的</label>
 <p class="help" id="rerollCacheHint" hidden>换模型这一轮不会命中缓存，费用按完整输入计算。</p>
 <p class="help" id="rerollModelCapabilities"></p>
 <div id="rerollFailure" class="inline-error" role="alert" hidden></div>
@@ -76,14 +79,14 @@
 <section id="worldOptions" hidden><h3>响应式骰子</h3>
 <label class="check"><input id="worldEnabled" type="checkbox">骰子开启</label>
 <label class="field">活跃度<select aria-label="世界活跃度" id="worldActivity"><option value="quiet">安静</option><option value="normal">正常</option><option value="lively">热闹</option></select></label>
-<button id="worldRedraw">重掷骰子</button><label class="check"><input id="diceForecastToggle" type="checkbox">天气预报</label><div id="diceManual"></div></section><!--@if:site--><button id="wsChatStorage" hidden></button><!--@endif--><button id="chatWorldOpen" hidden>世界与骰子</button><button id="cacheBreakdownOpen">缓存统计</button><button id="wsChatFork">从最后一条消息建立分支</button><button id="wsChatArchive">移入回收站</button></div></dialog>
+<button id="worldRedraw">重掷骰子</button><label class="check"><input id="diceForecastToggle" type="checkbox">天气预报</label><div id="diceManual"></div></section><!--@if:site--><button id="wsChatStorage" hidden></button><!--@endif--><button id="chatWorldOpen" hidden>世界与骰子</button><section id="wsChatCommonActions"><div class="ws-chat-action"><button id="exportOne" aria-describedby="wsChatBackupHelp">下载这段对话</button><small id="wsChatBackupHelp" class="help">保存为本应用的完整备份，可以再导回来。</small></div><div class="ws-chat-action"><button id="exportJsonl" aria-describedby="wsChatJsonlHelp">导出 JSONL</button><small id="wsChatJsonlHelp" class="help">每行一条消息，适合在其他工具里使用。</small></div><div class="ws-chat-action"><button id="wsChatRename">修改对话标题</button><small class="help">在顶栏和列表里显示新标题。</small></div><div class="ws-chat-action"><button id="wsChatFork">从最后一条建分支</button><small class="help">沿用到最后一条的消息，开始一段独立的新对话。</small></div></section><button id="cacheBreakdownOpen">缓存统计</button><button id="wsChatArchive">移入回收站</button></div></dialog>
 <dialog class="sheet" id="wsChatPick"><div class="dialog-head"><h2>为新对话选择角色</h2><button aria-label="关闭" data-close="wsChatPick">×</button></div><div class="dialog-body"><label class="field">角色<select id="wsChatRole"></select></label><button id="wsPickApply" class="primary">开始对话</button></div></dialog>
 <dialog class="sheet" id="wsImportChoice"><form method="dialog" class="dialog-body"><h2>发现已有角色</h2><label class="field">更新目标<select id="wsImportMatch"></select></label><button id="wsImportUpdate" class="primary" value="update">更新这个角色</button><button value="new">另存为新角色</button><button value="cancel">取消</button></form></dialog>
 <dialog class="sheet" id="wsChanges"><div class="dialog-head"><h2>已更新角色</h2><button aria-label="关闭" data-close="wsChanges">×</button></div><div class="dialog-body"><pre class="ws-version-text" id="wsChangeText"></pre><button data-close="wsChanges">完成</button></div></dialog>
 <dialog class="sheet" id="hiddenFieldsDialog"><div class="dialog-head"><h2>隐藏字段</h2><button data-close="hiddenFieldsDialog" aria-label="关闭">×</button></div><div class="dialog-body" id="hiddenFieldsBody"></div></dialog>
 <dialog class="sheet" id="autoTurnDialog"><div class="dialog-head"><h2>改成我的发言</h2><button data-close="autoTurnDialog" aria-label="关闭">×</button></div><form id="autoTurnForm" class="dialog-body"><label class="field">我的发言<textarea id="autoTurnText" rows="4" required></textarea></label><button class="primary" type="submit">保存并重写</button></form></dialog>
 <dialog class="sheet" id="cacheBreakdownDialog"><div class="dialog-head"><h2>缓存统计</h2><button data-close="cacheBreakdownDialog" aria-label="关闭">×</button></div><div class="dialog-body" id="cacheBreakdownBody"></div></dialog>
-<dialog class="sheet" id="mzChoice"><form method="dialog"><div class="dialog-head"><h2 id="mzChoiceTitle"></h2><button value="cancel" aria-label="关闭">×</button></div><div class="dialog-body"><p id="mzChoiceText" class="chooser-text"></p><!--@if:site--><label class="check"><input type="checkbox" id="mzRememberPrivate">以后都自动作为私人卡上传，不再询问</label><!--@endif--><label class="field" id="mzChoiceInputWrap" hidden><textarea id="mzChoiceInput" rows="1"></textarea></label><div id="mzChoiceActions" class="actions"></div></div></form></dialog>
+<dialog class="sheet" id="mzChoice"><form method="dialog"><div class="dialog-head"><h2 id="mzChoiceTitle"></h2><button value="cancel" aria-label="关闭">×</button></div><div class="dialog-body"><p id="mzChoiceText" class="chooser-text"></p><label class="field" id="mzChoiceInputWrap" hidden><textarea id="mzChoiceInput" rows="1"></textarea></label><div id="mzChoiceActions" class="actions"></div></div></form></dialog>
 <dialog class="sheet" id="greetingsDialog"><form method="dialog"><div class="dialog-head"><h2>选择开场白</h2><button value="cancel" aria-label="关闭">×</button></div><div class="dialog-body"><div id="greetingsChoices"></div><div class="actions"><button value="cancel">取消</button><button value="yes" class="primary">使用此开场白</button></div></div></form></dialog>
 <dialog class="sheet" id="roleIntroDialog"><div class="dialog-head"><h2>角色简介</h2><button data-close="roleIntroDialog" aria-label="关闭">×</button></div><div class="dialog-body"><p id="roleIntroText" class="chooser-text"></p></div></dialog>
 <!--@if:site--><dialog class="sheet" id="cloudCardDialog"><div class="dialog-head"><h2>角色卡预览</h2><button data-close="cloudCardDialog" aria-label="关闭">×</button></div><div class="dialog-body" id="cloudCardPreview"></div></dialog>
@@ -94,7 +97,7 @@
  <div class="dialog-head"><h2>设置</h2><button data-close="settingsDialog" aria-label="关闭设置">×</button></div>
  <div class="dialog-body">
   <!--@if:site--><button id="mzSiteSettings" hidden>小站存储与数据下载</button><!--@endif--><div id="settingsError" class="error-panel" hidden></div>
-  <section class="section"><h3>连接模型</h3>
+  <section class="section" id="modelConnectionSettings"><h3>连接模型</h3>
    <label class="field"><span>使用哪个接口</span><select id="provider"><option value="deepseek">DeepSeek 官方 · 国内用户</option><option value="openrouter">OpenRouter · 海外 / 更多模型</option><option value="custom">自定义 · 已有其他兼容接口</option></select><small class="help">每个接口分别记住自己的 Key；切换不会串用。</small></label>
    <label id="modelPresetField" class="field"><span>使用模型</span><select id="modelPreset"></select><small class="help" id="modelPresetHelp"></small><small class="help">长对话里大部分输入可以按缓存价计费，实际命中率见每条回复下方的用量。</small></label>
    <label id="modelField" class="field" hidden><span>自定义模型 ID</span><input id="model" spellcheck="false" placeholder="填服务商给的模型 ID"><small class="help">照服务商模型页上的 ID 原样填写；旧模型下线时也在这里换。</small></label><datalist id="modelPresetList"></datalist>
@@ -199,7 +202,7 @@
    <div class="actions"><button id="exportAll" class="primary">下载全部备份</button><button id="importBtn">导入备份</button></div>
    <p class="help">完整 JSON 含所有角色、会话、分支、摘要和恢复副本，<strong class="backup-no-key-v030">不含 Key</strong>。</p>
    <label class="check"><input id="backupWithoutImages" type="checkbox">不包含原图（保留缩略图，文件更小）</label>
-   <div class="actions"><button id="exportOne">下载当前对话</button><button id="exportJsonl">导出通用聊天 JSONL</button><button id="downloadMigrationBackup" hidden>下载 v0.8 升级前备份</button></div>
+   <div class="actions"><button id="downloadMigrationBackup" hidden>下载 v0.8 升级前备份</button></div>
    <p id="importStage" class="help" role="status" aria-live="polite" hidden></p>
    <p id="storageInfo" class="help"></p>
    <!--@if:site--><!--@else--><p class="help">更新：关闭旧的启动窗口，解压新版后重新运行对应的启动器（Start_Windows.bat、Start_macOS.command 或 start_linux.sh）。使用原来的浏览器和地址。</p><!--@endif-->
@@ -207,10 +210,10 @@
   <section class="section" id="backupRecoverySettingsV030"><h3>找回删掉的内容</h3>
    <div class="actions"><button id="showRecovery">回收站与恢复副本</button><button id="restoreBuiltinCard">恢复内置示范卡</button></div>
   </section>
-  <p class="help">树懒物语 SlothTale v0.31.0 · 无统计与遥测 · 除你选的模型接口外，不自动连接外部服务。</p>
+  <p class="help">树懒物语 SlothTale v0.32.0 · 无统计与遥测 · 除你选的模型接口外，不自动连接外部服务。</p>
  </div>
 </dialog>
-<dialog id="setupDialog" class="sheet setup"><div class="dialog-head"><h2>先连接你的模型</h2><span class="tag">v0.31.0</span></div><div class="dialog-body"><div class="step-dots"><i></i><i></i><i></i></div><div id="setupBody"></div><div id="setupError" class="error-panel" hidden></div><div class="setup-actions"><button id="setupBack">上一步</button><button id="setupNext" class="primary">下一步</button></div><button id="setupLater" class="quiet" style="margin-top:15px;font-size:12px">稍后填写，先看看本地记录</button></div></dialog>
+<dialog id="setupDialog" class="sheet setup"><div class="dialog-head"><h2>先连接你的模型</h2><span class="tag">v0.32.0</span></div><div class="dialog-body"><div class="step-dots"><i></i><i></i><i></i></div><div id="setupBody"></div><div id="setupError" class="error-panel" hidden></div><div class="setup-actions"><button id="setupBack">上一步</button><button id="setupNext" class="primary">下一步</button></div><button id="setupLater" class="quiet" style="margin-top:15px;font-size:12px">稍后填写，先看看本地记录</button></div></dialog>
 <dialog id="errorDialog" class="sheet setup"><div class="dialog-head"><h2>这次没有完成</h2><button data-close="errorDialog" aria-label="关闭错误提示">×</button></div><div class="dialog-body"><div id="errorContent" class="error-panel"></div><div class="actions"><button id="errorSettings">去设置</button><button data-close="errorDialog">知道了</button></div></div></dialog>
 <dialog id="splitDialog" class="sheet"><div class="dialog-head"><h2>整理旧摘要</h2><button data-close="splitDialog" aria-label="关闭整理窗口">×</button></div><div class="dialog-body"><p class="help">模型先分出三份草稿，你可以全部修改。只有点“确认写入”后才影响聊天；取消不会生效。</p><label class="field"><span>从其他平台带来的摘要</span><textarea id="splitSource" rows="7"></textarea></label><button id="splitRun" class="primary">生成整理草稿</button><div id="splitError" class="error-panel" hidden></div><div id="splitReview" hidden><label class="field"><span class="review-label">1 · 角色补充设定草稿</span><textarea id="splitCharacter" rows="4"></textarea></label><label class="field"><span class="review-label">2 · 剧情记忆草稿（追加到当前手写记忆）</span><textarea id="splitMemory" rows="6"></textarea></label><span class="review-label">3 · 资料库草稿</span><div id="splitLore"></div><label class="field"><span>待确认、设想或脑补（仅供核对，不自动写入）</span><textarea id="splitUncertain" rows="4"></textarea></label><button id="splitApply" class="primary">我已核对，确认写入三份草稿</button></div></div></dialog>
 <dialog id="importChatDialog" class="sheet"><div class="dialog-head"><h2>导入以前的聊天</h2><button id="icClose" aria-label="关闭导入窗口">×</button></div><div class="dialog-body">

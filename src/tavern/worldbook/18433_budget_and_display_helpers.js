@@ -8,7 +8,7 @@ function renderWorldBudgetAdjustmentV030(parent,item,role=currentCharacter){
  if(!role||!Number.isSafeInteger(item.suggested)||item.suggested<=item.budget)return;
  const target=item.suggested,label=target.toLocaleString('en-US')+' 字';
  wsEl(parent,'p','建议把预算调到 '+label+'。','help');
- wsButton(parent,'一键调整到 '+label,async()=>{
+ const adjust=wsButton(parent,'一键调整到 '+label,async()=>{
   if(!idle())return;
   const chat=currentChat;
   await tavernSaveRoleV025(role,latest=>{
@@ -18,13 +18,17 @@ function renderWorldBudgetAdjustmentV030(parent,item,role=currentCharacter){
    const world=tavernWorldTurnV025(chat);
    renderDiagnosticsV028(chat,[...(world?.warnings||[]),...regexDiagnosticRowsV0301(chat,currentCharacter)]);
   }
+  adjust.disabled=true;adjust.textContent='已调整到 '+label;
  });
 }
-function importWorldBudgetNoticeV030(role){
- if(tavernWorldModeV025(role,null)!=='tavern')return;
+function importedWorldBudgetWarningV031(role){
+ if(tavernWorldModeV025(role,null)==='librarian')return null;
  const budget=tavernWorldBudgetV027(role);
  const world=TavernWorldbookV025.evaluate({entries:tavernWorldEntriesV025(role),reportConstantBudget:true,maxChars:budget,constantMaxChars:budget});
- const warning=world.warnings.find(row=>row.code==='constant_budget_overflow');
+ return world.warnings.find(row=>row.code==='constant_budget_overflow')||null;
+}
+function importWorldBudgetNoticeV030(role){
+ const warning=importedWorldBudgetWarningV031(role);
  if(!warning)return;
  const host=document.createElement('section');host.className='banner warning';host.setAttribute('role','status');
  wsEl(host,'p','导入完成：常驻世界书超过当前预算。');

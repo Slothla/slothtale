@@ -121,7 +121,7 @@ async function scriptReconcileSharedNowV028(){
  }else if(record.sandbox?.getState().state==='paused'){scriptSharedLayoutV028();return;}
  else if(record.part!==part||record.html!==html){
   record.part=part;record.html=html;record.messageId=node?.dataset.messageId||null;record.viewEpoch=(record.viewEpoch||0)+1;
-  try{await record.sandbox.setView(html,scriptBuildMirrorV028(record,chat));}catch(error){scriptLogV026(c.id,{level:'warn',message:'视图无法热切换，已重建共享运行域：'+String(error.code||'VIEW_ERROR')});scriptDestroyV026(key,'视图重建');scriptStoppedV026.delete(key);scriptScheduleV026();return;}
+  try{await record.sandbox.setView(scriptThemedHtmlV031(html),scriptBuildMirrorV028(record,chat));}catch(error){scriptLogV026(c.id,{level:'warn',message:'视图无法热切换，已重建共享运行域：'+String(error.code||'VIEW_ERROR')});scriptDestroyV026(key,'视图重建');scriptStoppedV026.delete(key);scriptScheduleV026();return;}
  }else void queueMirrorV0291(record,chat);
  scriptSharedLayoutV028();
 }

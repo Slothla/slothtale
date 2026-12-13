@@ -104,15 +104,17 @@ function updateRerollModelHints() {
   hint.textContent=config.warnings.join(' ');
  }catch(error){hint.textContent=error.message||'请检查模型 ID。'}
 }
-let rerollPanelChat='',rerollPanelRetry=false;
+let rerollPanelChat='',rerollPanelRetry=false,rerollPanelApplying=false;
 async function applyRerollModel() {
- if(!idle())return;
+ if(rerollPanelApplying||operationBusy||!idle()||currentChat?.id!==rerollPanelChat)return;
  const note=World.limit($('rerollInput').value.trim(),1000),model=rerollSelectedModel();
  if($('rerollModel').value==='__custom'&&!model){$('rerollModelId').focus();showToast('请填写这次重写使用的模型 ID。',true);return}
  if(model.length>200||/[\u0000-\u0020\u007f]/u.test(model)){showToast('模型 ID 不应含空格或控制字符，长度不能超过 200。',true);return}
  $('rerollFailure').hidden=true;$('rerollFailure').replaceChildren();$('rerollDialog').close();
  let outcome;
- try{outcome=await reroll(note,false,undefined,model)}finally{
+ rerollPanelApplying=true;updateButtons();
+ try{outcome=await reroll(note,false,undefined,model,$('rerollReference').checked)}finally{
+  rerollPanelApplying=false;updateButtons();
   rerollPanelRetry=outcome!=='sent';
   if(rerollPanelRetry&&currentChat?.id===rerollPanelChat){
    const failure=$('rerollFailure');failure.hidden=false;
@@ -126,9 +128,9 @@ async function applyRerollModel() {
 }
 
 function rerollOpen(){
- if($('reroll').disabled||!currentChat)return;
+ if(loading||currentChat?.sourceTranscript||!currentChat?.messages.some(m=>m.role==='user'))return;
  const keep=rerollPanelRetry&&rerollPanelChat===currentChat.id;
- if(!keep){$('rerollInput').value='';$('rerollFailure').hidden=true;$('rerollFailure').replaceChildren();}
+ if(!keep){$('rerollReference').checked=false;$('rerollInput').value='';$('rerollFailure').hidden=true;$('rerollFailure').replaceChildren();}
  rerollPanelChat=currentChat.id;renderRerollModelChoices(keep);
  $('rerollDialog').showModal();$('rerollInput').focus();
 }
@@ -145,7 +147,7 @@ function worldBind(){
   $('wsChatOptions').close();$('chatWorldDialog').close();await reroll('',true);
  });
  $('rerollExtra').onclick=rerollOpen;
- $('rerollApply').onclick=()=>runUI(applyRerollModel);
+ $('rerollApply').onclick=()=>applyRerollModel().catch(showError);
  $('rerollModel').onchange=updateRerollModelHints;
  $('rerollModelId').oninput=updateRerollModelHints;
  $('rerollInput').onkeydown=e=>{

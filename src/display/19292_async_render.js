@@ -4,6 +4,41 @@ function mvuPlaceholderV0271(m,raw){
  const rules=tavernScriptsV025(),all=[...rules.globalScripts,...rules.characterScripts];
  return all.some(r=>r&&!r.disabled&&r.markdownOnly&&String(r.findRegex||'').includes('StatusPlaceHolderImpl'))?String(raw).trimEnd()+'\n\n<StatusPlaceHolderImpl/>':raw;
 }
+function displayVariableValues(chat,m){
+ if(!tavernRegexAllowedV025(chat))return null;
+ const scripts=tavernScriptsV025(),values=[],scopes={
+  message:m.tavernVariableSnapshot||chat.tavernVariables,chat:chat.tavernVariables,
+  global:state.settings.tavernGlobalVariables,character:currentCharacter?.tavernVariables,
+  preset:profile()?.tavernVariables
+ };
+ const fallback=()=>{
+  const text=JSON.stringify(scopes);let hash=2166136261;
+  for(let i=0;i<text.length;i++)hash=Math.imul(hash^text.charCodeAt(i),16777619);
+  return ['snapshot',text.length,hash>>>0];
+ };
+ for(const rule of [...scripts.globalScripts,...scripts.characterScripts]){
+  if(rule.disabled||rule.promptOnly)continue;
+  const source=(rule.findRegex||'')+'\n'+(rule.replaceString||'');
+  const references=/\{\{\s*((?:getglobalvar|getvar)|(?:get|format)_\w+_variable(?:_quoted)?)\b/gi;
+  for(const start of source.matchAll(references)){
+   const tail=source.slice(start.index+start[0].length),arg=/^\s*::\s*([^{}]+?)\s*\}\}/.exec(tail);
+   if(!arg)return fallback();
+   const name=start[1].toLowerCase(),path=arg[1];
+   if(name==='getvar'||name==='getglobalvar'){
+    try{values.push(TavernMacrosV025.getVariable({chat,settings:state.settings},path,name==='getglobalvar'));}catch{return fallback();}
+   }else{
+    const scope=name.split('_')[1];
+    if(!Object.hasOwn(scopes,scope))return fallback();
+    const result=MvuV026.readMacro(name.replace('_'+scope+'_','_chat_'),path,{chat:scopes[scope]});
+    if(!result.supported||result.diagnostics?.length)return fallback();
+    values.push(result.text);
+   }
+  }
+ }
+ return values;
+}
+const displayRetries=new WeakMap();
+const pendingDisplay={pending:true,text:"",regions:[],diagnostics:[],applied:[]};
 const tavernDisplayCacheV028=new Map();
 const tavernDisplayStatsV028={hits:0,runs:0,stale:0};
 let tavernDisplayCacheBytesV028=0;
@@ -29,7 +64,7 @@ function tavernDisplayCacheTrimV028(){
 function tavernDisplayResultV028(el,m,raw,parts,depth,reasoning=false){
  const chat=currentChat,clock=Date.now(),cacheKey=()=>(reasoning?'reasoning:':'')+tavernDisplayKeyV028(chat,m,raw,depth,clock);
  const key=cacheKey(),existing=tavernDisplayCacheV028.get(key);
- if(existing){tavernDisplayStatsV028.hits++;tavernDisplayCacheV028.delete(key);tavernDisplayCacheV028.set(key,existing);if(existing.result)return existing.result;existing.targets.add(el);return {text:raw,regions:[],diagnostics:[],applied:[]};}
+ if(existing){tavernDisplayStatsV028.hits++;tavernDisplayCacheV028.delete(key);tavernDisplayCacheV028.set(key,existing);if(existing.result)return existing.result;existing.targets.add(el);return pendingDisplay;}
  const context=reasoning?{...tavernRegexContextV025(chat,m,'display',depth),placement:6}:tavernDisplayContextV028(chat,m,depth);
  const sync=TavernRegexV025.apply(raw,context);
  if(!sync.diagnostics.some(d=>['unsafe_pattern','work_limit'].includes(d.code)))return sync;
@@ -42,18 +77,40 @@ function tavernDisplayResultV028(el,m,raw,parts,depth,reasoning=false){
   result.diagnostics=(result.diagnostics||[]).map(row=>['work_limit','unsafe_pattern','timeout'].includes(row.code)
    ?{...row,message:row.message+'（Worker 执行结论）'}:row);
   entry.result=result;const extra=result.text.length*2;entry.bytes+=extra;tavernDisplayCacheBytesV028+=extra;tavernDisplayCacheTrimV028();
-  if(currentChat!==chat||cacheKey()!==stableKey){tavernDisplayStatsV028.stale++;return;}
+  const stale=currentChat!==chat||cacheKey()!==stableKey;
+  const failed=result.diagnostics.some(d=>['timeout','worker_unavailable','worker_failed'].includes(d.code));
+  if(stale||failed){
+   if(tavernDisplayCacheV028.get(stableKey)===entry){tavernDisplayCacheV028.delete(stableKey);tavernDisplayCacheBytesV028-=entry.bytes;}
+  }
+  if(stale){
+   tavernDisplayStatsV028.stale++;
+   for(const target of entry.targets){
+    const live=currentChat?.id===chat.id&&currentChat.messages.find(x=>x.id===m.id);
+    if(!live||!target.isConnected)continue;
+    const count=displayRetries.get(target)||0;
+    if(count>=2){target.textContent=reasoning?live.reasoning:visibleReplyBody(live.content);tavernDiagnosticsV025(currentChat,result.diagnostics);continue;}
+    displayRetries.set(target,count+1);
+    if(reasoning)target.textContent=tavernReasoningV025(live,target);
+    else{
+     const source=live.kind==='greeting'?nameSubs(odGreetingDisplay(live.content,currentCharacter)):live.content;
+     if(!tavernRenderDisplayV028(target,live,source,Content.splitHidden(source)))renderText(target,source,Content.splitHidden(source));
+    }
+   }
+   entry.targets.clear();return;
+  }
   for(const target of entry.targets){
    try{
     if(!target?.isConnected)continue;
     if(reasoning){target.textContent=result.text;tavernDiagnosticsV025(chat,result.diagnostics);}
-    else tavernRenderDisplayV028(target,m,raw,parts,result);
+    else if(!tavernRenderDisplayV028(target,m,raw,parts,result)){
+     const text=failed?visibleReplyBody(result.text):raw;renderText(target,text,Content.splitHidden(text));
+    }
    }catch(err){console.warn('tavernDisplayResultV028',err);}
   }
   entry.targets.clear();
-  if(typeof uiLayoutV028==='function')uiLayoutV028();
+  if(typeof uiLayoutV028==='function')uiLayoutV028();restoreReplyScroll();
  }).catch(err=>console.warn('tavernDisplayResultV028',err));
- return {text:raw,regions:[],diagnostics:[],applied:[]};
+ return pendingDisplay;
 }
 function tavernRenderDisplayV028(el,m,raw,parts,suppliedResult=null){
  raw=mvuPlaceholderV0271(m,raw);
@@ -62,6 +119,7 @@ function tavernRenderDisplayV028(el,m,raw,parts,suppliedResult=null){
  if((!regex&&!canRun)||tavernPrefsV025().htmlPanels===false)return false;
  const at=currentChat?.messages.findIndex(x=>x.id===m.id)??-1,depth=at<0?0:Math.max(0,currentChat.messages.length-1-at);
  const result=regex?(suppliedResult||tavernDisplayResultV028(el,m,raw,parts,depth)):{text:raw,regions:[],diagnostics:[],applied:[]};
+ if(result.pending){el.textContent='正在处理显示…';return true;}
  if(result.diagnostics.length)tavernDiagnosticsV025(currentChat,result.diagnostics);
  const display=tavernDisplayPartsV027(result.text,result.regions);
  if(!display.panels.length){

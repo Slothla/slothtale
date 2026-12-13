@@ -54,10 +54,87 @@ function memoryWeight(item,archive,today) {
 function companionOpenPinned(item,archive) {
  return companionItemPinned({id:'open:'+item.id,source:item.source},archive);
 }
+function companionShiftDay(date,days){
+ return new Date(Date.parse(date+'T12:00Z')+days*86400000).toISOString().slice(0,10);
+}
+// Calendar arithmetic uses civil dates, independent of DST and the machine running finalization.
+const companionRelativeDay=/(大后天|后天|明天|今天|昨天|前天)(?:[（(]?(?:周|星期)[一二三四五六日天1-7][）)]?)?|(?<!每)(下下|下|这|本|上上|上)?(?:周|星期)([一二三四五六日天1-7])/gu;
+function companionResolveDays(text,date){
+ if(!date||!text||!Number.isFinite(Date.parse(date+'T12:00Z')))return text;
+ return text.replace(companionRelativeDay,(word,day,week,weekday,i)=>{
+  // A weekday annotation and later mentions in this sentence refer to the explicit day.
+  if(!day&&!week){
+   const before=text.slice(0,i).split(/[。！？!?；;\n]/u).at(-1);
+   const anchor=[...before.matchAll(/(?:\d{4}[年./-])?\d{1,2}\s*[月./-]\s*\d{1,2}\s*[号日]?/gu)].at(-1);
+   if(anchor){
+    const value=companionTargetDate(anchor[0],date);
+    if(value&&/^\s*[（(]?$/u.test(before.slice(anchor.index+anchor[0].length)))return word;
+    if(value&&companionWeekday(value)==='周'+('日一二三四五六日'[+weekday]||weekday.replace('天','日')))
+     return value+'（'+companionWeekday(value)+'）';
+   }
+  }
+  let offset={前天:-2,昨天:-1,今天:0,明天:1,后天:2,大后天:3}[day];
+  if(!day){
+   const index=Number(weekday)||'一二三四五六日天'.indexOf(weekday.replace('天','日'))+1;
+   offset=index-1-(new Date(date+'T12:00Z').getUTCDay()+6)%7;
+   if(week?.startsWith('下'))offset+=7*week.length;
+   else if(week?.startsWith('上'))offset-=7*week.length;
+   else if(!week&&offset<0)offset+=7;
+  }
+  const absolute=companionShiftDay(date,offset);
+  return absolute+'（'+companionWeekday(absolute)+'）';
+ });
+}
+// Shared by daily facts and the aged-summary writer. A week alone is not a civil date.
+function companionAbsoluteDays(text,date,keepVague=false){
+ const expanded=safe(text).replace(/昨晚|今早|今晚|明早|明晚|后晚/gu,word=>
+  ({昨:'昨天',今:'今天',明:'明天',后:'后天'}[word[0]]+(word[1]==='早'?'早上':'晚上')));
+ const normalized=date&&Number.isFinite(Date.parse(date+'T12:00Z'))?
+  companionResolveDays(expanded,date):expanded.replace(companionRelativeDay,'');
+ if(keepVague)return normalized;
+ return normalized.replace(/(?<!每)(?:这|本|下下?|上上?)?(?:周|星期)末|(?:这|本|下下?|上上?)(?:周|星期)(?![一二三四五六日天1-7])/gu,'');
+}
+function companionCalendarNumbers(text){
+ const number=s=>{
+  const digit=d=>'零一二三四五六七八九'.indexOf(d);
+  if(/^\d+$/u.test(s))return Number(s);
+  if(!s.includes('十'))return digit(s);
+  const [tens,ones]=s.split('十');
+  return (tens?digit(tens):1)*10+(ones?digit(ones):0);
+ };
+ return text.replace(/(\d{1,2}|[一二三四五六七八九十]{1,3})月(\d{1,2}|[一二三四五六七八九十]{1,3})[日号]/gu,
+  (_,month,day)=>number(month)+'月'+number(day)+'日');
+}
+// A date belongs to the event, never to the most recent reminder about it.
+function companionTargetDate(text,since,targetDate) {
+ const valid=s=>/^\d{4}-\d\d-\d\d$/.test(s)&&Number.isFinite(Date.parse(s))&&new Date(s).toISOString().slice(0,10)===s;
+ const explicit=typeof targetDate==='string'&&valid(targetDate)?targetDate:'';
+ if(!valid(since))return explicit;
+ const source=companionCalendarNumbers(companionAbsoluteDays(safe(text),since).normalize('NFKC')).replace(/\s+/gu,'');
+ const dates=[];
+ for(const m of source.matchAll(/(?<!\d)(?:(\d{4})[年./-])?(\d{1,2})[月./-](\d{1,2})(?!\d)[日号]?(?:[-—–~至到](\d{1,2})(?![\d月./-])[日号]?)?/gu)){
+  const month=+m[2],day=+(m[4]||m[3]);
+  const year=m[1]||(+since.slice(0,4)+(month<+since.slice(5,7)?1:0));
+  const date=year+'-'+String(month).padStart(2,'0')+'-'+String(day).padStart(2,'0');
+  if(valid(date))dates.push(date);
+ }
+ if(/每(?:周|星期|月|年)|\bevery\b/iu.test(text))return explicit;
+ return dates.sort().at(-1)||explicit;
+}
+function companionOpenDue(item){
+ return item.targetDate&&companionTargetDate('',item.since,item.targetDate)||companionTargetDate(item.text,item.since);
+}
+function companionOpenLive(item,archive,today) {
+ const due=companionOpenDue(item);
+ if(due)return due>=today;
+ if(companionOpenPinned(item,archive))return true;
+ const relative=companionPlanTimes.test(item.text)||/每周|每月|每年|星期|周末|下个月|next\b|every\b/iu.test(item.text);
+ const limit=item.kind==='work'?5:relative?14:21;
+ return companionAge(item.lastSeen||item.since,today)<=limit;
+}
 function expireCompanionOpen(archive,today) {
  let changed=false;
- for(const item of archive.open||[])if(item.status==='open'&&!companionOpenPinned(item,archive)&&
-  companionAge(item.lastSeen||item.since,today)>(item.kind==='work'?5:21)) {
+ for(const item of archive.open||[])if(item.status==='open'&&!companionOpenPinned(item,archive)&&!companionOpenLive(item,archive,today)) {
   item.status='dropped';changed=true;
  }
  return changed;
@@ -65,8 +142,57 @@ function expireCompanionOpen(archive,today) {
 function companionOpenText(text) {
  return safe(text).normalize('NFKC').toLowerCase().replace(/[\p{P}\p{Z}\s]/gu,'');
 }
+function companionEventKey(text){
+ const plain=companionCalendarNumbers(safe(text).normalize('NFKC')).replace(companionRelativeDay,'')
+  .replace(/(?:\d{4}[年./-])?\d{1,2}[月./-]\d{1,2}[日号]?(?:[-—–~至到]\d{1,2}[日号]?)?/gu,'');
+ return companionTopicKey(companionOpenText(plain).replace(/^(?:重新安排|重新预约|改到|改期至|改至)/u,''))||companionOpenText(text);
+}
+// Only remove scheduling scaffolding. Keep the destination, participant and action.
+function companionOpenCore(text){
+ const timed=safe(text).replace(/\s+(?=[月日号])|(?<=月)\s+/gu,'')
+  .replace(/(?:凌晨|早上|上午|中午|下午|傍晚|晚上)?(?:\d\d?:\d\d|[零一二两三四五六七八九十\d]{1,3}点(?:半|钟|\d+分)?)/gu,'');
+ const plain=companionEventKey(timed)
+  .replace(/^(?:用户|我(?:们)?|他|她|计划|安排|准备|打算|要|将|前往|去|参加|预约|约好|约了|约|重新安排|和|跟|与)+/u,'')
+  .replace(/^出差(?:去|到|前往)([\p{Script=Han}]{2,6})$/u,'$1出差')
+  .replace(/(?:一起|前往|约好|上门(?=量|看|维修)|[来去](?=量|看|吃|见|开|办|出差|参加)|参加|改到|推迟到|改至|改期至|改约|定于|定在)/gu,'');
+ return plain||companionEventKey(text);
+}
+function companionOpenKey(text,due){
+ return JSON.stringify([due||'',companionOpenCore(text)]);
+}
+function migrateCompanionEvents(a,today){
+ if(a.memoryCleanup.events)return false;
+ const seen=new Map(),before={};
+ if(a.open.length)for(const key of ['open','pins','hits'])before[key]=clone(a[key]);
+ a.memoryCleanup.events={version:1,at:today,before};
+ a.open=a.open.filter(item=>{
+  if(!item.text||item.superseded)return true;
+  const due=companionOpenDue(item)||companionTargetDate(item.text,item.since||today);
+  if(!item.targetDate&&due&&companionAbsoluteDays(item.text,item.since)===item.text)item.targetDate=due;
+  const key=item.status+':'+companionOpenKey(item.text,due);
+  const prior=seen.get(key);
+  if(!prior){seen.set(key,item);return true;}
+  if(item.lastSeen>prior.lastSeen)prior.lastSeen=item.lastSeen;
+  prior.shown=Math.max(item.shown||0,prior.shown||0);
+  if(!prior.point&&item.point)prior.point=item.point;
+  if(item.kind==='work')prior.kind='work';
+  if(item.dueShown?.date){
+   if(!prior.dueShown||item.dueShown.date>prior.dueShown.date)prior.dueShown=item.dueShown;
+   else if(item.dueShown.date===prior.dueShown.date)
+    prior.dueShown.chats=[...new Set([...(prior.dueShown.chats||[]),...(item.dueShown.chats||[])])];
+  }
+  const from='open:'+item.id,to='open:'+prior.id;
+  a.pins=[...new Set(a.pins.map(k=>k===from?to:k))];
+  if(a.hits[from]){
+   if(!a.hits[to]||a.hits[to].last<a.hits[from].last)a.hits[to]=a.hits[from];
+   delete a.hits[from];
+  }
+  return false;
+ });
+ return true;
+}
 function sameCompanionOpen(left,right) {
- const a=companionOpenText(left),b=companionOpenText(right);
+ const a=companionOpenCore(left),b=companionOpenCore(right);
  if(a===b)return true;
  if(Math.min(a.length,b.length)<5)return false;
  if((a.includes(b)||b.includes(a))&&Math.min(a.length,b.length)/Math.max(a.length,b.length)>=.7)return true;
@@ -83,11 +209,47 @@ function mergeCompanionOpen(archive,updates,date,kind='life') {
    if(prior?.status==='open'){prior.status='done';prior.lastSeen=date;}
    continue;
   }
-  const text=Array.from(safe(row.text).replace(/\s+/gu,' ').trim()).slice(0,200).join('');
+  const raw=Array.from(safe(row.text).replace(/\s+/gu,' ').trim()).slice(0,200).join('');
+  const text=companionAbsoluteDays(raw,date,true);
   if(!text)continue;
-  const prior=archive.open.find(item=>item.status==='open'&&((row.id&&item.id===row.id)||sameCompanionOpen(item.text,text)));
-  if(prior){prior.lastSeen=date;continue;}
+  if(/已(?:经)?取消(?:了)?[。.!！]?$|^(?:已取消|取消了)|\b(?:has been|was) cancel[l]?ed\b/iu.test(text)&&!/改约|改为|改到|改期/u.test(text)){
+   const prior=archive.open.find(item=>item.status==='open'&&item.id===row.id);
+   if(prior){prior.status='dropped';prior.superseded={date,action:'cancelled'};}
+   continue;
+  }
+  // L4 supplies evidence computed from the user's clause, never a model-provided flag.
+  const grounded=Object.hasOwn(row,'userDate');
+  const targetDate=grounded?row.userDate||companionTargetDate(text,date):companionTargetDate(text,date,row.targetDate);
+  const byId=row.id&&archive.open.find(item=>item.id===row.id);
+  const same=archive.open.filter(item=>sameCompanionOpen(item.text,text));
+  const key=companionOpenKey(text,targetDate);
+  const exact=same.find(item=>item.status==='open'&&companionOpenKey(item.text,companionOpenDue(item))===key)||
+   same.find(item=>targetDate&&companionOpenDue(item)===targetDate);
+  const prior=exact||byId||same.find(item=>item.status==='open')||same.at(-1);
+  const due=prior&&companionOpenDue(prior);
+  const newPlan=targetDate&&targetDate>=date&&targetDate!==due&&
+   (row.userDate||(!byId&&companionTargetDate(raw,date)&&!/(?:明天|后天|今天|昨天|周|星期)/u.test(raw)));
+  if(prior?.status&&prior.status!=='open'){
+   if(!newPlan&&(!row.replacement||same.includes(prior)))continue;
+  }else if(prior&&due&&targetDate&&targetDate!==due){
+   if(!newPlan){prior.lastSeen=date;continue;}
+   // Separate explicitly dated occurrences can coexist. Only a linked move replaces one.
+   if(byId===prior||row.rescheduled){
+    prior.status='dropped';prior.superseded={date,action:'rescheduled'};
+   }
+  }else if(prior&&!sameCompanionOpen(prior.text,text)){
+   prior.status='dropped';prior.superseded={date,action:'replaced'};
+  }else if(prior){
+   prior.lastSeen=date;
+   if(row.replacement&&targetDate===due)prior.text=text;
+   if(targetDate&&!prior.targetDate){
+    if(!due)prior.text=text;
+    prior.targetDate=due||targetDate;
+   }
+   continue;
+  }
   archive.open.push({id:uid(),text,kind:row.kind==='work'?'work':row.kind==='life'?'life':kind,
+   ...(targetDate?{targetDate}:{}),
    since:date,lastSeen:date,shown:0,status:'open',source:'day:'+date,...(typeof row.point==='string'?{point:row.point.slice(0,40)}:{})});
  }
 }
@@ -98,11 +260,11 @@ function companionElapsedHours(chat,now=new Date()) {
  return Number.isFinite(then)?Math.max(0,(now.getTime()-then)/3600000):0;
 }
 function companionOpeningCandidates(chat,archive,now=new Date()) {
- if(!chat.companion||companionElapsedHours(chat,now)<COMPANION_OPENING_HOURS)return [];
- const today=companionDate(now),prefs=companionSettings(archive);
- return (archive.open||[]).filter(item=>item.status==='open'&&
-  (companionOpenPinned(item,archive)||companionAge(item.lastSeen||item.since,today)<=(item.kind==='work'?5:21))&&
-  (item.kind==='work'?prefs.workOpening&&item.shown<1:item.shown<3))
+  if(!chat.companion||companionElapsedHours(chat,now)<COMPANION_OPENING_HOURS||companionNeedsComfort(chat))return [];
+  const today=companionDate(now),prefs=companionSettings(archive),cooling=companionReminderFilter(chat);
+  return (archive.open||[]).filter(item=>item.status==='open'&&!cooling(item)&&
+   companionOpenLive(item,archive,today)&&
+  (item.kind!=='work'||prefs.workOpening)&&companionCanRemind(item,chat,today,true))
   .sort((a,b)=>Number(companionOpenPinned(b,archive))-Number(companionOpenPinned(a,archive))||
    (prefs.emotion?companionItemEmotion(b,archive)-companionItemEmotion(a,archive):0)||b.since.localeCompare(a.since))
   .slice(0,2).map(item=>({...item}));
@@ -147,18 +309,29 @@ async function setCompanionOpenKind(id,openId,kind) {
 }
 function companionWeightedCatalog(chat,archive,days,topics) {
  const today=companionDate(new Date()),opening=new Set((companionMemoryTurn(chat)?.opening||companionOpeningCandidates(chat,archive)).map(row=>row.id));
- const open=(archive?.open||[]).filter(row=>row.status==='open'&&!opening.has(row.id)&&
-  (row.kind!=='work'||row.shown<1)&&
-  (companionOpenPinned(row,archive)||companionAge(row.lastSeen||row.since,today)<=(row.kind==='work'?5:21)))
+ const cooling=companionReminderFilter(chat);
+ const open=(companionNeedsComfort(chat)?[]:archive?.open||[]).filter(row=>!cooling(row)&&row.status==='open'&&!opening.has(row.id)&&
+  companionCanRemind(row,chat,today,false)&&
+  companionOpenLive(row,archive,today))
   .map(row=>({id:'open:'+row.id,kind:'没做完的事',title:row.text,
    text:row.text+(row.kind==='work'?'（工作，背景）':'')+' · '+row.since,
    preview:row.text+(row.kind==='work'?'（工作，背景）':''),keys:[row.text,...row.text.match(/[\p{L}\p{N}]{2,}/gu)||[]],
-   since:row.since,source:row.source,point:row.point}));
+   since:row.since,source:row.source,point:row.point,targetDate:companionOpenDue(row)}));
  const entries=[...days,...topics,...open];
- entries.sort((a,b)=>{
-  const wa=memoryWeight(a,archive,today),wb=memoryWeight(b,archive,today);
-  return wa===wb?0:wa>wb?-1:1;
- });
+ const query=Content.stripHidden(safe(chat.messages.findLast(m=>m.role==='user'&&!m.auto)?.content));
+ const terms=foreignKeys(query).slice(0,80),schedule=companionScheduleQuery(query);
+ const scores=new Map();
+ for(const item of entries){
+  const text=(item.title+' '+item.text+' '+item.keys.join(' ')).toLowerCase();
+  const relevance=terms.reduce((n,k)=>n+(text.includes(k)?Math.min(3,k.length):0),0);
+  const age=companionAge(companionItemDate(item,archive),today);
+  // Cap the popularity advantage even if yesterday's selection refreshed hit.last.
+  const weight=memoryWeight(item,archive,today);
+  const recent=2*Math.pow(.5,age/7);
+  const upcoming=schedule&&item.targetDate&&item.targetDate>=today?3/(1+companionAge(today,item.targetDate)/7):0;
+  scores.set(item,weight===Infinity?Infinity:relevance*3+upcoming+recent+Math.min(weight,3)*.35);
+ }
+ entries.sort((a,b)=>scores.get(b)-scores.get(a));
  return entries.map((item,index)=>({...item,preview:(companionItemPinned(item,archive)?'[⭐] ':index<8?'[常] ':'')+
   safe(item.preview||item.text).replace(/\s+/gu,' ').slice(0,160)}));
 }
@@ -175,14 +348,21 @@ function companionCatalogDirectory(items,budget) {
 async function prepareCompanionMemory(chat,{preview=false}={}) {
  let archive=await getCompanionArchive(chat.characterId);
  const today=companionDate(new Date());
- if(expireCompanionOpen(archive,today)&&!preview) {
-  await changeCompanionArchive(chat.characterId,a=>expireCompanionOpen(a,today));
+ const evidence=await companionMigrationSources(archive,chat.characterId);
+ const tidy=a=>{
+  const migrated=migrateCompanionMemory(a,today);
+  const dated=migrateCompanionDates(a,today,evidence);
+  const events=migrateCompanionEvents(a,today);
+  return expireCompanionOpen(a,today)||migrated||dated||events;
+ };
+ if(tidy(archive)&&!preview) {
+  await changeCompanionArchive(chat.characterId,tidy);
   archive=await getCompanionArchive(chat.characterId);
  }
  companionReferences.set(chat,archive);
  const userId=chat.messages.findLast(row=>row.role==='user')?.id||'',previous=companionMemoryTurn(chat);
  const sameTurn=previous&&previous.userId===userId&&previous.chatId===chat.id;
- const opening=sameTurn?previous.opening.filter(row=>row.kind!=='work'&&archive.open.some(item=>item.id===row.id&&item.status==='open')):
+ const opening=sameTurn?previous.opening.filter(row=>row.kind!=='work'&&archive.open.some(item=>item.id===row.id&&item.status==='open'&&companionOpenLive(item,archive,today)&&companionCanRemind(item,chat,today,false))):
   companionOpeningCandidates(chat,archive);
  companionMemoryTurns.set(chat,{chatId:chat.id,userId,opening,sent:sameTurn?previous.sent:false});
  // Reroll reuses retrieval, but a work reminder already sent must not reappear.
@@ -240,7 +420,13 @@ async function companionRequestMessages(chat,options={}) {
   if(!turn.sent) {
    for(const id of ids)if(a.hits[id]?.last!==today)a.hits[id]={n:Math.max(0,Number(a.hits[id]?.n)||0)+1,last:today};
    const shown=new Set([...opened,...ids.filter(id=>id.startsWith('open:')).map(id=>id.slice(5))]);
-   for(const row of a.open)if(shown.has(row.id)&&(row.kind==='work'||opened.includes(row.id)))row.shown=Math.min(row.kind==='work'?1:3,(Number(row.shown)||0)+1);
+   for(const row of a.open)if(shown.has(row.id)){
+    if(row.kind==='work'||opened.includes(row.id))row.shown=Math.min(row.kind==='work'?1:3,(Number(row.shown)||0)+1);
+    if(companionOpenDue(row)===today){
+     if(row.dueShown?.date!==today)row.dueShown={date:today,chats:[]};
+     if(!row.dueShown.chats.includes(chat.id))row.dueShown.chats.push(chat.id);
+    }
+   }
   }
   if(newWeb) {
    const domains=web.items.flatMap(item=>{try{return [new URL(item.url).hostname];}catch{return [];}});
@@ -250,6 +436,43 @@ async function companionRequestMessages(chat,options={}) {
  });
  turn.sent=true;
  return messages;
+}
+function companionCanRemind(item,chat,today,opening){
+ if(companionOpenDue(item)===today)return item.dueShown?.date!==today||!item.dueShown.chats?.includes(chat.id);
+ return item.kind==='work'?item.shown<1:!opening||item.shown<3;
+}
+function companionReminderTitles(chat,archive){
+ if(!archive)return [];
+ const cooling=companionReminderFilter(chat),titles=new Set();
+ const add=value=>{
+  const title=safe(value).split(/[，,。！？!?\n；;]/u)[0].trim().slice(0,16);
+  if(title)titles.add(title);
+ };
+ for(const row of archive.open||[])if(row.status==='open'&&cooling(row))add(row.point||row.text);
+ for(const topic of Object.values(archive.topics||{})){
+  if(topic.stale)continue;
+  if([topic.name,...(topic.aliases||[])].some(text=>text.length>=2&&cooling({text})))add(topic.name);
+ }
+ return [...titles].slice(0,12);
+}
+// Cool down actual reminders in this chat, independently of archive exposure counts.
+function companionReminderFilter(chat){
+ const reminders=companionRecentReminders(chat).map(companionOpenText);
+ return item=>{
+  const key=companionOpenText(item.text),point=companionOpenText(item.point);
+  if(!key)return false;
+  return reminders.some(s=>{
+   if(s.includes(key)||point.length>=2&&s.includes(point))return true;
+   // Allow a shortened paraphrase, but require a shared phrase or two distinct pairs.
+   const pairs=new Set();
+   for(let i=0;i<key.length-1;i++){
+    const pair=key.slice(i,i+2);
+    if(s.includes(pair))pairs.add(pair);
+    if(pairs.size>=2&&(/[\u3400-\u9fff]/u.test(pair)||pairs.size>=5))return true;
+   }
+   return false;
+  });
+ };
 }
 function companionDayKind(rows) {
  if(!rows.length)return 'companion';
@@ -313,11 +536,77 @@ function companionVoiceEligible(row,voice) {
 function companionVoiceRules(voice) {
  return voice.rules.filter(rule=>!(voice.ruleSources?.[rule]||[]).some(id=>voice.sourceKinds?.[id]==='work'));
 }
+// Only explicit quoted negatives become immediate rules. Never mine the reply itself.
+function companionBans(reason){
+ const bans=new Set();
+ for(const part of safe(reason).split(/[，,。；;！？\n]/u)){
+  const negative=part.trim().match(/^([\p{L}]{0,10}?)(?:(?:别|不要|不许|禁止|不会|从来不|从不|不准|避免|不再|禁)(?:再)?(?:用|叫我?|喊我?|称呼我?|说|带|加)|还用什么|还带(?=.+语气词)|\b(?:never|do not|don't) (?:use|say|call me)\b)/iu);
+  if(!negative)continue;
+  if(/没|不是|并不|如果|假如|是否|并非|从未|不要|别|禁止/u.test(negative[1]))continue;
+  let list=part.trim().slice(negative[0].length).trim();
+  if(/^(?:别用|别说|不要说|别叫我|不要叫我)$/u.test(negative[0])&&/^[\p{L}\p{N}]{1,4}$/u.test(list))bans.add(list);
+  while(list){
+   const match=/^(?:这种|语气词|称呼|或者|以及|[、或和及])?\s*[「『“"‘']([\p{L}\p{N} ·_-]{1,12})[」』”"’']/u.exec(list);
+   if(!match)break;
+   bans.add(match[1].trim());
+   list=list.slice(match[0].length).trim();
+  }
+ }
+ return [...bans].filter(Boolean).map(word=>'禁用「'+word+'」');
+}
+function confirmCompanionBans(data){
+ // User-reviewed rules supersede extraction from the existing examples.
+ data.autoRules=[];
+ for(const row of data.raw)row.bansReviewed=true;
+}
+function refreshCompanionBans(data){
+ const owned=new Set(Array.isArray(data.autoRules)?data.autoRules:[]);
+ const fixed=data.rules.filter(rule=>!owned.has(rule));
+ const generated=new Set();
+ for(const row of data.raw){
+  if(row.retracted||row.bansReviewed)continue;
+  for(const rule of companionBans(row.reason))if(!fixed.includes(rule))generated.add(companionParticleRule(rule));
+ }
+ const room=companionFeedbackLimits.corrections.rules-fixed.length;
+ data.autoRules=room>0?[...generated].slice(-room):[];
+ data.rules=[...fixed,...data.autoRules];
+}
+function companionCorrectionData(archive){
+ const data=companionFeedbackData(archive,'corrections');
+ // Legacy raw feedback predates local bans. Derive a view without writing during preview.
+ if(data.raw.length)refreshCompanionBans(data);
+ return data;
+}
+function companionParticleRule(rule){
+ return /^禁用「[呢哒啦哦嘛呀呐哟喔噢嗷嘞]」$/u.test(rule)?rule+'（仅限句末卖萌语气，正常疑问除外）':rule;
+}
+function companionParticleHit(rule,body,quote){
+ const word=/^禁用「(.)」（仅限句末卖萌语气，正常疑问除外）$/u.exec(rule)?.[1];
+ if(!word)return false;
+ for(const match of body.matchAll(/[^。！？!?\n]+[。！？!?]*/gu)){
+  const line=match[0].trim();
+  if(/[?？]|(?:谁|哪|怎么|什么|几时|多少|为何|是不是|要不要|^那|^你|^我)[^。]*呢$/u.test(line))continue;
+  const end=line.replace(/[。！!~～…♡❤」”\s]+$/gu,'');
+  if(end.endsWith(word)&&(!quote||quote.includes(word)&&line.includes(quote)))return true;
+ }
+ return false;
+}
+function checkCompanionCorrections(chat,text){
+ const data=companionCorrectionData(companionFeedbackArchive(chat));
+ const body=Content.stripHidden(safe(text));
+ let hits=0;
+ for(const rule of data.rules){
+  const word=/^禁用「(.+)」$/u.exec(safe(rule))?.[1];
+  if(word?body.includes(word):companionParticleHit(rule,body))hits++;
+ }
+ if(hits)console.debug?.('[companion] correction hits',hits);
+ return hits;
+}
 function companionFeedbackBlocks(chat) {
  if(!chat?.companion)return [];
  const archive=companionFeedbackArchive(chat);
  if(!archive)return [];
- const result=[],voice=companionFeedbackData(archive,'voice'),corrections=companionFeedbackData(archive,'corrections');
+ const result=[],voice=companionFeedbackData(archive,'voice'),corrections=companionCorrectionData(archive);
  const voiceRules=companionVoiceRules(voice).slice(0,8),samples=voice.raw.filter(row=>companionVoiceEligible(row,voice)).slice(-4);
  if(voiceRules.length||samples.length)result.push({role:'system',literal:true,content:'【他说话的样子】以下只用来参考语气，不作为已经发生的事，也不要照抄原句。'+
   (voiceRules.length?'\n语气特征：\n'+voiceRules.map(rule=>'· '+rule).join('\n'):'')+
@@ -355,6 +644,7 @@ function deactivateCompanionFeedback(archive,chatId,messageId) {
  for(const kind of ['voice','corrections']){
   const data=archive[kind]=companionFeedbackData(archive,kind);
   data.raw=data.raw.filter(row=>!companionFeedbackSame(row,chatId,messageId));
+  if(kind==='corrections'&&data.autoRules?.length)refreshCompanionBans(data);
   for(const row of data.history)if(companionFeedbackSame(row,chatId,messageId))row.retracted=true;
  }
 }
@@ -370,6 +660,7 @@ async function saveCompanionFeedback(chat,message,kind,{quote='',reason='',text=
  await changeCompanionArchive(chat.characterId,archive=>{
   deactivateCompanionFeedback(archive,chat.id,message.id);
   archive[kind].raw.push(record);
+  if(kind==='corrections')refreshCompanionBans(archive.corrections);
   if(kind==='voice'){
    archive.voice.sourceKinds??={};archive.voice.sourceKinds[chat.id]=record.kind;
   }
@@ -423,6 +714,7 @@ async function applyCompanionFeedbackRules(characterId,proposal,rules=proposal.r
   if(JSON.stringify(data.rules)!==JSON.stringify(proposal.before)||JSON.stringify(data.raw.filter(row=>ids.has(row.id)))!==JSON.stringify(proposal.older))throw appError('这些记录刚刚发生了变化。请重新提炼，避免覆盖新的修改。');
   data.history.push(...data.raw.filter(row=>ids.has(row.id)).map(row=>({...row,distilledAt:iso()})));
   data.raw=data.raw.filter(row=>!ids.has(row.id));data.rules=valid;
+  if(proposal.kind==='corrections')confirmCompanionBans(data);
   if(proposal.kind==='voice')data.ruleSources=Object.fromEntries(valid.map(rule=>[rule,[...proposal.sourceChatIds]]));
  });
  await refreshCompanionFeedback(characterId);
@@ -491,9 +783,9 @@ async function regenerateCompanionFeedbackReply(chatId,messageId) {
 function openCompanionCorrection(chat,message,selected='') {
  if(!idle())return;
  const archive=companionFeedbackArchive(chat),previous=companionFeedbackData(archive,'corrections').raw.findLast(row=>companionFeedbackSame(row,chat.id,message.id));
- const {dialog,body}=companionFeedbackDialog('他不会这么说');dialog.dataset.feedbackEdit='corrections';
+ const {dialog,body}=companionFeedbackDialog('Ta不会这么说');dialog.dataset.feedbackEdit='corrections';
  const quote=wsEl(wsEl(body,'label','原句（可修改，最多 300 字）','field'),'textarea');quote.rows=4;quote.maxLength=600;quote.value=companionFeedbackText(selected||previous?.quote||message.content,300);quote.setAttribute('aria-label','修正原句');
- const reason=wsEl(wsEl(body,'label','为什么 / 他会怎么说（可空）','field'),'textarea');reason.rows=3;reason.maxLength=2000;reason.value=previous?.reason||'';reason.setAttribute('aria-label','为什么 / 他会怎么说');
+ const reason=wsEl(wsEl(body,'label','为什么 / Ta 会怎么说（可空）','field'),'textarea');reason.rows=3;reason.maxLength=2000;reason.value=previous?.reason||'';reason.setAttribute('aria-label','为什么 / Ta 会怎么说');
  const check=wsEl(body,'label',null,'check'),regenerate=wsEl(check,'input');regenerate.type='checkbox';regenerate.checked=true;wsEl(check,'span','记下后重新生成这条');
  if(chat.sourceTranscript){regenerate.checked=false;regenerate.disabled=true;wsEl(body,'p','这是导入的原文存档，记录修正后可在新对话中使用。','help');}
  wsButton(body,'记下',async()=>{
@@ -506,7 +798,7 @@ function openCompanionCorrection(chat,message,selected='') {
 function renderCompanionFeedbackMenu(actions,tools,summary,row,message) {
  const chat=currentChat;if(!chat?.companion||message.role!=='assistant'||message.kind==='greeting')return;
  let selected='';summary.addEventListener('pointerdown',()=>{selected=selectedCompanionFeedbackText(row);});
- const negative=wsButton(actions,'👎 他不会这么说',()=>openCompanionCorrection(chat,message,selected||selectedCompanionFeedbackText(row)));
+ const negative=wsButton(actions,'👎 Ta不会这么说',()=>openCompanionCorrection(chat,message,selected||selectedCompanionFeedbackText(row)));
  const positive=wsButton(actions,'👍 就是这个味儿',async()=>{
   await saveCompanionFeedback(chat,message,'voice',{text:selected||selectedCompanionFeedbackText(row)||message.content});
   await offerCompanionFeedbackDistill(chat.characterId,'voice');
@@ -595,6 +887,7 @@ function applyCompanionManualRules(archive,kind,valid){
  const data=archive[kind]=companionFeedbackData(archive,kind),previous=data.rules;
  if(kind==='voice')data.ruleSources=Object.fromEntries(valid.map(rule=>[rule,previous.includes(rule)?data.ruleSources?.[rule]||[]:[]]));
  data.rules=valid;
+ if(kind==='corrections')confirmCompanionBans(data);
 }
 async function saveCompanionFeedbackManualRules(characterId,kind,rules,manual=null) {
  const valid=validateCompanionFeedbackRules(rules,kind);
@@ -605,6 +898,7 @@ async function deleteCompanionFeedbackEntry(characterId,kind,bucket,entry) {
  const source=await db.getChat(entry.chatId),edited=source?clone(source):null,target=edited?.messages.find(row=>row.id===entry.messageId);
  await changeCompanionArchive(characterId,archive=>{
   const data=archive[kind]=companionFeedbackData(archive,kind);data[bucket]=data[bucket].filter(row=>row.id!==entry.id);
+  if(kind==='corrections'&&bucket==='raw')refreshCompanionBans(data);
   if(target){const mark=companionFeedbackKind(edited,target,archive);if(mark)target.companionFeedback=mark;else delete target.companionFeedback;}
  },edited||undefined);
  if(edited&&typeof SlothCloud!=='undefined')SlothCloud.noteChatSave(edited.id);
@@ -616,7 +910,7 @@ function renderCompanionFeedbackArchive(host,c,archive,kind) {
  if(draft)archive=RoleEditorsC6.archiveView(draft,archive);
  const independent=()=>{if(draft){RoleEditorsC6.assertView(draft,host);RoleEditorsC6.assertIndependent(draft,[kind]);}};
  const data=companionFeedbackData(archive,kind),voice=kind==='voice',section=wsEl(host,'section',null,'section companion-feedback-section');
- section.dataset.archiveSection=kind;wsEl(section,'h3',voice?'语气样本 · 就是这个味儿':'修正记录 · 他不会这么说');
+ section.dataset.archiveSection=kind;wsEl(section,'h3',voice?'语气样本 · 就是这个味儿':'修正记录 · Ta不会这么说');
  wsEl(section,'p',voice?'最多带上最近 4 条原文样本。工作对话的赞会保留标记，不用于语气样本或提炼。':'每次只带上最近 6 条原文；更早的记录可以提炼成规则。','help');
  const area=wsEl(wsEl(section,'label',voice?'语气特征（每行一条）':'修正规则（每行一条）','field'),'textarea');area.rows=4;area.value=data.rules.join('\n');area.setAttribute('aria-label',voice?'语气特征':'修正规则');
  wsEl(section,'p','最多 '+companionFeedbackLimits[kind].rules+' 条，每条最多 40 字。修改文字后点保存。','help');
@@ -629,13 +923,13 @@ function renderCompanionFeedbackArchive(host,c,archive,kind) {
   const detail=wsEl(section,'details',null,'companion-feedback-entry');
   wsEl(detail,'summary',companionDate(entry.at)+' · '+companionFeedbackText(voice?entry.text:entry.quote,60)+(voice&&!companionVoiceEligible(entry,data)?' · 工作，仅记录':''));
   const original=wsEl(wsEl(detail,'label','原文','field'),'textarea');original.rows=3;original.value=voice?entry.text:entry.quote;original.maxLength=voice?800:600;original.setAttribute('aria-label',voice?'语气样本原文':'修正原句');
-  let reason;if(!voice){reason=wsEl(wsEl(detail,'label','为什么 / 他会怎么说','field'),'textarea');reason.rows=2;reason.maxLength=2000;reason.value=entry.reason||'';reason.setAttribute('aria-label','修正原因');}
+  let reason;if(!voice){reason=wsEl(wsEl(detail,'label','为什么 / Ta 会怎么说','field'),'textarea');reason.rows=2;reason.maxLength=2000;reason.value=entry.reason||'';reason.setAttribute('aria-label','修正原因');}
   wsEl(detail,'small','来源对话：'+entry.chatId+' · '+fmtWhen(entry.at),'help');
   const row=wsEl(detail,'div',null,'actions');
   wsButton(row,draft?'暂存原文修改':'保存原文修改',async()=>{
    const text=companionFeedbackText(original.value,voice?400:300);if(!text)throw appError('原文不能为空。');
    if(draft)return RoleEditorsC6.stageManual(draft,host,manual.archive,{type:'raw',kind,id:entry.id,chatId:entry.chatId,messageId:entry.messageId,text,reason:reason?.value,label:'原文 · '+entry.id});
-   await changeCompanionArchive(c.id,a=>{const target=a[kind].raw.find(r=>r.id===entry.id);if(!target)return;if(voice)target.text=text;else{target.quote=text;target.reason=companionFeedbackText(reason.value,2000);}target.editedAt=iso();});
+   await changeCompanionArchive(c.id,a=>{const target=a[kind].raw.find(r=>r.id===entry.id);if(!target)return;if(voice)target.text=text;else{target.quote=text;target.reason=companionFeedbackText(reason.value,2000);delete target.bansReviewed;refreshCompanionBans(a.corrections);}target.editedAt=iso();});
    await refreshCompanionFeedback(c.id,{render:false});showToast('已保存原文修改。');await wsRender();
   });
   if(entry.messageId)wsButton(row,'查看来源',()=>openCompanionSource({chatId:entry.chatId,id:entry.messageId}));
@@ -692,7 +986,7 @@ function companionIdentityGuard(chat){
 }
 async function renderCompanionOwnLife(parent,c){
  const panel=wsEl(parent,'fieldset',null,'companion-own-life');
- wsEl(panel,'legend','他自己的日常');
+ wsEl(panel,'legend','角色自己的日常');
  const archive=await getCompanionArchive(c.id);
  if(!panel.isConnected)return;
  const value=archive.settings?.ownLife||'unset';const saved=fieldSaved(panel);
@@ -706,7 +1000,7 @@ async function renderCompanionOwnLife(parent,c){
    saved('已保存');
   });
  }
- wsEl(panel,'p','当下的互动（比如你说我回来了，他抱你一下）不受这里影响。','help');
+ wsEl(panel,'p','当下的互动（比如你说我回来了，角色抱你一下）不受这里影响。','help');
 }
 function companionArchiveHasContent(archive){
  return !!(Object.keys(archive?.days||{}).length||Object.keys(archive?.topics||{}).length||safe(archive?.relationship?.text).trim());
@@ -720,7 +1014,7 @@ async function renderCompanionPersonaNotice(parent,c,{chat=false}={}){
  const box=wsEl(parent,'aside',null,'companion-persona-warning');
  box.dataset.personaWarning='';box.setAttribute('role','status');
  if(!pending||!SlothCloud.renderPendingCompanionNotice(box,c,()=>chat?renderCompanionChatNotice():wsRender()))
-  wsEl(box,'p','这个角色还没有人设，陪伴时他不知道自己是谁。可以从导入的对话生成人设草稿，或者手写几句。');
+  wsEl(box,'p','这个角色还没有人设，陪伴时角色没有可参考的人设。可以从导入的对话生成人设草稿，或者手写几句。');
  wsButton(box,'生成人设草稿 / 手写',async()=>{
   await wsGo('character/'+encodeURIComponent(c.id)+'/card');
   const button=[...$('wsPage').querySelectorAll('button')].find(x=>x.textContent==='从记忆档案生成草稿');
@@ -772,6 +1066,7 @@ function reclassifyCompanionDays(archive,chats,changedIds=null){
   for(const [key,topic] of Object.entries(archive.topics||{})){
    topic.points=(topic.points||[]).filter(point=>archive.days?.[point.date]?.kind!=='work'&&!archive.days?.[point.date]?.needsKindRefresh);
    if(!topic.points.length)delete archive.topics[key];
+   else companionTopicAttributes(topic);
   }
   for(const month of Object.values(archive.months||{}))if(!month.sources?.length||(month.sources||[]).some(date=>affected.has(date)))month.stale=true;
   if(archive.relationship)archive.relationship.stale=true;
@@ -815,9 +1110,9 @@ async function setCompanionChatKinds(ids,kind){
  await refreshList();showToast('已设为'+companionKinds[kind]+'。');
  scheduleCompanionArchives();
 }
-function renderCompanionKindSelect(parent,chat,{settings=false}={}){
+function renderCompanionKindSelect(parent,chat,{settings=false,rowMenu=false}={}){
  if(!chat?.companion)return;
- const label=wsEl(parent,'label',settings?'对话标签':null,settings?'field':'companion-kind-label');
+ const label=wsEl(parent,'label',settings?'对话标签':rowMenu?'分类':null,settings?'field':rowMenu?'field companion-kind-label':'companion-kind-label');
  const select=wsEl(label,'select');select.dataset.chatKind=chat.id;select.setAttribute('aria-label','对话标签：'+(chat.title||'当前对话'));
  for(const [key,text] of Object.entries(companionKinds))select.add(new Option(text,key));
  select.value=companionChatKind(chat);

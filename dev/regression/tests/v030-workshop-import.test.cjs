@@ -175,7 +175,11 @@ test('R1 C03 accepted settings reach local history and host consumers',async()=>
  const names=['safePhotoReference','validWeatherCity','roleSnapshot','roleInitial','referenceSettings','photoAppearance','companionTime'];
  const source=[
   declaration('const attachmentDataPattern=',';\n'),declaration('const referenceRoleBytes=',';'),
-  declaration('const memoryModes =','\n};'),...names.map(name=>declaration('function '+name+'(','\n}'))
+  declaration('const memoryModes =','const DETAILED_MEMORY_RECENT_DAYS').split('const DETAILED_MEMORY_RECENT_DAYS')[0],
+  declaration('const companionKinds=',';'),declaration('function companionChatKind(','\n}'),
+  declaration('function companionShiftDay(','\n}'),
+  declaration('const WEATHER_GAP_HOURS=','\nfunction companionTime(').split('\nfunction companionTime(')[0],
+  ...names.map(name=>declaration('function '+name+'(','\n}'))
  ].join('\n');
  const host=new Function('RoleFieldsC1','safe','companionDate','companionWeatherLine',source+'\nreturn {'+names.join(',')+'}')(fields,v=>v||'',()=>'2026-01-02',()=>'');
  const store=memory(),{api}=client({
@@ -200,7 +204,8 @@ test('R1 C03 accepted settings reach local history and host consumers',async()=>
   assert.ok(ref.id&&ref.id!=='source-reference');assert.equal(ref.data,photo);
   assert.equal(ref.id,saved.photoAppearance.references[0].id);
   assert.deepEqual(host.referenceSettings(card),{
-   ...settings,chapterEvery:40,dayDraft:false,crossChat:false,review:false,reviewPrefilter:false,reviewFix:'patch',
+   ...settings,companionMode:'keyword',workMode:'keyword',mixedMode:'keyword',showCompanionCitations:false,
+   chapterEvery:40,dayDraft:false,crossChat:false,review:false,reviewPrefilter:false,reviewFix:'patch',
    dayDraftTuning:{idleMinutes:15,minNewMessages:4,minGapMinutes:20,maxPerDay:12}
   });
   assert.deepEqual(card.companionSettings.weatherCity,city);assert.equal(host.validWeatherCity(card.companionSettings.weatherCity),true);

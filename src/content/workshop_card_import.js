@@ -77,7 +77,7 @@ const WorkshopImportBridge=(()=>{
       const limits={budget:[500,16000],excerptBudget:[1,16000],timeout:[1,30],chapterEvery:[5,200]};
       if(own(api,'referenceSettings'))for(const [k,v] of Object.entries(api.referenceSettings||{})){
         const path='referenceSettings.'+k;
-        if(['companionWindow','dayDraft','crossChat','review','reviewPrefilter','reviewFix','dayDraftTuning'].includes(k)){
+        if(['companionWindow','dayDraft','crossChat','review','reviewPrefilter','reviewFix','dayDraftTuning','companionMode','workMode','mixedMode','showCompanionCitations'].includes(k)){
           let value;
           try{value=validateRoleReference(k,v,role);}catch{material.push(path);continue;}
           (role.referenceSettings??={})[k]=value;
@@ -86,7 +86,7 @@ const WorkshopImportBridge=(()=>{
         }
         if(!(k==='mode'||Object.hasOwn(limits,k))||k==='chapterEvery'&&mode==='companion'){material.push(path);continue;}
         if(!selected(path))continue;
-        if(k==='mode')check(['keyword','standard','detailed'].includes(v),'检索模式无效');else number(v,...limits[k]);
+        if(k==='mode')check(['keyword','standard','detailed','exhaustive'].includes(v),'检索模式无效');else number(v,...limits[k]);
         (role.referenceSettings??={})[k]=v;
       }
       if(own(api,'photoAppearance'))for(const [k,v] of Object.entries(api.photoAppearance||{})){

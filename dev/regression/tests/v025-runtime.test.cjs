@@ -39,7 +39,7 @@ async function editThroughShippedHandler(e,id,text){
  const row=new Element('article'),bubble=new Element('div'),body=new Element('div'),tools=new Element('div');
  bubble.className='bubble';body.className='content';tools.className='message-tools';bubble.append(body,tools);row.append(bubble);
  e.api.editMessage(id,row);const input=row.querySelector('textarea');assert.ok(input,'real edit handler should create its textarea');input.value=text;
- const button=row.querySelectorAll('button').find(b=>b.textContent==='保存原文');assert.ok(button);await button.onclick();
+ const button=row.querySelectorAll('button').find(b=>b.textContent===(e.api.chat.messages.find(m=>m.id===id).role==='user'?'只保存':'保存原文'));assert.ok(button);await button.onclick();
 }
 (async()=>{
  await check('greeting, user and assistant macros are archived once and sent as saved text',async()=>{
