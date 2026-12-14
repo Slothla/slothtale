@@ -173,15 +173,20 @@ test('R1 C03 accepted settings reach local history and host consumers',async()=>
   return html.slice(first,last+end.length);
  }
  const names=['safePhotoReference','validWeatherCity','roleSnapshot','roleInitial','referenceSettings','photoAppearance','companionTime'];
+ const content=new Function('window',src('content/02066_card_and_message_codec.js')+'\nreturn window.MizukiContent;')({});
  const source=[
   declaration('const attachmentDataPattern=',';\n'),declaration('const referenceRoleBytes=',';'),
   declaration('const memoryModes =','const DETAILED_MEMORY_RECENT_DAYS').split('const DETAILED_MEMORY_RECENT_DAYS')[0],
   declaration('const companionKinds=',';'),declaration('function companionChatKind(','\n}'),
   declaration('function companionShiftDay(','\n}'),
+  declaration('const companionReferences =',';'),
+  declaration('function companionMemoryArchive(','\n}'),
+  declaration('function companionReminderTitles(','\n}'),
   declaration('const WEATHER_GAP_HOURS=','\nfunction companionTime(').split('\nfunction companionTime(')[0],
   ...names.map(name=>declaration('function '+name+'(','\n}'))
  ].join('\n');
- const host=new Function('RoleFieldsC1','safe','companionDate','companionWeatherLine',source+'\nreturn {'+names.join(',')+'}')(fields,v=>v||'',()=>'2026-01-02',()=>'');
+ const host=new Function('RoleFieldsC1','safe','companionDate','companionWeatherLine','Content','currentChat',
+  source+'\nreturn {'+names.join(',')+'}')(fields,v=>v||'',()=>'2026-01-02',()=>'',content,null);
  const store=memory(),{api}=client({
   safePhoto:host.safePhotoReference,validCity:host.validWeatherCity,
   initialHistory:role=>[host.roleInitial(role,'工坊新建')],write:d=>write(store,d)

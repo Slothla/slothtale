@@ -491,7 +491,7 @@ async function requestLibrarian(chat,parent,beginUsage,options={}) {
   parent?.throwIfAborted();
   const ctx=options.context||companionExcerptContext(chat,parent);
   if(chat.companion&&(chosen.length||keywords.length)){
-   const recipe={keywords,chosen:chosen.slice(0,COMPANION_XCHAT_LIMIT).map(({id,ids,chatId,title,work,hits,digest,scheduleHit})=>({id,ids,chatId,title,work,hits,digest,scheduleHit})),ordinary:packed.selected,scheduleSearch};
+   const recipe={keywords,chosen:chosen.slice(0,COMPANION_XCHAT_LIMIT).map(({id,ids,chatId,title,work,hits,score,digest,scheduleHit})=>({id,ids,chatId,title,work,hits,score,digest,scheduleHit})),ordinary:packed.selected,scheduleSearch};
    await companionExcerptPack(chat,archive,packed,recipe,prefs,c,parent,ctx);
   }else if(keywords.length){
    Object.assign(packed,await memoryExcerpts(chat,archive,packed.selected,keywords,prefs.excerptBudget,c.displayName||c.name,parent,undefined,prefs.mode));
@@ -530,7 +530,8 @@ async function requestLibrarian(chat,parent,beginUsage,options={}) {
   keywords=retrievalKeywords(result?.keywords,latest);
   if(options.preview)choice={ids:(Array.isArray(result?.ids)?result.ids:[]).slice(0,6).filter(id=>indexed.has(id)||byForeign.has(id)),keywords};
  }catch{}finally{deadline.close();}
- const packed=librarianPack(chat.companion?items.filter(item=>selected.has(item.id)):[...selected.values()],prefs.budget,chat);
+ const packed=chat.companion?packMemoryItems(items.filter(item=>selected.has(item.id)),prefs.budget,chat,items):
+  librarianPack([...selected.values()],prefs.budget,chat);
  const preferred=[...picked.values(),...local.filter(item=>!picked.has(item.id))];
  const choices=withPlans(items.filter(item=>packed.selected.some(row=>row.id===item.id)),preferred);
  try{await finish(packed,choices.slice(0,6),withExcerpts?keywords:[],choice);}
@@ -737,10 +738,11 @@ async function companionExcerptPack(chat,archive,packed,recipe,prefs,c,signal,ct
     summaries.push({id:'summary:'+item.id,kind:lang==='en'?'Conversation summary':'对话摘要',title:item.contextDate,text:summary,summary});
    continue;
   }
-  const terms=new Set([...pick.hits,...recipe.keywords]),hit=r=>pick.scheduleHit?r.schedule:foreignKeys(r.text).some(k=>terms.has(k));
+  const terms=new Set(pick.hits),hit=r=>pick.scheduleHit?r.schedule:foreignSearchKeys(r.text,[]).some(k=>terms.has(k));
   const original=rows.map((r,i)=>({r,i,hit:hit(r)}));
   const anyHit=original.some(r=>r.hit);
-  const candidates=original.filter(({r,i,hit})=>pick.scheduleHit?hit:!anyHit||hit||
+  if(!anyHit)continue;
+  const candidates=original.filter(({r,i,hit})=>pick.scheduleHit?hit:hit||
    r.role==='assistant'&&original[i-1]?.hit||r.role==='user'&&original[i+1]?.hit&&original[i+1].r.role==='assistant')
    .sort((a,b)=>Number(b.hit)-Number(a.hit)||a.i-b.i);
   const header='【'+words.kind+' · '+foreignDatedTitle(item.title,today,lang)+'】'+item.work;
@@ -769,7 +771,8 @@ async function companionExcerptPack(chat,archive,packed,recipe,prefs,c,signal,ct
   }
   if(!lines.some(({r})=>r.role==='user'))continue;
   blocks.push((intro+header)+'\n'+lines.map(l=>l.line).join('\n'));used+=length;
-  selected.push({id:item.id,title:item.kind+' · '+item.title});sources.push({title:item.title,count:lines.length,chatId:source.id,id:lines[0].r.id});
+  selected.push({id:item.id,title:item.kind+' · '+item.title,score:pick.score,hits:pick.hits,scheduleHit:pick.scheduleHit});
+  sources.push({title:item.title,count:lines.length,chatId:source.id,id:lines[0].r.id});
   for(const {r} of lines)foreignProof.push({chatId:source.id,id:r.id,text:r.content,role:r.role,date:r.createdAt,foreign:true,zone,title:source.title,kind:companionChatKind(source)});
  }
  const remainder=limit-used-(blocks.length?2:0);

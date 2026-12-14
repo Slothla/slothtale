@@ -1072,6 +1072,7 @@ async function generate(mode='reply',rerollNote='',restoreRejectedInput=false,on
   lookup=chat.companion?companionPrepared:await prepareWebHelper(chat,mode,activeRequest.signal);
   if(activeRequest.signal.aborted)throw activeRequest.signal.reason;
   if(eligiblePD)capture=API.captureReview(parent);
+  const reviewTime=eligiblePD&&chat.companion?new Date():null;
   let r=await askWithFallback(chat,{continuing:mode==='continue',extraPost:extra,usageLedger,rerollNote,webHelper:lookup?.data,requestProfile:generationProfile,oneShotModel},update);capture?.seal();lastResult=r;checkFinish(r);
   if(capture&&r.finishReason==='stop'){try{evidencePD=reviewEvidence(character,chat,capture);}catch{/* Unavailable evidence leaves the draft intact. */}}
   let text=oldMessage?mergeContinuations(oldMessage.content,r.text):r.text,allReasoning=[oldMessage?.reasoning,r.reasoning].filter(Boolean).join('\n\n');
@@ -1097,6 +1098,11 @@ async function generate(mode='reply',rerollNote='',restoreRejectedInput=false,on
     mode:settingsPD.reviewFix,prefilter:settingsPD.reviewPrefilter,get meta(){return reviewMeta;}};
    try{checkPD();text=await reviewReply(got,turn);}catch{if(reviewMeta)reviewMeta.fixed=false;text=got;}
    checkPD();if(reviewMeta?.fixed)originalPD={content:got};
+  }
+  // Local telemetry only, after any corrections. Never offer clock hits to the patcher.
+  if(reviewTime&&r.finishReason==='stop'&&companionClockDrift(renderedBody(text),reviewTime)){
+   reviewMeta??={hits:[],fixed:false,mode:settingsPD.reviewFix};
+   reviewMeta.hits.push('clock');
   }
   const m={...(oldMessage||{}),id:oldMessage?.id||uid(),role:'assistant',content:text,reasoning:allReasoning,createdAt:oldMessage?.createdAt||iso(),finishReason:r.finishReason,usage:usageLedger.total(),usageRequests:usageRecords(),model:r.model,partial:r.finishReason==='length'};
   if(chat.companion)checkCompanionCorrections(chat,text);

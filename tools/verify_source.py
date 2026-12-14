@@ -9,7 +9,7 @@ sys.path.insert(0,str(Path(__file__).resolve().parent))
 import assemble
 import profile_checks as checks
 
-FROZEN = '4e778e6ab29e6f7994405edb2151422ed13a53c7f00b9aae25d3b14cf5511fa4'
+FROZEN = '3673c452f7951f8740a62d817f71b6ab3b139dc9785c8454bb41308350bf497a'
 FROZEN_COUNT = 56
 # Directory notes that live next to the fragments. They are not part of any build.
 README_DIRS = ('app','attachments','cache','cloud','companion','compat','content','data','display','entry','mvu',

@@ -59,38 +59,59 @@ function companionShiftDay(date,days){
 }
 // Calendar arithmetic uses civil dates, independent of DST and the machine running finalization.
 const companionRelativeDay=/(大后天|后天|明天|今天|昨天|前天)(?:[（(]?(?:周|星期)[一二三四五六日天1-7][）)]?)?|(?<!每)(下下|下|这|本|上上|上)?(?:周|星期)([一二三四五六日天1-7])/gu;
-function companionResolveDays(text,date){
+function companionWeekDirection(text,index){
+ const clause=text.slice(0,index).split(/[，,。！？!?；;\n]/u).at(-1)+text.slice(index).split(/[，,。！？!?；;\n]/u)[0];
+ if(/上周|上星期|刚|那天|已经|之前|去了|去过|过了|完了|累瘫|睡昏|加班加到/u.test(clause))return -1;
+ if(/约了|约好|要|打算|准备|计划|改到|挪到|推迟到|得去|将会|截止|前(?:交|提交|完成|发给)/u.test(clause))return 1;
+ if(/了|过/u.test(clause))return -1;
+ return companionPlanActions.test(clause)||/会|回家|上学/u.test(clause)?1:0;
+}
+function companionResolveDays(text,date,anchor,lookup=false){
  if(!date||!text||!Number.isFinite(Date.parse(date+'T12:00Z')))return text;
- return text.replace(companionRelativeDay,(word,day,week,weekday,i)=>{
-  // A weekday annotation and later mentions in this sentence refer to the explicit day.
-  if(!day&&!week){
-   const before=text.slice(0,i).split(/[。！？!?；;\n]/u).at(-1);
-   const anchor=[...before.matchAll(/(?:\d{4}[年./-])?\d{1,2}\s*[月./-]\s*\d{1,2}\s*[号日]?/gu)].at(-1);
-   if(anchor){
-    const value=companionTargetDate(anchor[0],date);
-    if(value&&/^\s*[（(]?$/u.test(before.slice(anchor.index+anchor[0].length)))return word;
-    if(value&&companionWeekday(value)==='周'+('日一二三四五六日'[+weekday]||weekday.replace('天','日')))
-     return value+'（'+companionWeekday(value)+'）';
-   }
+ // Bind weekdays within this message, never across speakers. Consume annotations
+ // together with their date so an inconsistent label cannot create a second date.
+ const anchors=new Map();
+ const calendar=/(?:(\d{4})[年./-])?(\d{1,2})\s*[月./-]\s*(\d{1,2})(?!\d)\s*[日号]?|(?<!\d)(\d{1,2})\s*号(?=\s*[（(]?(?:周|星期))/u;
+ const label=/\s*(?:[（(]?(?:周|星期)([一二三四五六日天1-7])[）)]?)/u;
+ const tokens=new RegExp('(?:'+calendar.source+')('+label.source+')?|'+companionRelativeDay.source,'gu');
+ const number=d=>Number(d)||'一二三四五六日'.indexOf(d.replace('天','日'))+1;
+ const weekday=d=>(new Date(d+'T12:00Z').getUTCDay()+6)%7+1;
+ const stamped=d=>d+'（'+companionWeekday(d)+'）';
+ if(anchor)anchors.set(weekday(anchor),anchor);
+ return text.replace(tokens,(word,year,month,dom,short,annotation,marked,day,week,dow,i)=>{
+  if(month||short){
+   const current=+date.slice(5,7);
+   let m=short?current+(+short<+date.slice(8)?1:0):+month;
+   if(m===13&&short)m=1;
+   const value=(year||+date.slice(0,4)+(m<current?1:0))+'-'+String(m).padStart(2,'0')+'-'+String(short||dom).padStart(2,'0');
+   if(!Number.isFinite(Date.parse(value))||companionShiftDay(value,0)!==value)return word;
+   const actual=weekday(value);
+   anchors.set(actual,value);
+   if(short)return stamped(value);
+   return marked&&number(marked)!==actual?word.slice(0,-annotation.length):word;
   }
   let offset={前天:-2,昨天:-1,今天:0,明天:1,后天:2,大后天:3}[day];
   if(!day){
-   const index=Number(weekday)||'一二三四五六日天'.indexOf(weekday.replace('天','日'))+1;
-   offset=index-1-(new Date(date+'T12:00Z').getUTCDay()+6)%7;
+   const index=number(dow);
+   offset=index-weekday(date);
    if(week?.startsWith('下'))offset+=7*week.length;
    else if(week?.startsWith('上'))offset-=7*week.length;
-   else if(!week&&offset<0)offset+=7;
+   else if(!week){
+    if(anchors.has(index))return stamped(anchors.get(index));
+    const direction=lookup?1:companionWeekDirection(text,i);
+    if(!direction)return word;
+    if(direction*offset<0)offset+=7*direction;
+   }
   }
-  const absolute=companionShiftDay(date,offset);
-  return absolute+'（'+companionWeekday(absolute)+'）';
+  return stamped(companionShiftDay(date,offset));
  });
 }
 // Shared by daily facts and the aged-summary writer. A week alone is not a civil date.
-function companionAbsoluteDays(text,date,keepVague=false){
+function companionAbsoluteDays(text,date,keepVague=false,anchor){
  const expanded=safe(text).replace(/昨晚|今早|今晚|明早|明晚|后晚/gu,word=>
   ({昨:'昨天',今:'今天',明:'明天',后:'后天'}[word[0]]+(word[1]==='早'?'早上':'晚上')));
  const normalized=date&&Number.isFinite(Date.parse(date+'T12:00Z'))?
-  companionResolveDays(expanded,date):expanded.replace(companionRelativeDay,'');
+  companionResolveDays(expanded,date,anchor):expanded.replace(companionRelativeDay,'');
  if(keepVague)return normalized;
  return normalized.replace(/(?<!每)(?:这|本|下下?|上上?)?(?:周|星期)末|(?:这|本|下下?|上上?)(?:周|星期)(?![一二三四五六日天1-7])/gu,'');
 }
@@ -105,21 +126,33 @@ function companionCalendarNumbers(text){
  return text.replace(/(\d{1,2}|[一二三四五六七八九十]{1,3})月(\d{1,2}|[一二三四五六七八九十]{1,3})[日号]/gu,
   (_,month,day)=>number(month)+'月'+number(day)+'日');
 }
+function companionVagueAfternoon(text){
+ return /(?:周|星期)末下午|(?:下下?|本|这)(?:周|星期)下午/u.test(text);
+}
 // A date belongs to the event, never to the most recent reminder about it.
 function companionTargetDate(text,since,targetDate) {
  const valid=s=>/^\d{4}-\d\d-\d\d$/.test(s)&&Number.isFinite(Date.parse(s))&&new Date(s).toISOString().slice(0,10)===s;
  const explicit=typeof targetDate==='string'&&valid(targetDate)?targetDate:'';
  if(!valid(since))return explicit;
+ // A direct calendar lookup (e.g. the two endpoints of a move) supplies plan intent.
+ if(/^(?:周|星期)[一二三四五六日天1-7]$/u.test(text))text=companionResolveDays(text,since,null,true);
  const source=companionCalendarNumbers(companionAbsoluteDays(safe(text),since).normalize('NFKC')).replace(/\s+/gu,'');
  const dates=[];
+ let bounded=false,end=0;
  for(const m of source.matchAll(/(?<!\d)(?:(\d{4})[年./-])?(\d{1,2})[月./-](\d{1,2})(?!\d)[日号]?(?:[-—–~至到](\d{1,2})(?![\d月./-])[日号]?)?/gu)){
   const month=+m[2],day=+(m[4]||m[3]);
   const year=m[1]||(+since.slice(0,4)+(month<+since.slice(5,7)?1:0));
   const date=year+'-'+String(month).padStart(2,'0')+'-'+String(day).padStart(2,'0');
-  if(valid(date))dates.push(date);
+  if(!valid(date))continue;
+  if(m[4]||end&&/^(?:\(周.\))?[-—–~至到]$/u.test(source.slice(end,m.index)))bounded=true;
+  dates.push(date);
+  end=m.index+m[0].length;
  }
- if(/每(?:周|星期|月|年)|\bevery\b/iu.test(text))return explicit;
- return dates.sort().at(-1)||explicit;
+ if(!bounded&&/每(?:天|日|周|星期|月|年)|\bevery\b/iu.test(text))return explicit;
+ if(dates.length)return dates.sort().at(-1);
+ if(explicit)return explicit;
+ return /下午|今晚|今早|今夜/u.test(text)&&
+  !/周|星期|[日号月年]|明天|后天|平时|通常|每天|经常|以后|下次|改天|昨天|前天/u.test(text)?since:'';
 }
 function companionOpenDue(item){
  return item.targetDate&&companionTargetDate('',item.since,item.targetDate)||companionTargetDate(item.text,item.since);
@@ -145,29 +178,50 @@ function companionOpenText(text) {
 function companionEventKey(text){
  const plain=companionCalendarNumbers(safe(text).normalize('NFKC')).replace(companionRelativeDay,'')
   .replace(/(?:\d{4}[年./-])?\d{1,2}[月./-]\d{1,2}[日号]?(?:[-—–~至到]\d{1,2}[日号]?)?/gu,'');
- return companionTopicKey(companionOpenText(plain).replace(/^(?:重新安排|重新预约|改到|改期至|改至)/u,''))||companionOpenText(text);
+ return companionTopicKey(companionOpenText(plain).replace(/^(?:重新安排|重新预约|改到|改期至|改至|挪到|挪至)/u,''))||companionOpenText(text);
 }
-// Only remove scheduling scaffolding. Keep the destination, participant and action.
-function companionOpenCore(text){
- const timed=safe(text).replace(/\s+(?=[月日号])|(?<=月)\s+/gu,'')
-  .replace(/(?:凌晨|早上|上午|中午|下午|傍晚|晚上)?(?:\d\d?:\d\d|[零一二两三四五六七八九十\d]{1,3}点(?:半|钟|\d+分)?)/gu,'');
+// Normalize scheduling language while preserving distinct people, places and tasks.
+function companionPlanPlain(text){
+ return safe(text).replace(/^(?:(?:跟你说(?:个|件)事儿?|对了|还有|告诉你(?:一声|个事)|就按|想请你帮我个忙)[，,：:—\s]*)+/u,'')
+  .replace(/^公司安排我/u,'我').replace(/^(?:用户|她|他)(?:将于|将|计划于|定于)/u,'我');
+}
+function companionOpenCore(text,keepPerson=false){
+ const timed=companionPlanPlain(text).replace(/\s+(?=[月日号])|(?<=月)\s+/gu,'')
+  .replace(/(?:出差)?(?:会见|见到|见)(?!面)([\p{Script=Han}]{2,4})[。！]?$/u,'与$1见面')
+  .replace(/碰面|会面|面谈/gu,'见面')
+  .replace(/(?:和|与|跟)(?=[\p{Script=Han}]{2,4}见面)/gu,keepPerson?'与':'')
+  .replace(/\d\d?:\d\d|[零一二两三四五六七八九十\d]{1,3}点(?:半|钟|\d+分)?|凌晨|早上|上午|中午|下午|傍晚|晚上|今晚|今早/gu,'');
  const plain=companionEventKey(timed)
-  .replace(/^(?:用户|我(?:们)?|他|她|计划|安排|准备|打算|要|将|前往|去|参加|预约|约好|约了|约|重新安排|和|跟|与)+/u,'')
+  .replace(/^(?:现在|用户|我(?:们)?|他|她|计划|安排|准备|打算|要|将|前往|去|赴|参加|预约|约好|约了|约|重新安排|和|跟|与|木工)+/u,'')
+  .replace(/(?:吃|涮|聚餐吃)?(?:牛肉)?火锅/gu,'火锅')
   .replace(/^出差(?:去|到|前往)([\p{Script=Han}]{2,6})$/u,'$1出差')
-  .replace(/(?:一起|前往|约好|上门(?=量|看|维修)|[来去](?=量|看|吃|见|开|办|出差|参加)|参加|改到|推迟到|改至|改期至|改约|定于|定在)/gu,'');
+  .replace(/(?:一起|前往|约好|上门(?=量|看|维修)|[来去](?=量|看|吃|见|开|办|出差|参加)|参加|改到|推迟到|改至|改期至|挪到|挪至|改约|定于|定在)/gu,'');
  return plain||companionEventKey(text);
 }
 function companionOpenKey(text,due){
  return JSON.stringify([due||'',companionOpenCore(text)]);
 }
 function migrateCompanionEvents(a,today){
- if(a.memoryCleanup.events)return false;
+ const previous=a.memoryCleanup.events;
+ if(previous?.version>=2)return false;
  const seen=new Map(),before={};
  if(a.open.length)for(const key of ['open','pins','hits'])before[key]=clone(a[key]);
- a.memoryCleanup.events={version:1,at:today,before};
+ a.memoryCleanup.events={version:2,at:today,before,...(previous?{previous}:{})};
+ // Only bridge a missing date when there is exactly one dated occurrence.
+ const dates=new Map();
+ const identity=item=>item.status+':'+companionOpenCore(item.text);
+ for(const item of a.open){
+  if(!item.text||item.superseded)continue;
+  const key=identity(item),due=companionOpenDue(item);
+  if(!due)continue;
+  if(!dates.has(key))dates.set(key,new Set());
+  dates.get(key).add(due);
+ }
  a.open=a.open.filter(item=>{
   if(!item.text||item.superseded)return true;
-  const due=companionOpenDue(item)||companionTargetDate(item.text,item.since||today);
+  const matches=dates.get(identity(item));
+  const due=companionOpenDue(item)||companionTargetDate(item.text,item.since||today)||
+   (matches?.size===1?[...matches][0]:'');
   if(!item.targetDate&&due&&companionAbsoluteDays(item.text,item.since)===item.text)item.targetDate=due;
   const key=item.status+':'+companionOpenKey(item.text,due);
   const prior=seen.get(key);
@@ -191,14 +245,21 @@ function migrateCompanionEvents(a,today){
  });
  return true;
 }
-function sameCompanionOpen(left,right) {
- const a=companionOpenCore(left),b=companionOpenCore(right);
- if(a===b)return true;
- if(Math.min(a.length,b.length)<5)return false;
- if((a.includes(b)||b.includes(a))&&Math.min(a.length,b.length)/Math.max(a.length,b.length)>=.7)return true;
- const pairs=text=>new Set(Array.from(text).slice(1).map((_,i)=>Array.from(text).slice(i,i+2).join('')));
- const x=pairs(a),y=pairs(b),shared=[...x].filter(k=>y.has(k)).length;
- return 2*shared/(x.size+y.size)>=.85;
+// Only bridge a short travel description to a more specific business visit
+// on the same day. A shared city alone is not evidence for other activities.
+function companionTripCore(text){
+ const core=companionOpenCore(text,true);
+ const visit=core.match(/^([\p{Script=Han}]{2,6}?)(?:出差)?(?:与|跟|和)([\p{Script=Han}]{2,4}?)(?:当面)?(?:见面|(?:敲定|确认|商定|洽谈)(.+))$/u);
+ if(visit)return {place:visit[1],person:visit[2],task:visit[3]};
+ const trip=core.match(/^([\p{Script=Han}]{2,6}?)出差$/u);
+ if(trip)return {place:trip[1]};
+ if(/(?:去|赴|前往)[\p{Script=Han}]{2,6}[。！]?$/u.test(text)&&/^[\p{Script=Han}]{2,6}$/u.test(core))return {place:core};
+}
+function sameCompanionOpen(left,right,leftDate,rightDate) {
+ if(companionOpenCore(left)===companionOpenCore(right))return true;
+ if(!leftDate||leftDate!==rightDate)return false;
+ const a=companionTripCore(left),b=companionTripCore(right);
+ return !!(a&&b&&a.place===b.place&&(!a.person||!b.person||a.person===b.person)&&(!a.task||!b.task||a.task===b.task));
 }
 function mergeCompanionOpen(archive,updates,date,kind='life') {
  normalizeCompanionArchive(archive);
@@ -206,7 +267,10 @@ function mergeCompanionOpen(archive,updates,date,kind='life') {
   if(!row||typeof row!=='object')continue;
   if(typeof row.close==='string') {
    const prior=archive.open.find(item=>item.id===row.close);
-   if(prior?.status==='open'){prior.status='done';prior.lastSeen=date;}
+   if(prior?.status==='open'){
+    prior.status=row.cancelled?'dropped':'done';prior.lastSeen=date;
+    if(row.cancelled)prior.superseded={date,action:'cancelled'};
+   }
    continue;
   }
   const raw=Array.from(safe(row.text).replace(/\s+/gu,' ').trim()).slice(0,200).join('');
@@ -220,8 +284,9 @@ function mergeCompanionOpen(archive,updates,date,kind='life') {
   // L4 supplies evidence computed from the user's clause, never a model-provided flag.
   const grounded=Object.hasOwn(row,'userDate');
   const targetDate=grounded?row.userDate||companionTargetDate(text,date):companionTargetDate(text,date,row.targetDate);
-  const byId=row.id&&archive.open.find(item=>item.id===row.id);
-  const same=archive.open.filter(item=>sameCompanionOpen(item.text,text));
+  const same=archive.open.filter(item=>sameCompanionOpen(item.text,text,companionOpenDue(item),targetDate));
+  const byId=row.id&&archive.open.find(item=>item.id===row.id&&
+   (!targetDate||companionOpenDue(item)||same.includes(item)||row.replacement));
   const key=companionOpenKey(text,targetDate);
   const exact=same.find(item=>item.status==='open'&&companionOpenKey(item.text,companionOpenDue(item))===key)||
    same.find(item=>targetDate&&companionOpenDue(item)===targetDate);
@@ -237,11 +302,12 @@ function mergeCompanionOpen(archive,updates,date,kind='life') {
    if(byId===prior||row.rescheduled){
     prior.status='dropped';prior.superseded={date,action:'rescheduled'};
    }
-  }else if(prior&&!sameCompanionOpen(prior.text,text)){
+  }else if(prior&&!same.includes(prior)){
    prior.status='dropped';prior.superseded={date,action:'replaced'};
   }else if(prior){
    prior.lastSeen=date;
-   if(row.replacement&&targetDate===due)prior.text=text;
+   if(targetDate===due&&(row.replacement||targetDate&&companionTripCore(text)&&
+    companionOpenCore(text).length>companionOpenCore(prior.text).length))prior.text=text;
    if(targetDate&&!prior.targetDate){
     if(!due)prior.text=text;
     prior.targetDate=due||targetDate;
@@ -370,7 +436,7 @@ async function prepareCompanionMemory(chat,{preview=false}={}) {
  if(packed?.selected?.some(item=>item.id.startsWith('open:'))) {
   const ids=new Set(packed.selected.map(item=>item.id));
   const catalog=catalogFor(chat,archive,currentCharacter);
-  const refreshed=librarianPack(catalog.filter(item=>ids.has(item.id)),referenceSettings(currentCharacter).budget,chat);
+  const refreshed=packMemoryItems(catalog.filter(item=>ids.has(item.id)),referenceSettings(currentCharacter,chat).budget,chat,catalog);
   const foreign=packed.selected.filter(item=>item.id.startsWith('xchat:'));
   if(foreign.length){
    const sources=packed.excerptSources||[],picks=packed.excerptCheck?.recipe.chosen||[];
@@ -451,17 +517,68 @@ function companionReminderTitles(chat,archive){
  for(const row of archive.open||[])if(row.status==='open'&&cooling(row))add(row.point||row.text);
  for(const topic of Object.values(archive.topics||{})){
   if(topic.stale)continue;
-  if([topic.name,...(topic.aliases||[])].some(text=>text.length>=2&&cooling({text})))add(topic.name);
+  if([topic.name,...(topic.aliases||[])].some(text=>text.length>=2&&cooling({text}))||
+   topic.points?.slice(-8).some(p=>!p.superseded&&companionPlanCooling(topic,p,cooling)))add(topic.name);
  }
  return [...titles].slice(0,12);
 }
-// Cool down actual reminders in this chat, independently of archive exposure counts.
+function companionPlanCooling(topic,point,cooling,query=''){
+ const names=[topic.name,...(topic.aliases||[])],text=safe(point.text);
+ if(!/待办|计划|安排|准备|打算|记得|需要|还要|要带|要去|明[天早晚]|下周|再去|才动手|清单|TODO|\b(?:plan|pending|need to)\b/iu.test(topic.name+' '+text)&&
+  !companionDatedPlan(text))return false;
+ if(query&&foreignSearchKeys(query,[]).some(k=>text.toLowerCase().includes(k)))return false;
+ return cooling({text},true)||names.some(name=>name.length>=2&&cooling({text:name},true));
+}
+// Ordinary life reminders need both a cue and a subsequent user response in
+// this chat. Filter only the matching memory sentence, never the history.
+function companionLifeReminderFilter(chat){
+ const cooled=new Set(),messages=chat.messages;
+ const cue=/提醒|记得|别忘|别等|别让|顺[手带嘴]|提一句|提前|看一眼|发你|拍好了|搁在手边|留个心|记着|别漏|别开|先把/u;
+ const question=/[?？]|怎么|哪[里个天儿]|什么|啥|再说|再提|给我看|发我|提醒我/u;
+ let response='',latest='',count=0;
+ for(let i=messages.length-1;i>=0&&count<6;i--){
+  const m=messages[i];
+  if(m.undelivered||m.auto||m.kind==='greeting')continue;
+  const text=Content.stripHidden(safe(m.content));
+  if(m.role==='user'){response=text;latest||=text;continue;}
+  if(m.role!=='assistant')continue;
+  count++;
+  if(!response)continue;
+  const acknowledged=/嗯|好[的啊呀，。！]|行[吧啊呀，。！]|知道了|记住|记下|明白|收到|我会|我来|我打算|这么定|没问题|放心|^(?:好|行)$/u.test(response);
+  for(const sentence of text.split(/[。！？!?；;\n]/u)){
+   if(!cue.test(sentence))continue;
+   for(const clause of sentence.split(/[，,]/u)){
+    if(!cue.test(clause)&&!response.includes(clause))continue;
+    const keys=foreignSearchKeys(clause.split(cue).join(' '),[]);
+    for(const k of keys){
+     if(!acknowledged&&(!response.includes(k)||question.test(response)))continue;
+     if(/^(?:好了|还有|那边|这边|有空|一眼|那事|到时候|的话|明早|不用|一次|之前|之后|先看|手边|回头|到时)$/u.test(k))continue;
+     cooled.add(k);
+    }
+   }
+  }
+  response='';
+ }
+ if(!cooled.size)return text=>text;
+ const asks=question.test(latest);
+ return text=>safe(text).split(/(?<=[。！？!?；;\n])/u).filter(s=>{
+  if(companionHardAttribute(s))return true;
+  const hits=foreignSearchKeys(s,[]).filter(k=>cooled.has(k));
+  if(!hits.length||asks&&hits.some(k=>latest.includes(k)))return true;
+  // Avoid dropping an unrelated fact for one shared pair (e.g. a name).
+  return hits.length===1&&s.trim().length>hits[0].length+1&&!cue.test(s)&&
+   !/想看|等.{0,6}发|发给|顺口|提.{0,4}事|看下|留意|准备|打算|要去|要带|记下|叮嘱|提醒|别忘|待办|订位/u.test(s);
+ }).join('');
+}
+// A plan may be repeated as a bare list with no imperative verb. Only allow
+// this broader evidence for an actual open item or plan, not for ordinary topics.
 function companionReminderFilter(chat){
  const reminders=companionRecentReminders(chat).map(companionOpenText);
- return item=>{
+ const mentions=companionRecentReplies(chat,6).flatMap(text=>text.split(/[。！？!?；;\n]/u)).map(companionOpenText);
+ return (item,plan=false)=>{
   const key=companionOpenText(item.text),point=companionOpenText(item.point);
   if(!key)return false;
-  return reminders.some(s=>{
+  return (plan||item.status==='open'?mentions:reminders).some(s=>{
    if(s.includes(key)||point.length>=2&&s.includes(point))return true;
    // Allow a shortened paraphrase, but require a shared phrase or two distinct pairs.
    const pairs=new Set();
