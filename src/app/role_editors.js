@@ -1,7 +1,7 @@
 /* An explicit workspace mount is the only way parked legacy controls see a draft. */
 const RoleEditorsC6=(()=>{
  const D=RoleDraftC6,F=RoleFieldsC1;
- let mount=null,avatarTarget=null;
+ let mount=null,avatarTarget=null,savingAvatar=null;
  const photoViews=new WeakMap();
  function attach(root,s){
   if(s)D.check(s);
@@ -59,9 +59,19 @@ const RoleEditorsC6=(()=>{
  function pickAvatar(s){
   if(s)D.check(s);avatarTarget=s?{s}:null;$('avatarFile').click();
  }
+ // setAvatar requests a workspace render. Keep the mounted form and its unsaved inputs.
+ function refreshAvatar(){
+  if(!savingAvatar||savingAvatar.path!==wsPath()||savingAvatar.id!==currentCharacter?.id||!savingAvatar.node.isConnected)return false;
+  avatarInto(savingAvatar.node,currentCharacter);
+  return true;
+ }
  async function avatar(file){
   const target=avatarTarget;avatarTarget=null;
-  if(!target)return setAvatar(file);
+  if(!target){
+   const node=$('wsPage').querySelector('.role-avatar-button .avatar');
+   if(node)savingAvatar={node,path:wsPage,id:currentCharacter.id};
+   try{return await setAvatar(file);}finally{savingAvatar=null;}
+  }
   const {s}=target;if(!file)return;D.check(s);
   return D.file(s,'avatar',async()=>{
    if(file.size>15*1024*1024||!['image/png','image/jpeg','image/webp'].includes(file.type))throw Error('请选择 15 MB 以内的 PNG、JPG 或 WebP 头像');
@@ -176,9 +186,10 @@ const RoleEditorsC6=(()=>{
  function archiveCandidate(raw,ops){
   const a=normalizeCompanionArchive(structuredClone(raw||emptyCompanionArchive()));
   for(const op of ops){
-   if(op.type==='relationship'){
-    if(typeof op.text!=='string'||op.text.length>1500)throw Error('关系说明最多 1500 字');
-    if(op.text!==(a.relationship?.text||''))updateCompanionRelationship(a,op.text,[],op.at);
+   if(op.type==='relationship'||op.type==='userProfile'){
+    const [,label,max]=companionNoteFields.find(([key])=>key===op.type);
+    if(typeof op.text!=='string'||op.text.length>max)throw Error(label+'最多 '+max+' 字');
+    updateCompanionNote(a,op.type,op);
    }else if(op.type==='day'){
     if(!/^\d{4}-\d{2}-\d{2}$/.test(op.id)||!a.days[op.id]||!op.text.trim()||op.text.length>600)throw Error('请核对日期和当天摘要');
     if(op.text!==a.days[op.id].summary)reviseCompanionDay(a,op.id,op.text,op.at);
@@ -204,12 +215,12 @@ const RoleEditorsC6=(()=>{
  }
  function archiveDiff(raw,next){
   const base=normalizeCompanionArchive(structuredClone(raw||emptyCompanionArchive()));
-  return ['relationship','days','months','topics','voice','corrections'].flatMap(field=>
+  return ['relationship','userProfile','days','months','topics','voice','corrections'].flatMap(field=>
    same(base[field],next[field])?[]:[{field,from:F.read(base,[field]),to:F.read(next,[field])}]);
  }
  function archiveView(s,raw){return archiveCandidate(raw,s.pending.get('manualArchive')?.value.ops||[]);}
  function archiveTarget(raw,op){
-  if(op.type==='relationship')return raw?.relationship??null;
+  if(op.type==='relationship'||op.type==='userProfile')return raw?.[op.type]??null;
   if(op.type==='day')return raw?.days?.[op.id];
   if(op.type==='raw')return raw?.[op.kind]?.raw?.find(row=>row.id===op.id);
   return raw?.[op.kind]?.rules||[];
@@ -276,6 +287,6 @@ const RoleEditorsC6=(()=>{
    value(s,key==='name'?'name':'od.header.'+key,raw[key]);
   }
  }
- return {attach,active,photoView,refreshPhotos,value,text,greetingRows,pickAvatar,avatar,supplement,bindHeader,header,assertView,loreDialog,paintLore,loreRows,trackerCandidate,confirmWorldBook,confirmPlan,archiveView,archiveTarget,archiveCandidate,archiveDiff,stageManual,assertIndependent};
+ return {attach,active,photoView,refreshPhotos,value,text,greetingRows,pickAvatar,avatar,refreshAvatar,supplement,bindHeader,header,assertView,loreDialog,paintLore,loreRows,trackerCandidate,confirmWorldBook,confirmPlan,archiveView,archiveTarget,archiveCandidate,archiveDiff,stageManual,assertIndependent};
 })();
 

@@ -1,0 +1,59 @@
+[
+  {
+    "uuid": "lina-synthetic-chat",
+    "name": "Lina 合成灯塔日志",
+    "created_at": "2026-10-28T22:58:00Z",
+    "updated_at": "2026-10-28T23:02:00Z",
+    "chat_messages": [
+      {
+        "uuid": "lina-human",
+        "sender": "human",
+        "created_at": "2026-10-28T22:59:00.123456Z",
+        "text": "合成旧字段，不应重复",
+        "content": [
+          {"type": "text", "text": "Lina，今晚的灯塔亮了。"},
+          {"type": "text", "text": "明晚还来吗？"}
+        ],
+        "attachments": [
+          {"file_name": "日志.txt", "file_type": "text/plain", "extracted_content": "合成附件正文，不应读取"}
+        ],
+        "files": [
+          {"file_name": "日志.txt"},
+          {"file_name": "路线.pdf"},
+          {"file_name": "灯塔.png", "file_type": "image/png"}
+        ]
+      },
+      {
+        "uuid": "lina-assistant",
+        "sender": "assistant",
+        "created_at": "2026-10-29T00:01:00+01:00",
+        "text": "当然，明晚还在灯塔见。",
+        "content": [
+          {"type": "thinking", "thinking": "合成思考，不应读取"},
+          {"type": "tool_use", "name": "synthetic", "input": {"text": "合成工具输入"}},
+          {"type": "tool_result", "content": [{"type": "text", "text": "合成工具结果"}]},
+          {"type": "voice_note", "text": "合成语音，不应读取"}
+        ],
+        "attachments": [],
+        "files": []
+      }
+    ]
+  },
+  {
+    "uuid": "lina-other-chat",
+    "name": "Lina 合成未选对话",
+    "created_at": "2026-10-27T10:00:00Z",
+    "updated_at": "2026-10-27T10:00:00Z",
+    "chat_messages": [
+      {
+        "uuid": "lina-other-message",
+        "sender": "human",
+        "created_at": "2026-10-27T10:00:00Z",
+        "text": "合成未选正文",
+        "content": [],
+        "attachments": [],
+        "files": []
+      }
+    ]
+  }
+]

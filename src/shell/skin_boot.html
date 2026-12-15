@@ -1,0 +1,35 @@
+<script>
+const slothThemesKey='sloth_custom_themes';
+const slothSafeMode=!!globalThis.location?.search&&new URLSearchParams(location.search).has('safe');
+let slothThemes=[];
+try{
+ const saved=JSON.parse(localStorage.getItem(slothThemesKey)||'[]');
+ if(Array.isArray(saved))slothThemes=saved;
+}catch{}
+const slothCustomTheme=id=>slothThemes.find(item=>item.id===id);
+const slothSkinTheme = skin => {
+ // 深海蓝沿用当前基底。跟随系统时由 CSS 的 color-scheme 响应系统变化。
+ if(skin==='deepsea')return document.documentElement.dataset.theme||'auto';
+ if(skin==='berry'||skin==='ink')return 'light';
+ if(skin==='wisteria'||skin==='neon')return 'dark';
+ return slothCustomTheme(skin)?.base;
+};
+const slothApplySkin=skin=>{
+ const root=document.documentElement,base=slothSkinTheme(skin);
+ const custom=slothCustomTheme(skin);
+ const style=document.getElementById('slothCustomStyle');
+ if(custom&&!slothSafeMode){
+  const node=style||document.createElement('style');
+  node.id='slothCustomStyle';
+  if(node.textContent!==custom.css)node.textContent=custom.css;
+  if(!style)document.head.append(node);
+ }else style?.remove();
+ if(base&&base!=='auto')root.dataset.theme=base;
+ if(base&&!(custom&&slothSafeMode))root.dataset.skin=skin;
+ else delete root.dataset.skin;
+ return base;
+};
+try{
+ slothApplySkin(JSON.parse(localStorage.getItem('mizuki_ui_appearance')||'{}')?.skin);
+}catch{}
+</script>

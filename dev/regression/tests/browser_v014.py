@@ -132,6 +132,8 @@ async def auto_send(page,enter=False):
 async def change_setting(page,selector,value):
     await open_settings(page)
     await page.locator('details.advanced').evaluate_all('(items)=>items.forEach(el=>el.open=true)')
+    if selector=='#emptyInput':await page.click('#basicMenu [value=habits]')
+    if selector=='#mobileRoleBubbles':await page.click('#basicMenu [value=appearance]')
     control=page.locator(selector)
     if isinstance(value,bool):await control.set_checked(value)
     else:await control.select_option(value)

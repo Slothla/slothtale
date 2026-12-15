@@ -1,0 +1,13 @@
+<style>
+.compose-actions .compose-icons:first-child{flex:1}
+.compose-icons>:is(#webQuick,#thinkingQuick){container-type:inline-size;flex:0 1 100px;gap:4px}
+.compose-icons>:is(#webQuick,#thinkingQuick)[aria-pressed=true]{
+ color:var(--text);border-color:var(--accent);background:color-mix(in srgb,var(--accent) 23%,var(--surface))
+}
+@container (min-width:76px){
+ :is(#webQuick,#thinkingQuick) .composer-label{position:static;width:auto;height:auto;clip-path:none;font-size:12px}
+}
+@container (min-width:90px){
+ :is(#webQuick,#thinkingQuick) .composer-label{font-size:14px}
+}
+</style>

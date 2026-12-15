@@ -32,12 +32,12 @@ async def main():
             new=LOG['all'][n:];assert new and all(b.get('session_id')=='mizuki-'+chat['id'] for b in new),[b.get('session_id') for b in new]
             assert not any(marked(m) for b in new for m in b['messages'])
             checks.append('OpenRouter 请求（聊天与追踪器）都带 session_id = mizuki-<对话ID>；DeepSeek 路线不加缓存标记')
-            await provider(pg,'openrouter','google/gemini-4-argon');n=len(LOG['all'])
+            await provider(pg,'openrouter','google/gemini-4-hydrogen');n=len(LOG['all'])
             await send(pg,'外面风更大了。')
             new=LOG['all'][n:];assert new
-            tr=[b for b in new if b not in chats()];assert tr and all(b.get('model')=='deepseek/deepseek-v4.1-flash-1017' for b in tr),[b.get('model') for b in tr]
-            assert all(b.get('model')=='google/gemini-4-argon' for b in chats()[-1:]),[b.get('model') for b in chats()[-1:]]
-            checks.append('聊天选 Gemini 4 Argon、追踪器和辅助模型都留空时，追踪器请求走 DeepSeek V4.1 Flash，聊天仍走 Argon')
+            tr=[b for b in new if b not in chats()];assert tr and all(b.get('model')=='deepseek/deepseek-v4.1-flash-1214' for b in tr),[b.get('model') for b in tr]
+            assert all(b.get('model')=='google/gemini-4-hydrogen' for b in chats()[-1:]),[b.get('model') for b in chats()[-1:]]
+            checks.append('聊天选 Gemini 4 Hydrogen、追踪器和辅助模型都留空时，追踪器请求走 DeepSeek V4.1 Flash，聊天仍走 Hydrogen')
             new=[b for b in new if b in chats()]
             for b in new:
                 ms=b['messages'];last=max(i for i,m in enumerate(ms) if m['role']=='user')
@@ -50,12 +50,13 @@ async def main():
             checks.append('Gemini 路线：system 与聊天记录末尾各一个 cache_control 断点，最后一条用户消息保持原样，断点不超过 2 个')
             # World model picker.
             await open_settings(pg);await pg.evaluate("document.querySelectorAll('details').forEach(d=>d.open=true)")
+            await pg.click('#basicMenu [value=aux]')
             await pg.locator('#worldProvider').scroll_into_view_if_needed()
             await pg.select_option('#worldProvider','follow');await pg.fill('#trackerModel','');await pg.dispatch_event('#trackerModel','input')
             assert await pg.locator('#worldModel').is_disabled()
-            t=await pg.locator('#worldEffective').inner_text();assert '实际会使用：OpenRouter · deepseek/deepseek-v4.1-flash-1017' in t and '跟随辅助模型' in t,t
-            a=await pg.locator('#auxEffective').inner_text();assert a.startswith('实际会使用：deepseek/deepseek-v4.1-flash-1017') and '相同' not in a,a
-            assert await pg.locator('#auxModel').is_hidden();await pg.select_option('#auxPreset','google/gemini-4-argon');await pg.wait_for_function("document.getElementById('auxEffective').textContent.includes('和聊天模型相同')")
+            t=await pg.locator('#worldEffective').inner_text();assert '实际会使用：OpenRouter · deepseek/deepseek-v4.1-flash-1214' in t and '跟随辅助模型' in t,t
+            a=await pg.locator('#auxEffective').inner_text();assert a.startswith('实际会使用：deepseek/deepseek-v4.1-flash-1214') and '相同' not in a,a
+            assert await pg.locator('#auxModel').is_hidden();await pg.select_option('#auxPreset','google/gemini-4-hydrogen');await pg.wait_for_function("document.getElementById('auxEffective').textContent.includes('和聊天模型相同')")
             a=await pg.locator('#auxEffective').inner_text();assert '和聊天模型相同' in a,a
             await pg.select_option('#auxPreset','__custom');assert await pg.locator('#auxModel').is_visible();await pg.select_option('#auxPreset','');await pg.wait_for_function("!document.getElementById('auxEffective').textContent.includes('相同')");assert await pg.locator('#auxModel').is_hidden()
             checks.append('辅助模型：留空时 OpenRouter 自动用 DeepSeek V4.1 Flash，填成聊天模型时提示相同；世界模型跟随时显示跟随辅助模型')

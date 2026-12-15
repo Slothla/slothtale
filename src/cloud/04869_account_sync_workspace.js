@@ -28,7 +28,7 @@ function mzUpdateStatus(){
   $('mzSiteBtn').textContent=mzMe.email+' · '+mzSyncStatus();
 }
 async function mzExportData(){
-  const result={version:'v0.32.2',email:mzMe.email,chats:[],cards:[],companion:[]};
+  const result={version:'v0.33.0',email:mzMe.email,chats:[],cards:[],companion:[]};
   for(const name of ['chats','cards','companion']){
     for(const item of (await syncAdapterV030().list(name)).rows){
       if(!item.deleted&&!item.withdrawn) result[name].push(await syncAdapterV030().get(name,item.id));
@@ -233,7 +233,8 @@ async function mzPublishCard(id, visibility, sharePhotos=false,shareAppearance=s
   await finish();
   cardCheckScopeV035(scope);
   await syncPrivateAppearanceV027(id,remoteId);
-  mzNoteCompanionSave(id);
+  // An RP card without an archive has no companion job to clear a dirty flag.
+  if(await db.getMeta('companion:'+id))mzNoteCompanionSave(id);
   return remoteId;
 }
 async function mzEnsureCard(characterId,{approvedPrivate=false}={}) {

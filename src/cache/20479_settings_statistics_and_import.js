@@ -223,7 +223,10 @@ function cacheStatisticsV029(host,chat=currentChat){
  const last=replies.at(-1),lastEstimate=last?.cacheEstimateV029,lastUsage=last?Usage.total(Usage.recordsFor(last).filter(r=>r.kind==='chat'||!r.kind).slice(-1)):{};
  if(new Set(providers).size>1&&lastEstimate?.available&&Number.isFinite(lastUsage.prompt_cache_hit_tokens)&&lastEstimate.tokens*(coefficient(lastEstimate.model)??1)>Math.max(100,lastUsage.prompt_cache_hit_tokens*1.5)){
   wsEl(section,'p','请求在几家服务商之间切换，建议固定一家。');
-  wsButton(section,'设置服务商偏好',()=>typeof window.openRoutingSettingsV029==='function'?window.openRoutingSettingsV029():wsGo('settings'));
+  wsButton(section,'设置服务商偏好',()=>{
+   $('cacheBreakdownDialog').close();
+   return window.openRoutingSettingsV029();
+  });
  }
  const gap=lastEstimate?.previousAt?Date.parse(lastEstimate.at)-Date.parse(lastEstimate.previousAt):0;
  if(/^anthropic\//.test(lastEstimate?.model||'')&&gap>5*60*1000)

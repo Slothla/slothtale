@@ -67,16 +67,16 @@ const plain=value=>JSON.parse(JSON.stringify(value));
  });
  await check('open merge retains identity, deduplicates, closes only existing rows',async()=>{
   const a=m.emptyCompanionArchive();
-  m.mergeCompanionOpen(a,[{text:'下周二去看牙',kind:'life'},{text:'周五前交季度报表',kind:'work'}],'2026-11-28');
-  const original=a.open[0].id;m.mergeCompanionOpen(a,[{text:'下周二去看牙。',kind:'life'}],'2026-11-29');
+  m.mergeCompanionOpen(a,[{op:'add',text:'下周二去看牙',kind:'life'},{op:'add',text:'周五前交季度报表',kind:'work'}],'2026-11-28');
+  const original=a.open[0].id;m.mergeCompanionOpen(a,[{op:'update',id:original,text:'下周二去看牙。',kind:'life'}],'2026-11-29');
   assert.equal(a.open.length,2);assert.equal(a.open[0].id,original);assert.equal(a.open[0].lastSeen,'2026-11-29');
-  m.mergeCompanionOpen(a,[{close:original},{close:'not-an-id'}],'2026-11-30');
+  m.mergeCompanionOpen(a,[{op:'done',ids:[original,'not-an-id']}],'2026-11-30');
   assert.equal(a.open[0].status,'done');assert.equal(a.open[1].status,'open');
  });
  await check('opening threshold, top two, emotion order, lifetime caps, optional work',async()=>{
   const a=m.emptyCompanionArchive(),now=new Date('2026-12-02T18:00:00Z');
   const chat={companion:{tail:[],language:'zh'},messages:[{role:'assistant',createdAt:'2026-12-02T12:00:00Z'},{role:'user',createdAt:now.toISOString()}]};
-  m.mergeCompanionOpen(a,[{text:'生活事项一',kind:'life'},{text:'生活事项二',kind:'life'},{text:'生活事项三',kind:'life'},{text:'工作事项四',kind:'work'}],'2026-12-01');
+  m.mergeCompanionOpen(a,[{op:'add',text:'生活事项一',kind:'life'},{op:'add',text:'生活事项二',kind:'life'},{op:'add',text:'生活事项三',kind:'life'},{op:'add',text:'工作事项四',kind:'work'}],'2026-12-01');
   assert.equal(m.companionOpeningCandidates(chat,a,now).length,2);assert.ok(m.companionOpeningCandidates(chat,a,now).every(row=>row.kind==='life'));
   assert.equal(m.companionOpeningCandidates(chat,a,new Date('2026-12-02T17:59:59Z')).length,0);
   a.open[0].shown=3;assert.ok(m.companionOpeningCandidates(chat,a,now).every(row=>row.id!==a.open[0].id));
@@ -87,12 +87,12 @@ const plain=value=>JSON.parse(JSON.stringify(value));
   assert.equal(m.companionOpeningCandidates(chat,a,now)[0].id,a.open[1].id);
  });
  await check('expiry is strictly after 21/5 days and respects open/day pins',async()=>{
-  const a=m.emptyCompanionArchive();m.mergeCompanionOpen(a,[{text:'看牙',kind:'life'},{text:'报表',kind:'work'},{text:'钉住生活',kind:'life'}],'2026-11-01');
+  const a=m.emptyCompanionArchive();m.mergeCompanionOpen(a,[{op:'add',text:'看牙',kind:'life'},{op:'add',text:'报表',kind:'work'},{op:'add',text:'钉住生活',kind:'life'}],'2026-11-01');
   a.pins=['open:'+a.open[2].id];m.expireCompanionOpen(a,'2026-11-06');assert.equal(a.open[1].status,'open');
   m.expireCompanionOpen(a,'2026-11-07');assert.equal(a.open[1].status,'dropped');assert.equal(a.open[0].status,'open');
   m.expireCompanionOpen(a,'2026-11-22');assert.equal(a.open[0].status,'open');
   m.expireCompanionOpen(a,'2026-11-23');assert.equal(a.open[0].status,'dropped');assert.equal(a.open[2].status,'open');
-  const b=m.emptyCompanionArchive();m.mergeCompanionOpen(b,[{text:'很早的事',kind:'work'}],'2020-01-01');b.pins=['day:2020-01-01'];m.expireCompanionOpen(b,today);assert.equal(b.open[0].status,'open');
+  const b=m.emptyCompanionArchive();m.mergeCompanionOpen(b,[{op:'add',text:'很早的事',kind:'work'}],'2020-01-01');b.pins=['day:2020-01-01'];m.expireCompanionOpen(b,today);assert.equal(b.open[0].status,'open');
  });
  await check('unique archive writer stamps writes, preserves remote time and atomically saves chat',async()=>{
   await m.changeCompanionArchive('lina',a=>{a.relationship={text:'Shared test relationship'};});
@@ -118,13 +118,13 @@ const plain=value=>JSON.parse(JSON.stringify(value));
  });
  await check('same-call daily extraction, work compression and no work quotes/voice',async()=>{
   const calls=[],a=m.emptyCompanionArchive();a.settings.emotion=true;
-  m.mergeCompanionOpen(a,[{text:'复诊',kind:'life'}],today);
+  m.mergeCompanionOpen(a,[{op:'add',text:'复诊',kind:'life'}],today);
   a.days[today]={agentLog:[{at:new Date().toISOString(),kind:'web',text:'查了：天气要下雨'}]};
-  m.setAsk(async(kind,prompt,data)=>{calls.push({kind,prompt,data:plain(data)});return {summary:'一起改了简历。\n确定下一步。',quotes:[{id:'u',text:'私密工作原话'}],tags:['工作'],points:{工作:'改简历'},voice_samples:[{id:'r',text:'任务细节'}],open:[{text:'发送简历'}],emotion:2,emotionNote:'一般的工作日'};});
+  m.setAsk(async(kind,prompt,data)=>{calls.push({kind,prompt,data:plain(data)});return {summary:'一起改了简历。\n确定下一步。',quotes:[{id:'u',text:'私密工作原话'}],tags:['工作'],points:{工作:'改简历'},voice_samples:[{id:'r',text:'任务细节'}],open:[{op:'add',text:'发送简历'}],emotion:2,emotionNote:'一般的工作日'};});
   const rows=[{id:'u',chatId:'test',role:'user',content:'私密工作原话',kind:'work',createdAt:new Date().toISOString()},{id:'r',chatId:'test',role:'assistant',content:'任务细节',kind:'work',createdAt:new Date().toISOString()}];
   const record=await m.writeCompanionDay(today,rows,undefined,'UTC',true,a);
   assert.equal(calls.length,1);assert.match(calls[0].prompt,/1 ordinary routine/);assert.match(calls[0].prompt,v023?/只看两人之间发生了什么/:/只看这一天里两人之间/);
-  assert.deepEqual(Object.keys(calls[0].data.open[0]).sort(),['id','text']);assert.equal(calls[0].data.agentLog[0].kind,'web');
+  assert.deepEqual(Object.keys(calls[0].data.open[0]).sort(),['awaiting','id','kind','repeat','text']);assert.equal(calls[0].data.agentLog[0].kind,'web');
   assert.equal(record.kind,'work');assert.equal(record.quotes.length,0);assert.equal(record.voice.length,0);assert.ok(!record.summary.includes('\n'));assert.equal(record.emotion,2);
   assert.equal(m.appendCompanionDay({...a,days:{}},record),true);
   const workArchive=m.emptyCompanionArchive();m.appendCompanionDay(workArchive,record);assert.equal(workArchive.open[0].kind,'work');
@@ -153,7 +153,7 @@ const plain=value=>JSON.parse(JSON.stringify(value));
   const chat=env.api.chat;chat.companion={language:'zh',tail:[],relationship:'',met:'',anniversaries:[]};chat.messages=[{id:'last',role:'assistant',content:'上次的谈话',createdAt:new Date(Date.now()-7*3600000).toISOString()},{id:'new',role:'user',content:'我回来了',createdAt:new Date().toISOString()}];
   await m.changeCompanionArchive('lina',a=>{
    a.open=[];a.days={[today]:{date:today,summary:'一起喝茶。',quotes:[],tags:[]}};a.settings.workOpening=false;
-   m.mergeCompanionOpen(a,[{text:'明天看牙',kind:'life'},{text:'完成报告',kind:'work'}],today);
+   m.mergeCompanionOpen(a,[{op:'add',text:'明天看牙',kind:'life'},{op:'add',text:'完成报告',kind:'work'}],today);
   });
   await m.prepareCompanionMemory(chat);let a=await m.getCompanionArchive('lina');
   const catalog=m.catalogFor(chat,a,env.api.character),packed=m.librarianPack(catalog,4000);m.setSelected(chat,packed);

@@ -89,7 +89,7 @@ async def shot(page, name):
 
 async def import_card(page, filename, version26=True):
     await act(page, 'go', 'create')
-    await page.get_by_role('button', name='导入酒馆角色卡（V1 / V2 / V3，JSON / PNG / CHARX）', exact=True).click()
+    await page.get_by_role('button', name='导入酒馆角色卡（V1 / V2 / V3）', exact=True).click()
     await page.set_input_files('#characterFile', str(CARDS / filename))
     # Create defaults to a chosen mode in recent builds. The chooser is only
     # present when the actual import flow needs it.

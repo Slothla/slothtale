@@ -14,7 +14,7 @@ const SOFTEN='[Milder continuation]\nThe previous attempt could not produce a us
 const defaultSettings={
  provider:'deepseek',profiles:{
   deepseek:{id:'deepseek',baseUrl:'https://api.deepseek.com',model:'deepseek-flash',rememberKey:false},
-  openrouter:{id:'openrouter',baseUrl:'https://openrouter.ai/api/v1',model:'deepseek/deepseek-v4.1-flash-1017',rememberKey:false},
+  openrouter:{id:'openrouter',baseUrl:'https://openrouter.ai/api/v1',model:'deepseek/deepseek-v4.1-flash-1214',rememberKey:false},
   custom:{id:'custom',baseUrl:'',model:'',apiFlavor:'generic',rememberKey:false}
  },
  userName:'User',userPersona:'',trackerModel:'',auxModel:'',diceAutoAnalyze:false,diceForecastDefault:false,worldProvider:'follow',worldModel:'',worldTemperature:'0.2',worldMaxTokens:800,worldTimeoutMs:20000,trackerBothOnce:false,htmlSource:false,trackerLegacyLabels:false,maxTokens:4096,historyLimit:32,contextFloor:16,contextCeiling:26,minReplyTokens:0,autoContinue:false,temperature:'0.85',topP:'',topK:'',repetitionPenalty:'',frequencyPenalty:'',presencePenalty:'',replyLength:'standard',replyLanguage:'auto',customLength:'',narrativeStyle:'none',preHistoryPrompt:'',postHistoryPrompt:'',streaming:true,autoMemoryInterval:'10',autoMemoryMaxChars:5000,greetingChoice:'zh',reasoning:'off',emptyInput:'continue',hiddenFieldMode:'menu',mobileRoleBubbles:true,includeHiddenFields:true,contentCalibration:false,refusalRetry:'ask',followStream:false,backupInterval:100,backupPreset:'100',loreScanMessages:4,loreMaxChars:4000
@@ -97,6 +97,8 @@ function showArchiveToastV030(id){
 function renderRecoveryChatV030(row,chat){
  const summary=wsEl(row,'div');
  wsEl(summary,'strong',chat.title);
+ const owner=characters.find(role=>role.id===(chat.characterId||'mizuki'));
+ wsEl(summary,'div','角色：'+(owner?.name||'未知角色')+(owner?.roleArchived?'（已删除）':''),'recovery-role-v038');
  const excerpt=wsEl(summary,'div'),dates=wsEl(summary,'small');
  const time=value=>value&&!Number.isNaN(new Date(value).getTime())?new Date(value).toLocaleString():'—';
  const update=(preview,lastAt)=>{
@@ -460,7 +462,7 @@ function renderMemory(){
 }
 async function forkAt(messageId,{silent=false}={}){
  if(!idle()||isDraft(currentChat))return null;await flushEdits();const source=currentChat,index=source.messages.findIndex(m=>m.id===messageId);if(index<0)return null;
- const branch=clone(source),historical=index<source.messages.length-1;branch.id=uid();branch.title=(source.title||'对话').slice(0,24)+' · 分支';branch.forkedFrom={chatId:source.id,title:source.title,messageId,at:iso()};branch.createdAt=iso();branch.updatedAt=iso();delete branch.deletedAt;delete branch.archived;delete branch.archivedAt;delete branch.undelivered;
+ const branch=clone(source),historical=index<source.messages.length-1;branch.id=uid();delete branch.thinkingEnabled;branch.title=(source.title||'对话').slice(0,24)+' · 分支';branch.forkedFrom={chatId:source.id,title:source.title,messageId,at:iso()};branch.createdAt=iso();branch.updatedAt=iso();delete branch.deletedAt;delete branch.archived;delete branch.archivedAt;delete branch.undelivered;
  rewindMemoryBeforeIndex(branch,index+1);branch.messages=branch.messages.slice(0,index+1);if(historical){branch.memo='';if(!branch.memory.throughId&&!branch.memory.history.length)branch.memory.summary=''}
  tavernRollbackV025(branch);
  repairMemory(branch);repairContextWindow(branch,index+1);restoreTrackerAt(branch);diceInvalidate(branch);worldReplay(branch);await db.putChat(branch);await selectChat(branch.id,{resumeDice:false});if(!silent&&worldEnabled(branch))await diceRecalculate(currentChat,currentCharacter);
@@ -613,7 +615,22 @@ async function askRefusalRetry(chat){
  return true;
 }
 function checkFinish(result){if(['insufficient_system_resource','aborted','error','tool_calls','function_call'].includes(result.finishReason))throw appError('模型没有正常完成正文。已保留收到的文字，请稍后继续生成。')}
-async function askWithFallback(chat,options,onUpdate){let extra=options.extraPost||'',r=await API.request({profile:clone(options.requestProfile||profile()),settings:clone(state.settings),key:keyFor(),kind:'chat',stream:state.settings.streaming,messages:await companionRequestMessages(chat,{extraPost:extra,rerollNote:options.rerollNote,webHelper:options.webHelper}),signal:activeRequest.signal,onUsage:options.usageLedger?.begin('chat'),onUpdate});if(!(options.continuing&&r.finishReason==='length')&&emptyGenerationReason(r)&&(!isRefusal(r)||(!options.oneShotModel&&(r.retried||refusalRetryMode()!=='auto')))){onUpdate({text:'',reasoning:''});throw Object.assign(appError(emptyGenerationReason(r),r.finishReason==='length'?'APP_ERROR':'EMPTY_BODY'),{emptyBody:true})}if(isRefusal(r)&&options.oneShotModel){onUpdate({text:'',reasoning:''});throw appError('指定的模型没有返回可用回复，已停止这次重写。重写要求和模型选择已保留。\n'+EMPTY_REPLY_HINT_V030,'REFUSAL');}if(isRefusal(r)){const retryMode=refusalRetryMode();if(retryMode==='ask'&&emptyReplyV030(r)){onUpdate({text:'',reasoning:''});throw appError(EMPTY_REPLY_MESSAGE_V030,'REFUSAL')}if(retryMode!=='auto'&&(retryMode==='off'||!await askRefusalRetry(chat).catch(error=>{onUpdate({text:'',reasoning:''});throw error}))){onUpdate({text:'',reasoning:''});throw appError(retryMode==='off'?REFUSAL_OFF_MESSAGE:REFUSAL_DECLINED_MESSAGE_V030,'REFUSAL')}onUpdate({text:'',reasoning:''});showToast('模型没有给出可用正文，正在尝试一次更含蓄的续写。');r=await API.request({profile:clone(options.requestProfile||profile()),settings:clone(state.settings),key:keyFor(),kind:'chat',stream:state.settings.streaming,messages:await companionRequestMessages(chat,{extraPost:[extra,SOFTEN].filter(Boolean).join('\n\n'),rerollNote:options.rerollNote,webHelper:options.webHelper}),signal:activeRequest.signal,onUsage:options.usageLedger?.begin('chat'),onUpdate});r.retried=true;if(!(options.continuing&&r.finishReason==='length')&&emptyGenerationReason(r)&&(!isRefusal(r)||(!options.oneShotModel&&(r.retried||refusalRetryMode()!=='auto')))){onUpdate({text:'',reasoning:''});throw Object.assign(appError(emptyGenerationReason(r),r.finishReason==='length'?'APP_ERROR':'EMPTY_BODY'),{emptyBody:true})}if(isRefusal(r)&&options.oneShotModel){onUpdate({text:'',reasoning:''});throw appError('指定的模型没有返回可用回复，已停止这次重写。重写要求和模型选择已保留。\n'+EMPTY_REPLY_HINT_V030,'REFUSAL');}if(isRefusal(r)){onUpdate({text:'',reasoning:''});throw appError('模型仍无法继续这个场景，已停止自动重试。你可以改成更含蓄的描述、跳过这一幕，或在设置里换模型。\n'+EMPTY_REPLY_HINT_V030,'REFUSAL')}}return r}
+function chatReasoning(chat,p){
+ const global=state.settings.reasoning;
+ if(typeof chat?.thinkingEnabled!=='boolean'||!API.canToggleReasoning(p))return global;
+ return chat.thinkingEnabled?(global==='off'?'high':global):'off';
+}
+function chatRequestSettings(chat,p){
+ return {...clone(state.settings),reasoning:chatReasoning(chat,p)};
+}
+async function toggleThinkingQuick(){
+ const chat=currentChat,p=profile();
+ if(!idle()||!chat||!API.canToggleReasoning(p))return;
+ chat.thinkingEnabled=chatReasoning(chat,p)==='off';
+ renderWebButton();
+ await persistChat(chat);
+}
+async function askWithFallback(chat,options,onUpdate){let extra=options.extraPost||'',r=await API.request({profile:clone(options.requestProfile||profile()),settings:chatRequestSettings(chat,options.requestProfile||profile()),key:keyFor(),kind:'chat',stream:state.settings.streaming,messages:await companionRequestMessages(chat,{extraPost:extra,rerollNote:options.rerollNote,webHelper:options.webHelper}),signal:activeRequest.signal,onUsage:options.usageLedger?.begin('chat'),onUpdate});if(!(options.continuing&&r.finishReason==='length')&&emptyGenerationReason(r)&&(!isRefusal(r)||(!options.oneShotModel&&(r.retried||refusalRetryMode()!=='auto')))){onUpdate({text:'',reasoning:''});throw Object.assign(appError(emptyGenerationReason(r),r.finishReason==='length'?'APP_ERROR':'EMPTY_BODY'),{emptyBody:true})}if(isRefusal(r)&&options.oneShotModel){onUpdate({text:'',reasoning:''});throw appError('指定的模型没有返回可用回复，已停止这次重写。重写要求和模型选择已保留。\n'+EMPTY_REPLY_HINT_V030,'REFUSAL');}if(isRefusal(r)){const retryMode=refusalRetryMode();if(retryMode==='ask'&&emptyReplyV030(r)){onUpdate({text:'',reasoning:''});throw appError(EMPTY_REPLY_MESSAGE_V030,'REFUSAL')}if(retryMode!=='auto'&&(retryMode==='off'||!await askRefusalRetry(chat).catch(error=>{onUpdate({text:'',reasoning:''});throw error}))){onUpdate({text:'',reasoning:''});throw appError(retryMode==='off'?REFUSAL_OFF_MESSAGE:REFUSAL_DECLINED_MESSAGE_V030,'REFUSAL')}onUpdate({text:'',reasoning:''});showToast('模型没有给出可用正文，正在尝试一次更含蓄的续写。');r=await API.request({profile:clone(options.requestProfile||profile()),settings:chatRequestSettings(chat,options.requestProfile||profile()),key:keyFor(),kind:'chat',stream:state.settings.streaming,messages:await companionRequestMessages(chat,{extraPost:[extra,SOFTEN].filter(Boolean).join('\n\n'),rerollNote:options.rerollNote,webHelper:options.webHelper}),signal:activeRequest.signal,onUsage:options.usageLedger?.begin('chat'),onUpdate});r.retried=true;if(!(options.continuing&&r.finishReason==='length')&&emptyGenerationReason(r)&&(!isRefusal(r)||(!options.oneShotModel&&(r.retried||refusalRetryMode()!=='auto')))){onUpdate({text:'',reasoning:''});throw Object.assign(appError(emptyGenerationReason(r),r.finishReason==='length'?'APP_ERROR':'EMPTY_BODY'),{emptyBody:true})}if(isRefusal(r)&&options.oneShotModel){onUpdate({text:'',reasoning:''});throw appError('指定的模型没有返回可用回复，已停止这次重写。重写要求和模型选择已保留。\n'+EMPTY_REPLY_HINT_V030,'REFUSAL');}if(isRefusal(r)){onUpdate({text:'',reasoning:''});throw appError('模型仍无法继续这个场景，已停止自动重试。你可以改成更含蓄的描述、跳过这一幕，或在设置里换模型。\n'+EMPTY_REPLY_HINT_V030,'REFUSAL')}}return r}
 /* O6：发送失败留下的用户消息。
  * - 失败且一个字都没收到：最后那条用户消息标 undelivered（可缺省字段），界面上显示“未送达 / 重试 / 删除”。
  * - 重试＝对这条消息重新生成（和输入框旁的“生成回复”是同一条路径），不新增消息；收到回复（含中断保留的片段）就去掉标记。
@@ -644,6 +661,7 @@ async function dropUndeliveredTailV030(chat,keep){
  repairMemory(chat);repairContextWindow(chat,index);restoreTrackerAt(chat);worldReplay(chat);
  // 返工 1：失败那轮可能已经为这条消息选过资料库条目；这份缓存跟着作废，下一次发送重新选。
  librarianResults.delete(chat);
+ if(chat.companion)companionMemoryTurns.delete(chat);
   // P9-B6：记下它前面那条消息的 id（可缺省字段 afterId），显示时据此放回原来的位置。
  if(keep)(chat.undelivered??=[]).push({id:last.id,content:last.tavernArchived?.source??last.content,createdAt:last.createdAt,...(last.undeliveredReason?{reason:last.undeliveredReason}:{}),...(last.undeliveredKind?{kind:last.undeliveredKind}:{}),...(last.attachments?.length?{attachments:clone(last.attachments)}:{}),...(chat.messages.at(-1)?.id?{afterId:chat.messages.at(-1).id}:{})});
  chat.updatedAt=iso();
@@ -751,7 +769,7 @@ function renderUndeliveredStashV030(chat){
 }
 // PD evidence stays within one turn. Only verified types and an accepted original are persisted.
 const reviewRuleCache=new WeakMap();
-const reviewBan=/\b(?:never|do not|don['’]t|must not|cannot)\b|禁止|不要|不得|不能|绝不|严禁/iu;
+const reviewBan=/\b(?:never|do not|don['’]t|must not|cannot)\b|坚决不用|绝不用|禁用|不要用|禁止|不要|不得|不能|绝不|严禁/iu;
 const reviewControl=/<[!/?a-z][^>]*>|~~~|```|\{\{|\}\}|\[(?:\/?(?:updatevariable|mvu|system|inst)|\/?patch)\b/iu;
 function reviewCardRules(character){
  const data=character.cardV2?.data||{},od=character.od?.fields||{};
@@ -764,7 +782,9 @@ function reviewCardRules(character){
   for(const raw of renderedBody(field||'').split(/\r\n?|\n/u)){
    const line=raw.trim(),size=Array.from(line).length;
    if(!reviewBan.test(line)||size>300||size>budget||never.has(line)||reviewControl.test(line))continue;
-   if(/^[“「"'‘]|^[\w\p{Script=Han} ]{1,30}[:：]\s*[“"'「]|(?:says?|said|说[道着]?)\s*[,，:：]?\s*["“]/iu.test(line))continue;
+   if(/^[“「"'‘]|(?:says?|said|说[道着]?)\s*[,，:：]?\s*["“]/iu.test(line))continue;
+   const speaker=line.match(/^([\w\p{Script=Han} ]{1,30})[:：]\s*[“"'「]/u);
+   if(speaker&&!reviewBan.test(speaker[1]))continue;
    never.add(line);budget-=size;
   }
  }
@@ -816,18 +836,26 @@ function reviewEvidence(character,chat,capture){
    const n=Array.from(s).length;if(n>budget)continue;facts.add(s);budget-=n;
   }
  }
- const particles=chat.companion?companionCorrectionData(companionFeedbackArchive(chat)).rules
-  .filter(rule=>rule.endsWith('（仅限句末卖萌语气，正常疑问除外）')&&capture.includes(rule)):[];
- return {...rules,...(particles.length?{never:[...rules.never,...particles],particles}:{}),facts:[...facts],language};
+ const feedback=chat.companion?companionCorrectionData(companionFeedbackArchive(chat)).rules.filter(rule=>capture.includes(rule)):[];
+ const particles=feedback.filter(rule=>rule.endsWith('（仅限句末卖萌语气，正常疑问除外）'));
+ const bans=feedback.filter(rule=>/^禁用「[^「」\n]+」$/u.test(rule));
+ return {...rules,...(particles.length||bans.length?{never:[...rules.never,...particles,...bans],particles,bans}:{}),facts:[...facts],language};
+}
+function reviewQuotedBans(rule){
+ const match=reviewBan.exec(rule);
+ if(!match)return [];
+ const tail=rule.slice(match.index+match[0].length);
+ return Array.from(tail.matchAll(/「([^」]+)」|『([^』]+)』|“([^”]+)”|‘([^’]+)’|"([^"]+)"|'([^']+)'/gu),m=>m[0].slice(1,-1).trim()).filter(Boolean);
 }
 function reviewTerms(text){
  const plain=text.toLowerCase().replace(reviewBan,' ');
  const en=(plain.match(/[a-z][a-z'-]{2,}|\d+/gu)||[]).filter(s=>!['the','and','with','that','this','write','include','must','from','should'].includes(s));
  const han=[...plain.matchAll(/(?=(\p{Script=Han}{2}))/gu)].map(m=>m[1]);
- return [...new Set([...en,...han])];
+ return [...new Set([...en,...han,...reviewQuotedBans(text.toLowerCase())])];
 }
 function reviewSuspect(body,e){
  return reviewForeign(body,e.language)||/(?:delivery note|更正说明|交付说明|编者按)/iu.test(body.split(/(?:\r?\n){2}/u).at(-1))
+  ||e.bans?.some(rule=>body.includes(rule.slice(3,-1)))
   ||e.particles?.some(rule=>companionParticleHit(rule,body))
   ||e.never.some(rule=>reviewTerms(rule).some(t=>body.toLowerCase().includes(t)))
   ||e.facts.some(f=>(f.match(/\d+|周[一二三四五六日天]|\b[A-Z][a-z]{2,}\b/gu)||[]).some(t=>body.includes(t)));
@@ -868,10 +896,14 @@ function reviewBanConflict(ref,quote){
   reviewBan.test(quote)||/[?？]|并未|没有|并非|从未|\b(?:without|not|no|didn['’]t)\b/iu.test(quote))return false;
  const match=reviewBan.exec(ref);
  if(!match)return false;
+ const quoted=reviewQuotedBans(ref);
+ if(quoted.length)return quoted.some(word=>reviewBannedPhrase(word,quote));
  const object=ref.slice(match.index+match[0].length).trim().replace(
   /^(?:(?:include|append|add|mention|use|write|output|show|emit|say|print|insert|display)\s+)?(?:(?:any|the|an?|another)\s+)?|^(?:添加|附加|提及|输出|使用|写出|出现)/iu,''
  ).replace(/^(?:添加|附加|提及|输出|使用|写出|出现)/u,'').replace(/^[“"'「\s]+|[。.!！“”"'」\s]+$/gu,'').trim();
- if(object.length<2)return false;
+ return object.length>=2&&reviewBannedPhrase(object,quote);
+}
+function reviewBannedPhrase(object,quote){
  if(/^[a-z0-9 '\u2019-]+$/iu.test(object)){
   const tokens=object.toLowerCase().split(/\s+/u);
   const words=quote.toLowerCase().match(/[a-z0-9'\u2019-]+/gu)||[];
@@ -881,12 +913,18 @@ function reviewBanConflict(ref,quote){
  return quote.includes(object);
 }
 function reviewVerified(hits,e,body){
- return hits.filter(({type,quote,ref})=>{
+ // Explicit feedback is available even when the reviewer missed a word.
+ // Keep the existing single-occurrence, hidden-range and patch checks.
+ const local=(e.bans||[]).flatMap(ref=>{
+  const quote=ref.slice(3,-1);
+  return body.includes(quote)?[{type:'never',quote,ref}]:[];
+ });
+ return local.concat(hits.filter(({type,quote,ref})=>{
   if(type==='language')return !e.permitsForeign&&e.language?.ref===ref&&reviewForeign(quote,e.language);
   if(type==='never'&&e.particles?.includes(ref))return companionParticleHit(ref,body,quote);
   if(type==='never')return e.never.includes(ref)&&reviewBanConflict(ref,quote);
   return type==='fact'&&e.facts.includes(ref)&&reviewFactConflict(ref,quote)&&!e.facts.some(s=>s!==ref&&reviewFactConflict(ref,s));
- });
+ }));
 }
 function reviewOccurrences(text,quote){
  const parts=quote.trim().split(/\s+/u).map(s=>s.replace(/[.*+?^\x24{}()|[\]\\]/gu,'\\$&'));
@@ -991,7 +1029,7 @@ async function reviewReply(raw,turn){
   for(const h of answer.hits){
    if(!h||Object.keys(h).sort().join(',')!=='quote,ref,type'||!['never','fact','language'].includes(h.type)||typeof h.quote!=='string'||!h.quote.trim()||typeof h.ref!=='string'||!h.ref.trim())throw Error('invalid hit');
   }
-  return reviewVerified(answer.hits,e,body).filter(h=>parts.some(p=>reviewOccurrences(p.text,h.quote).length));
+  return reviewVerified(answer.hits,e,e.bans?.length?parts.map(p=>p.text).join('\n'):body).filter(h=>parts.some(p=>reviewOccurrences(p.text,h.quote).length));
  };
  const hits=await ask([{id:1,text:body}]);turn.meta.hits=[...new Set(hits.map(h=>h.type))];
  if(!hits.length)return raw;
@@ -1014,6 +1052,7 @@ async function generate(mode='reply',rerollNote='',restoreRejectedInput=false,on
  if(!idle()||!currentChat||currentChat.sourceTranscript)return;if(!keyFor()){showError(appError('还没有填写 API Key。请到设置里的“连接模型”粘贴 Key，然后点“测试连接”。','CONNECTION'));return}
  await flushEdits();const chat=currentChat;if(mode==='continue'&&chat.messages.at(-1)?.role!=='assistant')return;
  const previousTracker=clone(chat.tracker||null),previousUser=latestTrackerUser(chat),previousRound=clone(previousUser?.trackerRound||null);
+ const liveOpen=chat.companion&&mode==='reply'&&(previousUser?.undelivered||companionMemoryTurn(chat)?.userId!==previousUser?.id);
  let oldMessage=null;if(mode==='continue'){await db.snapshotChat(chat,'继续生成前');oldMessage=clone(chat.messages.at(-1));rewindMemoryBeforeIndex(chat,chat.messages.length-1)}
  const scrollPane=$('chatScroll');
  let {followEnd,top:preserveTop}=scrollOrigin;
@@ -1072,7 +1111,6 @@ async function generate(mode='reply',rerollNote='',restoreRejectedInput=false,on
   lookup=chat.companion?companionPrepared:await prepareWebHelper(chat,mode,activeRequest.signal);
   if(activeRequest.signal.aborted)throw activeRequest.signal.reason;
   if(eligiblePD)capture=API.captureReview(parent);
-  const reviewTime=eligiblePD&&chat.companion?new Date():null;
   let r=await askWithFallback(chat,{continuing:mode==='continue',extraPost:extra,usageLedger,rerollNote,webHelper:lookup?.data,requestProfile:generationProfile,oneShotModel},update);capture?.seal();lastResult=r;checkFinish(r);
   if(capture&&r.finishReason==='stop'){try{evidencePD=reviewEvidence(character,chat,capture);}catch{/* Unavailable evidence leaves the draft intact. */}}
   let text=oldMessage?mergeContinuations(oldMessage.content,r.text):r.text,allReasoning=[oldMessage?.reasoning,r.reasoning].filter(Boolean).join('\n\n');
@@ -1087,7 +1125,7 @@ async function generate(mode='reply',rerollNote='',restoreRejectedInput=false,on
     }
     if(oldMessage)temp.messages[temp.messages.length-1].content=text;else temp.messages.push({id:uid(),role:'assistant',content:text});
    const original=text;
-   try{const second=await API.request({profile:clone(generationProfile),settings:clone(state.settings),key:keyFor(),kind:'chat',stream:state.settings.streaming,messages:await companionRequestMessages(temp,{extraPost:'Continue the same response with fresh details until the requested length is approached. Do not repeat previous paragraphs or write the player’s choices.',rerollNote,webHelper:lookup?.data}),signal:activeRequest.signal,onUsage:usageLedger.begin('chat'),onUpdate:value=>update({text:mergeContinuations(original,value.text),reasoning:[allReasoning,value.reasoning].filter(Boolean).join('\n\n'),complete:true})});if(!isRefusal(second)){checkFinish(second);text=mergeContinuations(text,second.text);allReasoning=[allReasoning,second.reasoning].filter(Boolean).join('\n\n');r={...second,retried:r.retried};lastResult=r}else{update({text:original,reasoning:allReasoning,complete:true});showToast('补写没有可用正文，前一段回复已保留。')}}
+   try{const second=await API.request({profile:clone(generationProfile),settings:chatRequestSettings(chat,generationProfile),key:keyFor(),kind:'chat',stream:state.settings.streaming,messages:await companionRequestMessages(temp,{extraPost:'Continue the same response with fresh details until the requested length is approached. Do not repeat previous paragraphs or write the player’s choices.',rerollNote,webHelper:lookup?.data}),signal:activeRequest.signal,onUsage:usageLedger.begin('chat'),onUpdate:value=>update({text:mergeContinuations(original,value.text),reasoning:[allReasoning,value.reasoning].filter(Boolean).join('\n\n'),complete:true})});if(!isRefusal(second)){checkFinish(second);text=mergeContinuations(text,second.text);allReasoning=[allReasoning,second.reasoning].filter(Boolean).join('\n\n');r={...second,retried:r.retried};lastResult=r}else{update({text:original,reasoning:allReasoning,complete:true});showToast('补写没有可用正文，前一段回复已保留。')}}
    catch(e){if(e.name==='AbortError'){if(!gotComplete){got=original;reasoning=allReasoning;gotComplete=true}throw e}showToast('补写未完成，前一段回复已保留。',true);text=original}
   }
   // O8：正文是空的就不保存。length 且正文为空时先清掉已收到的思考文字，让下面的 catch 走 O6 的“没有得到回复”/ 回滚路径，不留下空的截断回复。
@@ -1098,11 +1136,6 @@ async function generate(mode='reply',rerollNote='',restoreRejectedInput=false,on
     mode:settingsPD.reviewFix,prefilter:settingsPD.reviewPrefilter,get meta(){return reviewMeta;}};
    try{checkPD();text=await reviewReply(got,turn);}catch{if(reviewMeta)reviewMeta.fixed=false;text=got;}
    checkPD();if(reviewMeta?.fixed)originalPD={content:got};
-  }
-  // Local telemetry only, after any corrections. Never offer clock hits to the patcher.
-  if(reviewTime&&r.finishReason==='stop'&&companionClockDrift(renderedBody(text),reviewTime)){
-   reviewMeta??={hits:[],fixed:false,mode:settingsPD.reviewFix};
-   reviewMeta.hits.push('clock');
   }
   const m={...(oldMessage||{}),id:oldMessage?.id||uid(),role:'assistant',content:text,reasoning:allReasoning,createdAt:oldMessage?.createdAt||iso(),finishReason:r.finishReason,usage:usageLedger.total(),usageRequests:usageRecords(),model:r.model,partial:r.finishReason==='length'};
   if(chat.companion)checkCompanionCorrections(chat,text);
@@ -1133,6 +1166,7 @@ async function generate(mode='reply',rerollNote='',restoreRejectedInput=false,on
   renderAll();if(!activeRequest.signal.aborted&&!chat.contextWindow?.deferred)await summarizeMemory(chat,false,{stageOnly:true,quiet:true});
   if(reviewMeta)await syncReviewUsage(m);
   scheduleCompanionDayDraft('idle',chat,currentCharacter);
+  if(liveOpen&&!parent.aborted)void companionLiveOps(chat,parent).catch(()=>{}); // L4 retries from the transcript.
   return 'sent';
  }catch(e){
   if(e.code==='IMAGE_UNSUPPORTED'){

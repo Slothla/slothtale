@@ -20,6 +20,14 @@ async def role_advanced(page,role_id):
  if not await details.evaluate('(e)=>e.open'):await details.locator('summary').first.click()
  return details
 
+async def save_and_refresh(page,name):
+ # Each save reuses the same toast and then asynchronously rebuilds the editor.
+ # Require a fresh message and the end of this runUI before navigating.
+ await page.locator('#toast').evaluate("el=>el.textContent=''")
+ await page.get_by_role('button',name=name,exact=True).click()
+ await expect(page.locator('#toast')).to_have_text('已保存。')
+ await page.wait_for_function('!v016.busy()')
+
 async def shot(page,name,target=None):
  if target is not None:await target.scroll_into_view_if_needed()
  if await page.locator('#toast').is_visible():await page.locator('#toast').click()
@@ -44,8 +52,7 @@ async def card_depth_ui(server,checks):
  checks.append('Imported card depth 8 is actually sent at depth 4; role and assembly UI both explain cache impact')
  await role_advanced(page,role_id)
  await page.get_by_label('允许这条注入超过 4（最多 10）',exact=True).check()
- await page.get_by_role('button',name='保存深度注入',exact=True).click()
- await expect(page.locator('#toast')).to_have_text('已保存。')
+ await save_and_refresh(page,'保存深度注入')
  await act(page,'go','chat/'+chat_id);await send(page,'station at night. Explicit depth allowance')
  current=await act(page,'cacheEvidence025');verify_depth(current)
  assert next(x for x in current['assembly']['depthRows'] if x['id']=='深度注入')['depth']==8
@@ -53,7 +60,7 @@ async def card_depth_ui(server,checks):
  await role_advanced(page,role_id)
  await page.get_by_label('插在倒数第几条消息前',exact=True).fill('10')
  await page.get_by_label('注入身份',exact=True).select_option('assistant')
- await page.get_by_role('button',name='保存深度注入',exact=True).click();await expect(page.locator('#toast')).to_have_text('已保存。')
+ await save_and_refresh(page,'保存深度注入')
  await act(page,'go','chat/'+chat_id);await send(page,'station at night. Depth ten and assistant role')
  current=await act(page,'cacheEvidence025');verify_depth(current)
  row=next(x for x in current['assembly']['depthRows'] if x['id']=='深度注入');assert row['depth']==10 and row['role']=='assistant'
@@ -61,13 +68,13 @@ async def card_depth_ui(server,checks):
  checks.append('Actual role UI unlocks depth 8 then 10; actual model request honors assistant role and exact insertion point')
  await role_advanced(page,role_id)
  await page.get_by_label('插在倒数第几条消息前',exact=True).fill('0')
- await page.get_by_role('button',name='保存深度注入',exact=True).click();await expect(page.locator('#toast')).to_have_text('已保存。')
+ await save_and_refresh(page,'保存深度注入')
  await act(page,'go','chat/'+chat_id);await send(page,'station at night. Depth zero')
  current=await act(page,'cacheEvidence025')
  assert current['assembly']['blocks'][-1]['id']=='深度注入' and current['assembly']['blocks'][-1]['layer']=='D'
  assert model.requests[-1]['messages'][-1]['content'].startswith('SYNTHETIC CARD DEPTH 2.')
  await role_advanced(page,role_id);await page.get_by_label('启用深度注入',exact=True).uncheck()
- await page.get_by_role('button',name='保存深度注入',exact=True).click();await expect(page.locator('#toast')).to_have_text('已保存。')
+ await save_and_refresh(page,'保存深度注入')
  await act(page,'go','chat/'+chat_id);await send(page,'station at night. Disabled depth')
  assert all('SYNTHETIC CARD DEPTH 2.' not in str(m['content']) for m in model.requests[-1]['messages'])
  checks.append('Depth zero is last D block; disabling the card injection removes it from actual requests')
@@ -111,15 +118,14 @@ async def display_depth_ui(server,checks):
  if not await regex.evaluate('(e)=>e.open'):await regex.locator('summary').first.click()
  await regex.get_by_label('正则名称',exact=True).fill('Lina · 无限深度显示')
  await regex.get_by_label('最大深度',exact=True).fill('-1')
- await page.get_by_role('button',name='保存正则',exact=True).click()
- await expect(page.locator('#toast')).to_have_text('已保存。')
+ await save_and_refresh(page,'保存正则')
  role=await act(page,'role');assert role['cardV2']['data']['extensions']['regex_scripts'][0]['maxDepth']==-1
  await act(page,'go','chat/'+chat_id)
  await expect(page.locator('[data-message-id="'+greeting+'"] .lina-panel')).to_have_count(1)
  checks.append('Regex editor saves maxDepth=-1 unlimited; changed settings invalidate previously reused display nodes')
  await role_advanced(page,role_id)
  await page.get_by_label('允许这张卡显示 HTML 面板',exact=True).uncheck()
- await page.get_by_role('button',name='保存兼容设置',exact=True).click();await expect(page.locator('#toast')).to_have_text('已保存。')
+ await save_and_refresh(page,'保存兼容设置')
  await act(page,'go','chat/'+chat_id);await expect(page.locator('#chatContent .lina-panel')).to_have_count(0)
  stored=(await act(page,'cacheEvidence025'))['stored'];assert stored['messages'][0]['content']==first['messages'][0]['content']
  checks.append('HTML panel switch removes live panel formatting while preserving exact stored original')

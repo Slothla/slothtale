@@ -1,0 +1,23 @@
+<style>
+#basicMenu{display:flex;flex-wrap:wrap;gap:.45rem;margin-bottom:1.25rem}
+#basicMenu button{flex:1 0 auto;min-height:42px;padding:.45rem .75rem;font-size:.94em}
+#basicMenu button[aria-pressed=true]{color:var(--accent);border-color:var(--accent);background:var(--active-bg);font-weight:650}
+#wsSettingsPage [data-basic]>.section:last-child,#advancedRouting>.section{border-bottom:0;padding-bottom:0;margin-bottom:0}
+#wsSettingsPage .grid>*{min-width:0}
+#wsSettingsPage .help{overflow-wrap:anywhere}
+#auxCostHint{display:block;color:var(--warn-fg);background:var(--warn-bg);padding:.6rem .8rem;border-radius:.6rem;margin-top:.5rem}
+@media(max-width:600px){
+ #wsSettingsPage .dialog-body{padding:0}
+ #basicMenu button{padding:.35rem .5rem;font-size:.9em}
+}
+#themeGrid [value="auto"] .theme-swatch{clip-path:circle(50%)}
+
+/* 装饰主题保留原有遮罩。 */
+html:not([data-skin]) #wsNavItems button:is([data-path="chats"],[data-path="characters"],[data-path="create"],[data-path="settings"])>span[aria-hidden]{
+ display:block;width:23px;height:23px;margin:.15rem auto .25rem;font-size:0;background:currentColor;mask:var(--st-ico) center/contain no-repeat
+}
+html:not([data-skin]) #wsNavItems [data-path="chats"]>span[aria-hidden]{--st-ico:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='1.8' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M21.5 11.25c0 4.7-4.25 8.5-9.5 8.5a11 11 0 0 1-4.1-.78L3 21l1.37-4.74A7.9 7.9 0 0 1 2.5 11.25c0-4.7 4.25-8.5 9.5-8.5s9.5 3.8 9.5 8.5Z M8 10h8 M8 13.5h5'/%3E%3C/svg%3E")}
+html:not([data-skin]) #wsNavItems [data-path="characters"]>span[aria-hidden]{--st-ico:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='1.8' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M16.25 7a4.25 4.25 0 1 1-8.5 0 4.25 4.25 0 1 1 8.5 0Z M4 21v-1a6 6 0 0 1 6-6h4a6 6 0 0 1 6 6v1'/%3E%3C/svg%3E")}
+html:not([data-skin]) #wsNavItems [data-path="create"]>span[aria-hidden]{--st-ico:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='1.8' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M12 3.5v17 M3.5 12h17'/%3E%3C/svg%3E")}
+html:not([data-skin]) #wsNavItems [data-path="settings"]>span[aria-hidden]{--st-ico:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='1.8' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M10 2h4l.55 2.55 1.8.75 2.2-1.42 2.57 2.57-1.42 2.2.75 1.8L23 11v3l-2.55.55-.75 1.8 1.42 2.2-2.57 2.57-2.2-1.42-1.8.75L14 23h-4l-.55-2.55-1.8-.75-2.2 1.42-2.57-2.57 1.42-2.2-.75-1.8L1 14v-3l2.55-.55.75-1.8-1.42-2.2 2.57-2.57 2.2 1.42 1.8-.75Z M15.6 12.5a3.6 3.6 0 1 1-7.2 0 3.6 3.6 0 1 1 7.2 0Z'/%3E%3C/svg%3E")}
+</style>

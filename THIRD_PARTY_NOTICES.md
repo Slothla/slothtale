@@ -7,6 +7,7 @@
 | PDF.js | 6.5.438 | 附件 PDF 阅读和文本提取 | Apache-2.0 · licenses/PDFjs-LICENSE.txt；页面内保留嵌入声明 |
 | Lucide | 快照未记录发行版本 | 界面图标 | ISC · licenses/Lucide-Feather.txt |
 | Feather | 快照未记录发行版本 | Lucide 中的衍生图标 | MIT · licenses/Lucide-Feather.txt |
+| [chat-demo](https://github.com/deepseek-ai/chat-demo/tree/cdf9617c5f265d58e0e1805635b2c10a3d41284d) | cdf9617 | 深海蓝主题样式参考 deepseek-ai/chat-demo（MIT） | Copyright (c) 2026 DeepSeek · licenses/chat-demo.txt |
 | jQuery | 3.7.1 | 独立插件兼容环境 | MIT · licenses/jquery.txt |
 | Lodash | 4.18.1 | 独立插件工具库 | MIT · licenses/lodash.txt |
 | jose | 6.2.18（站点锁文件） | 自部署 Worker 身份令牌验证，由 npm ci 安装 | MIT · licenses/jose.txt（取自 npm 包 jose@6.2.18 的 LICENSE.md） |
@@ -16,3 +17,5 @@
 随包分发的第三方组件，许可证完整原文都在 `licenses/` 目录。有两项不随包分发，所以 `licenses/` 里没有对应正文：Wrangler 由使用者自己用 npm 安装，许可原文在它的依赖包里；Open-Meteo 是在线数据服务，本项目不分发它的任何代码或数据，只按 CC BY 4.0 的要求署名并给出许可链接。
 
 独立编写的 TavernHelper 兼容代码保留插件目录内的 LICENSE.txt 与 THIRD_PARTY_NOTICES.txt。
+
+联网助手的 DeepSeek 请求和结果解析参考了 [deepseek-ai/chat-demo](https://github.com/deepseek-ai/chat-demo) 的 `src/services/api/client.ts`、`types.ts` 与 `parseEvent.ts`（服务端工具、内容块、引用和用量字段）。Copyright (c) 2026 DeepSeek，[MIT 许可原文](https://github.com/deepseek-ai/chat-demo/blob/main/LICENSE)。未捆绑该客户端代码。

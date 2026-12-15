@@ -43,12 +43,12 @@ async function pushCompanionRoleFields(id,fields,stamp){
   }
  });
 }
-async function pullCompanionRoleFields(){
+async function pullCompanionRoleFields(cards){
  const account=cloudAccountV029();
  const linked=[...mzCards].filter(([,link])=>link.remoteId&&link.visibility==='private');
  if(!linked.length)return;
  const scopes=new Map(linked.map(([id,link])=>[id,cardScopeV035(link.remoteId)]));
- const rows=new Map((await syncAdapterV030().list('cards')).rows.map(row=>[row.id,row]));
+ const rows=cards||new Map((await syncAdapterV030().list('cards')).rows.map(row=>[row.id,row]));
  for(const [id,link] of linked){
   if(await cardChannelBlockedV035(id,link.remoteId))continue;
   const row=rows.get(link.remoteId);

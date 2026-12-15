@@ -19,6 +19,7 @@ function showModelRegionV0291(parent,model,profile){
  const renderSetupV0291=renderSetup;
  renderSetup=function(...args){
   const result=renderSetupV0291.apply(this,args);
+  if(setupStep===1&&$('setupModel'))bindModelList($('setupModel'));
   if(setupStep===1){const model=$('setupModel'),body=$('setupBody');if(model)model.addEventListener('input',()=>showModelRegionV0291(body,model.value,profile()));showModelRegionV0291(body,model?.value,profile());}
   return result;
  };

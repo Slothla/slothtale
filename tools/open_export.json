@@ -32,6 +32,12 @@
       "transform": "project"
     },
     {
+      "source": "src/shell/skin_boot.html",
+      "target": "src/shell/skin_boot.html",
+      "reason": "客户端源码片段",
+      "transform": "project"
+    },
+    {
       "source": "src/shell/00010_style_00.html",
       "target": "src/shell/00010_style_00.html",
       "reason": "客户端或站点 Worker 的源码；去除维护者专用分支",
@@ -242,6 +248,66 @@
       "transform": "project"
     },
     {
+      "source": "src/shell/style_create_page.html",
+      "target": "src/shell/style_create_page.html",
+      "reason": "客户端源码片段",
+      "transform": "project"
+    },
+    {
+      "source": "src/shell/style_skins.html",
+      "target": "src/shell/style_skins.html",
+      "reason": "客户端源码片段",
+      "transform": "project"
+    },
+    {
+      "source": "src/shell/style_role_cards.html",
+      "target": "src/shell/style_role_cards.html",
+      "reason": "客户端源码片段",
+      "transform": "project"
+    },
+    {
+      "source": "src/shell/style_model_list.html",
+      "target": "src/shell/style_model_list.html",
+      "reason": "客户端源码片段",
+      "transform": "project"
+    },
+    {
+      "source": "src/shell/style_theme_picker.html",
+      "target": "src/shell/style_theme_picker.html",
+      "reason": "客户端源码片段",
+      "transform": "project"
+    },
+    {
+      "source": "src/shell/style_quick_actions.html",
+      "target": "src/shell/style_quick_actions.html",
+      "reason": "客户端源码片段",
+      "transform": "project"
+    },
+    {
+      "source": "src/shell/style_settings_nav.html",
+      "target": "src/shell/style_settings_nav.html",
+      "reason": "客户端源码片段",
+      "transform": "project"
+    },
+    {
+      "source": "src/shell/style_deepsea.html",
+      "target": "src/shell/style_deepsea.html",
+      "reason": "客户端源码片段",
+      "transform": "project"
+    },
+    {
+      "source": "src/shell/style_deepsea_chat.html",
+      "target": "src/shell/style_deepsea_chat.html",
+      "reason": "客户端源码片段",
+      "transform": "project"
+    },
+    {
+      "source": "src/content/theme_import.js",
+      "target": "src/content/theme_import.js",
+      "reason": "客户端源码片段",
+      "transform": "project"
+    },
+    {
       "source": "src/data/00898_built_in_card.html",
       "target": "src/data/00898_built_in_card.html",
       "reason": "客户端或站点 Worker 的源码；去除维护者专用分支",
@@ -424,6 +490,12 @@
     {
       "source": "src/app/04000_settings_archive_and_models.js",
       "target": "src/app/04000_settings_archive_and_models.js",
+      "reason": "客户端或站点 Worker 的源码；去除维护者专用分支",
+      "transform": "project"
+    },
+    {
+      "source": "src/providers/model_list.js",
+      "target": "src/providers/model_list.js",
       "reason": "客户端或站点 Worker 的源码；去除维护者专用分支",
       "transform": "project"
     },
@@ -2033,6 +2105,16 @@
       "reason": "公开测试的运行时依赖"
     },
     {
+      "source": "dev/regression/tests/fixtures/claude/conversations.json",
+      "target": "dev/regression/tests/fixtures/claude/conversations.json",
+      "reason": "Claude 导入的 Lina 合成对话"
+    },
+    {
+      "source": "dev/regression/tests/claude-chat-import.test.cjs",
+      "target": "dev/regression/tests/claude-chat-import.test.cjs",
+      "reason": "验证当前构建的 Claude ZIP 和 JSON 导入"
+    },
+    {
       "source": "dev/regression/tests/fixtures/not_od.txt",
       "target": "dev/regression/测试卡/Lina_cases/not_od.txt",
       "reason": "Lina 合成输入，原始字节不变"
@@ -2078,7 +2160,7 @@
       "target": "dev/regression/tests/browser_common.py",
       "reason": "公开测试输入适配；保留用例断言及合成资料",
       "upstream": "dev/regression/tests/browser_common.py",
-      "upstream_sha256": "55611b1a0bbb3ccfdeb6dca18e2cb8fd78367e44a95a294cf66cb100f0fa1240"
+      "upstream_sha256": "eb09cec1932e7a8f66f82aba43e8a5c1933d3a34e7b7429c52efb03dd3378970"
     },
     {
       "source": "dev/regression/tests/browser_t2.py",
@@ -2105,7 +2187,7 @@
       "target": "dev/regression/tests/browser_v014.py",
       "reason": "浏览器套件及其实际引用的辅助函数",
       "upstream": "dev/regression/tests/browser_v014.py",
-      "upstream_sha256": "98a4ed274e2b9233a963812cd97a9a02c52c4a67139b7a1f92e95634bb54cff4"
+      "upstream_sha256": "cd4626d591af8741dc9b515c8f6948e972d587a81003a7d7a4fda849fbe72374"
     },
     {
       "source": "dev/regression/tests/browser_v0141.py",
@@ -2122,7 +2204,7 @@
       "target": "dev/regression/tests/browser_v016.py",
       "reason": "浏览器套件及其实际引用的辅助函数",
       "upstream": "dev/regression/tests/browser_v016.py",
-      "upstream_sha256": "e269e15f623bc2fe09a9c17f57834299fcdd7d9832db128097648cd3d35a9efd"
+      "upstream_sha256": "b1490cc60fbbaa04852555b4517761f150e5d29cb86aa73539f627e136dfc0b6"
     },
     {
       "source": "packaging/open/dev/regression/tests/browser_actors.py",
@@ -2232,7 +2314,7 @@
       "target": "dev/regression/tests/browser_v026_plugins.py",
       "reason": "浏览器套件及其实际引用的辅助函数",
       "upstream": "dev/regression/tests/browser_v026_plugins.py",
-      "upstream_sha256": "47270e417fd15d9cbd882f005255befaf1d3f2165f708b0223d121996dc6f3ae"
+      "upstream_sha256": "4ba246bfc536756a012f7f516a31ae5f93afce30a96752d2d2f9be279c718e2e"
     },
     {
       "source": "dev/regression/tests/browser_v027_card.py",
@@ -2300,6 +2382,11 @@
       "reason": "浏览器套件及其实际引用的辅助函数"
     },
     {
+      "source": "dev/regression/tests/browser_v029_model_list.py",
+      "target": "dev/regression/tests/browser_v029_model_list.py",
+      "reason": "浏览器套件及其实际引用的辅助函数"
+    },
+    {
       "source": "dev/regression/tests/browser_v029_ui.py",
       "target": "dev/regression/tests/browser_v029_ui.py",
       "reason": "浏览器套件及其实际引用的辅助函数"
@@ -2352,7 +2439,7 @@
       "target": "dev/regression/tests/browser_v030_o5_refusal_ask.py",
       "reason": "公开测试输入适配；保留用例断言及合成资料",
       "upstream": "dev/regression/tests/browser_v030_o5_refusal_ask.py",
-      "upstream_sha256": "65bd9468bb5da2344a8b64406b2c456a02b1bdb178dcbe601c1e65d2c24dc1de"
+      "upstream_sha256": "af5a465d758c976f1d88f86a52e11ada8f3186ebf2bceb51ddaf41247e87b0d1"
     },
     {
       "source": "packaging/open/dev/regression/tests/browser_v030_o1_builtin.py",
@@ -2481,6 +2568,11 @@
     {
       "source": "packaging/open/licenses/jose.txt",
       "target": "licenses/jose.txt",
+      "reason": "公开树专用构建、校验、使用说明或授权文件"
+    },
+    {
+      "source": "packaging/open/licenses/chat-demo.txt",
+      "target": "licenses/chat-demo.txt",
       "reason": "公开树专用构建、校验、使用说明或授权文件"
     },
     {

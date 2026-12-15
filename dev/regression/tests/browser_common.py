@@ -225,10 +225,13 @@ async def fixture_import_with_cache_v029(page, operation):
         await asyncio.gather(visible, imported, return_exceptions=True)
 
 async def open_history_import(page):
-    modern=at_least(await page.title(),'v0.23.0')
+    title=await page.title()
+    modern=at_least(title,'v0.23.0')
     # Stage 3.5a renamed the platform to "OD"; historical reference pages still show the old label.
     label=re.compile(r'^从 ChatGPT . DeepSeek . (?:Our' + r'Dream|OD) 导入聊天记录$') if modern else '导入以前的聊天'
-    await page.get_by_role('button',name=label,exact=not modern).click()
+    if version_of(title)==CURRENT_VERSION:
+        label='从 ChatGPT / Claude / DeepSeek / OD 导入聊天记录'
+    await page.get_by_role('button',name=label,exact=isinstance(label,str)).click()
     if modern:
         await page.locator('#importChatDialog[open]').wait_for()
         await page.wait_for_function('!window.v016?.busy?.()')

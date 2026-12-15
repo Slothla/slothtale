@@ -212,7 +212,7 @@ async function runImport(resume=false){if(!idle())return;if(!keyFor())throw appE
  finally{loading=false;activeRequest=null;$('icStop').hidden=true;updateButtons()}}
 function renderImportReview(job){const d=job.draft;$('icName').value=d.character_name||job.title;$('icDef').value=d.character_definition;$('icScenario').value=d.scenario;$('icMemory').value=d.plot_memory;$('icUncertain').value=d.uncertain;$('icSupplement').value=job.canon||'';$('icLore').replaceChildren();for(const item of d.lore)$('icLore').append(loreEditor({id:uid(),title:item.title,keys:item.keywords,content:item.content,constant:item.constant,enabled:true,priority:item.constant?10:0},null,null,true));$('icTailInfo').textContent=`最近 ${job.tailRounds} 轮原文（${job.tail.length} 条消息）会直接放进新对话，可以无缝接着聊。`;$('icReviewFiles').hidden=!job.files?.length;renderImportVoice($('icReview'),job);renderImportMemoryReminder($('icReview'),job.source==='gpt');renderGPTReviewImagesV022($('icReview'),job);icShow('icReview')}
 async function applyImport(){if(!idle())return;const job=await db.getMeta('importJob');if(!job?.done)throw appError('整理还没有完成。');const name=$('icName').value.trim();if(!name)throw fieldError('请给角色起个名字。','icName');const def=$('icDef').value;if(!def.trim())throw fieldError('角色设定是空的。请至少写几句角色是谁；也可以补充原始设定文件后重新整理。','icDef');const lore=[...$('icLore').querySelectorAll('.lore-entry')].map(r=>r.readDraft()).filter(x=>x.content.trim());
- const supplement=$('icSupplement').value.trim(),srcName=job.source==='od'?'OD':job.source==='gpt'?'ChatGPT':'DeepSeek';if(!(await siteConfirm(`将新建角色「${name}」和一段对话：\n· 角色设定、剧情记忆、${lore.length} 条资料库${supplement?'\n· 你提供的补充设定（原样保存）':''}\n· 最近 ${job.tail.length} 条聊天原文\n“待确认”一栏不会写入。继续吗？`)))return;await flushEdits();
+ const supplement=$('icSupplement').value.trim(),srcName=job.source==='od'?'OD':job.source==='gpt'?'ChatGPT':job.source==='claude'?'Claude':'DeepSeek';if(!(await siteConfirm(`将新建角色「${name}」和一段对话：\n· 角色设定、剧情记忆、${lore.length} 条资料库${supplement?'\n· 你提供的补充设定（原样保存）':''}\n· 最近 ${job.tail.length} 条聊天原文\n“待确认”一栏不会写入。继续吗？`)))return;await flushEdits();
  const cardV2={spec:'chara_card_v2',spec_version:'2.0',data:{name,description:def,personality:'',scenario:$('icScenario').value,first_mes:'',mes_example:'',creator_notes:`从 ${srcName} 导入：${job.title}`,system_prompt:'',post_history_instructions:'',alternate_greetings:[],tags:['imported'],creator:'',character_version:'',extensions:{}}};
  const character={id:uid(),name,displayName:name,builtIn:false,cardV2,avatar:'',intro:`从 ${srcName} 导入的对话：${job.title}`,supplement,lore,createdAt:iso()};
  const chat={id:uid(),characterId:character.id,title:job.title.slice(0,40),language:state.settings.greetingChoice,createdAt:iso(),updatedAt:iso(),memo:$('icMemory').value,memory:freshMemory(),messages:job.tail.map(m=>({id:uid(),role:m.role,content:m.content,createdAt:timelineTime(m.createdAt)===null?iso():new Date(m.createdAt).toISOString(),...(m.attachments?.length?{attachments:clone(m.attachments)}:{})}))};
@@ -221,26 +221,39 @@ async function applyImport(){if(!idle())return;const job=await db.getMeta('impor
  stableCardData(chat,character);
  const chapters=importedChapters(job,source);if(chapters.length)chat.chapters=chapters;
  await db.applyImportedDraft({character,chat,source});await db.setMeta('importJob',null);await reloadCharacters();$('importChatDialog').close();await selectChat(chat.id);showToast(`已创建角色「${name}」，可以接着聊了。设定和资料库可以在“设置 → 当前角色”里继续修改。`)}
-async function discardImport(){if(!(await siteConfirm('放弃这次导入？已经整理的结果会删除，原来的 DeepSeek 导出文件不受影响。')))return;await db.setMeta('importJob',null);$('icResume').hidden=true;showToast('已放弃这次导入。')}
+async function discardImport(){if(!(await siteConfirm('放弃这次导入？已经整理的结果会删除，原来的导出文件不受影响。')))return;await db.setMeta('importJob',null);$('icResume').hidden=true;showToast('已放弃这次导入。')}
 function bindImport(){$('importChatBtn').onclick=()=>runUI(openImportChat);$('homeImportBtn').onclick=()=>runUI(openImportChat);$('icPickBtn').onclick=()=>$('icFile').click();$('icFile').onchange=e=>{const files=[...e.target.files];e.target.value='';runUI(()=>loadExportSelection(files)).catch(()=>{})};$('icBack').onclick=()=>icShow('icPick');$('icBack2').onclick=()=>icShow('icSessions');$('icCanon').oninput=()=>renderImportExtra();$('icAddExtra').onclick=()=>$('icExtraFiles').click();$('icExtraFiles').onchange=e=>{const fs=[...e.target.files];e.target.value='';runUI(()=>addImportExtra(fs))};$('icClearExtra').onclick=()=>{importState.extra=[];renderImportExtra()};$('icRun').onclick=()=>{const resume=$('icRun').dataset.resume==='1';runUI(()=>runImport(resume))};$('icStop').onclick=()=>activeRequest?.abort();$('icResumeGo').onclick=()=>{$('icRun').dataset.resume='1';runUI(resumeExportImport)};$('icResumeDrop').onclick=()=>runUI(discardImport);$('icApply').onclick=()=>runUI(applyImport);$('icFile').addEventListener('click',()=>{$('icRun').dataset.resume=''});
  $('icClose').onclick=()=>{if(loading){showToast('正在整理，请先点“停止”。');return}$('importChatDialog').close()};$('importChatDialog').addEventListener('cancel',e=>{if(loading){e.preventDefault();showToast('正在整理，请先点“停止”。')}});
  for(const b of $('backupPresetGroup').querySelectorAll('button'))b.onclick=()=>runUI(()=>setBackupPreset(b.dataset.v));$('pickBackupFile').onclick=()=>runUI(pickBackupFile);$('unpickBackupFile').onclick=()=>runUI(unpickBackupFile);$('backupNow').onclick=()=>runUI(backupNow);$('backupInterval').addEventListener('change',()=>{state.settings.backupPreset='custom';setTimeout(()=>{persistSettings().catch(()=>{});renderBackupPrefs()},0)})}
 
 function appearance(){try{return JSON.parse(localStorage.getItem('mizuki_ui_appearance')||'{}')}catch(e){return {}}}
-function applyAppearance(a){const r=document.documentElement;if(a.theme==='light'||a.theme==='dark')r.dataset.theme=a.theme;else delete r.dataset.theme;if(['s','l','xl'].includes(a.fs))r.dataset.fs=a.fs;else delete r.dataset.fs}
+function applyAppearance(a){
+ const r=document.documentElement;
+ const theme=slothApplySkin(a.skin)||a.theme;
+ if(theme==='light'||theme==='dark')r.dataset.theme=theme;else delete r.dataset.theme;
+ if(['s','l','xl'].includes(a.fs))r.dataset.fs=a.fs;else delete r.dataset.fs;
+}
 function bindAppearance(defaultTheme){
  const a=appearance();
- const theme=['auto','light','dark'].includes(a?.theme)?a.theme:defaultTheme;
- $('uiTheme').value=theme;$('uiFontSize').value=a?.fs||'m';
- applyAppearance({theme,fs:$('uiFontSize').value});
- const save=()=>{
-  const next={theme:$('uiTheme').value,fs:$('uiFontSize').value};applyAppearance(next);
+ const skinTheme=slothSkinTheme(a?.skin);
+ const theme=skinTheme||(['auto','light','dark'].includes(a?.theme)?a.theme:defaultTheme);
+ const select=$('uiTheme');
+ $('uiFontSize').value=a?.fs||'m';
+ applyAppearance({theme,skin:a?.skin,fs:$('uiFontSize').value});
+ const save=choice=>{
+  select.value=choice;
+  const base=slothSkinTheme(choice);
+  const next={theme:base||choice,fs:$('uiFontSize').value};
+  if(base)next.skin=choice;
+  applyAppearance(next);
+  markThemeSelection();
   try{localStorage.setItem('mizuki_ui_appearance',JSON.stringify(next));}catch{showToast('这个浏览器不允许保存外观偏好，本次打开仍然有效。');}
  };
  if(!a?.theme&&defaultTheme==='dark'){
   try{localStorage.setItem('mizuki_ui_appearance',JSON.stringify({...a,theme}));}catch{}
  }
- $('uiTheme').onchange=save;$('uiFontSize').onchange=save;
+ bindThemePicker(save,skinTheme?a.skin:theme);
+ select.onchange=$('uiFontSize').onchange=()=>save(select.value);
 }
 function bind(defaultTheme){
  bindAppearance(defaultTheme);bindImport();bindV08();bindAttachments();bindPhoto();
@@ -253,6 +266,9 @@ function bind(defaultTheme){
   runUI(()=>convertAutoTurn(replyId,text));
  };
  bindWebHelperSettings();
+ $('apiKey').addEventListener('input',()=>invalidateModelList(profile()));
+ for(const id of ['model','customModel','auxModel','webHelperCustom','trackerModel','worldModel','rerollModelId'])bindModelList($(id));
+ $('thinkingQuick').onclick=()=>runUI(toggleThinkingQuick);
  $('webQuick').onclick=()=>runUI(toggleWebQuick);
  $('webSearchAuto').onchange=e=>runUI(async()=>{state.settings.webSearchAuto=e.target.checked;await persistSettings();});
  $('cacheBreakdownOpen').onclick=showCacheBreakdown;
@@ -360,6 +376,12 @@ function writeLockTakenV0301(){
  $('blockingTakeover').hidden=true;writeLockDetailV0301();
 }
 async function start(){
+ if(location.protocol==='http:'&&!['127.0.0.1','localhost','[::1]'].includes(location.hostname)&&!location.hostname.endsWith('.localhost')&&!location.hostname.endsWith('.test')){
+  const target=new URL(location.href);
+  target.protocol='https:';
+  location.replace(target.href);
+  return;
+ }
  if(location.protocol==='file:'){showBlock('请从启动器打开','你打开的是 HTML 文件，和原来的聊天地址不是同一个存储空间。请关闭此页，从解压文件夹里的启动器打开：Windows 双击 Start_Windows.bat；macOS 双击 Start_macOS.command；Linux 运行 start_linux.sh。然后用下面的地址进入。');return}
  if(location.protocol!=='https:'&&location.origin!=='http://127.0.0.1:18771'){showBlock('请使用固定的本地地址','为了读到原来的记录，请用 http://127.0.0.1:18771/ 打开；localhost、其他端口和其他浏览器各有独立数据。');return}
  if(!navigator.locks){showBlock('请用较新的 Edge 或 Chrome 打开','这个浏览器缺少防止多窗口同时写入的功能。请用新版 Edge 或 Chrome 打开固定地址（Windows 自带 Edge）。原数据不会改动。');return}

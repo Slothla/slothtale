@@ -13,6 +13,8 @@ from browser_v026_support import V026BrowserSession,init_v026
 BRIDGE=SEED_BRIDGE+r'''
 Object.assign(v016,{
  frames026:()=>[...scriptFramesV026.values()].map(r=>({key:r.key,messageId:r.messageId,state:r.sandbox?.getState().state})),
+ disabled026:()=>state.settings.disableCardScriptsV026 && !pendingWrites && !scriptReconcileQueuedV026,
+ savedDisable026:async()=>(await db.getSettings()).disableCardScriptsV026,
  idle026:()=>!loading&&!operationBusy&&!scriptGenerationBusyV026,
  logs026:()=>scriptLogsV026.get(currentCharacter?.id)||[],
  batch026:async n=>{
@@ -120,6 +122,7 @@ async def main():
 
    frame=frames[-1]
    await frame.evaluate('Mizuki.setHeight(9000)')
+   await page.wait_for_function('''()=>[...document.querySelectorAll('.script-message-v026 iframe')].some(f=>parseFloat(f.style.height)===8000)''')
    heights=await page.locator('.script-message-v026 iframe').evaluate_all('(xs)=>xs.map(x=>parseFloat(x.style.height))')
    assert max(heights)<=8000 and 8000 in heights  # v0.28.4: cap raised from 1600 to avoid double scrollbars
    await frame.evaluate('Mizuki.setHeight(240)')
@@ -145,7 +148,7 @@ async def main():
    assert first[0]==second[0]
    checks.append('One-shot script injection appears only at D tail of next real HTTP request; next turn removes it and stable prefix is unchanged')
 
-   frames=await running_frames(page);frame=frames[-1]
+   frames=await wait_frames(page,3);frame=frames[-1]
    message=(await act(page,'chat'))['messages'][-1]
    await permission_call(page,frame,f"Mizuki.editMessage({json.dumps(message['id'])},'Lina 的合成编辑回复。')",'以后都允许')
    assert (await act(page,'permissions026'))['p']['editHistory']
@@ -161,7 +164,11 @@ async def main():
    await act(page,'renderSettings026');await act(page,'emergency026')
    await page.wait_for_function('v016.frames026().length===0')
    await act(page,'go','settings');await act(page,'go','chat/'+chat_id)
-   await page.wait_for_timeout(700);assert not await act(page,'frames026')
+   await page.wait_for_function('''id=>v016.idle026() && v016.chat()?.id===id &&
+    document.getElementById('app').dataset.wsPage==='chat' &&
+    document.querySelectorAll('#chatContent .script-static-v026').length>=5 && v016.disabled026()''',arg=chat_id)
+   assert await act(page,'savedDisable026') is True
+   assert not await act(page,'frames026')
    checks.append('Actual global disable handler destroys live frames and prevents recreation after chat navigation')
    await act(page,'renderSettings026');await act(page,'emergency026',False)
    await act(page,'companion026');assert (await act(page,'permissions026'))['mode']=='deny';await expect(page.locator('#scriptBannerV026')).to_have_count(0)

@@ -39,6 +39,7 @@ async def settings(page,mode,providers,metadata=True):
     await open_settings(page)
     advanced=page.locator('#advancedSettings')
     if not await advanced.evaluate('(e)=>e.open'):await advanced.locator(':scope > summary').click()
+    await page.select_option('#advancedGroup','routing')
     await page.locator('#routingMetadataV029').set_checked(metadata)
     await page.locator('#routingModeV029').select_option(mode)
     if mode!='none':await page.locator('#routingProvidersV029').fill(providers)
@@ -63,6 +64,8 @@ async def main():
             await expect(explicit).not_to_be_checked()
             await expect(longer).to_be_hidden()
             await explicit.check();await longer.check()
+            # The first save leaves the same status in place. Require a fresh acknowledgement.
+            await page.locator('#routingSavedV029').evaluate("status => { status.textContent = '' }")
             await page.locator('#routingSettingsV029 button').click()
             await expect(page.locator('#routingSavedV029')).to_contain_text('已保存')
             await close_dialogs(page);await open_settings(page)

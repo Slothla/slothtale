@@ -143,7 +143,11 @@ async def native_attack(frame, url):
 
 
 async def security_supported():
-    async with V026BrowserSession(port=0, handler=SecurityHandler) as server:
+    # Chromium's SubframeProcessShutdownDelay experiment can retain detached
+    # renderers for 10 s for reuse. Pin the non-experimental reuse policy in
+    # this profile only. Keep the Stop button, CPU and PID checks unchanged.
+    async with V026BrowserSession(port=0, handler=SecurityHandler,
+            extra_args=['--disable-features=SubframeProcessShutdownDelay']) as server:
         EVIDENCE['enhanced_profile'] = {'browser': server.browser.version, 'args': server.args}
         page = await page_for(server)
         frame = await make(page)

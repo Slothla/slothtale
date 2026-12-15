@@ -222,8 +222,11 @@ async function mzPass() {
       failed ||= error;
     }
   }
-  try{await pullCompanionRoleFields();}catch(error){failed??=error;}
-  try{await syncLinkedAppearancesV027();}catch(error){failed??=error;}
+  try{
+    const cards=[...mzCards.values()].some(link=>link.remoteId)?await ownedAppearanceDirectoryV027():null;
+    try{await pullCompanionRoleFields(cards);}catch(error){failed??=error;}
+    await syncLinkedAppearancesV027(cards);
+  }catch(error){failed??=error;}
   try{await mzCompanionPass();}catch(error){failed??=error;}
   if (failed) throw failed;
   // An edit during a slow request or a branch created by a 409 needs

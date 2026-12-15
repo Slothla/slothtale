@@ -25,15 +25,24 @@ window.wsTest={
 };
 """
 
+async def idle(page):
+    # wsShell and the version store can change before runUI releases the page.
+    await page.wait_for_function('!wsTest.busy() && !document.getElementById("mzChoice")?.open')
+
 async def nav(page,key):
+    await idle(page)
     if not await page.locator('#wsNav').is_visible():
         await page.click('#wsChatBack')
+        await idle(page)
     await page.click(f'#wsNavItems [data-path="{key}"]')
     await page.wait_for_function("key=>document.getElementById('app').dataset.wsPage===key",arg=key)
+    await idle(page)
 
 async def open_profile(page):
+    await idle(page)
     await page.click('#chooseCharacter')
     await page.wait_for_function("document.getElementById('app').dataset.wsPage==='character'")
+    await idle(page)
 
 async def main():
     checks=[]
@@ -72,12 +81,13 @@ async def main():
             await ed.fill('DRAFT SHOULDN’T SAVE')
             reject[0]=True
             await page.get_by_role('button',name='概览',exact=True).click()
-            await page.wait_for_function("!document.getElementById('mzChoice')?.open")
+            await idle(page)
             assert await ed.input_value()=='DRAFT SHOULDN’T SAVE'
             reject[0]=False
             await ed.fill(original+'\nNEW-ED-TEST')
             await page.get_by_role('button',name='保存角色卡').click()
-            await page.wait_for_function("async id=>(await wsTest.versions(id)).length===2",arg=role['id'])
+            await idle(page)
+            assert len(await page.evaluate('id=>wsTest.versions(id)',role['id']))==2
             await page.get_by_role('button',name='概览',exact=True).click()
             await page.locator('.ws-subrow .ws-row-main').first.click()
             await send(page,'编辑后验证')
@@ -85,9 +95,8 @@ async def main():
             await open_profile(page);await page.get_by_role('button',name='版本历史',exact=True).click()
             await page.get_by_text('第 1 版 · 初次导入',exact=False).click()
             await page.get_by_role('button',name='恢复到这个版本').click()
-            await page.wait_for_function("async id=>(await wsTest.versions(id)).length===3",arg=role['id'])
-            await page.wait_for_function("!document.getElementById('mzChoice')?.open")
-            await page.wait_for_function('() => !wsTest.busy()')
+            await idle(page)
+            assert len(await page.evaluate('id=>wsTest.versions(id)',role['id']))==3
             await page.get_by_role('button',name='概览',exact=True).click()
             await page.locator('.ws-subrow .ws-row-main').first.click()
             await send(page,'恢复后验证')
@@ -115,6 +124,7 @@ async def main():
                 assert (await page.evaluate('id=>wsTest.versions(id)',role['id']))[-1]['note']=='v0.5b'
                 await page.get_by_role('button',name='完成',exact=True).click()
                 await page.locator('.ws-subrow .ws-row-main').first.click()
+                await page.wait_for_function('id=>wsTest.chat()?.id===id && !wsTest.busy()',arg=chat['id'])
                 latest=await page.evaluate('wsTest.chat()')
                 assert latest['id']==chat['id'] and latest['memo']==chat['memo'] and latest['memory']['summary']==chat['memory']['summary']
                 current=await page.evaluate('wsTest.role()')
@@ -130,6 +140,7 @@ async def main():
                     await page.wait_for_function("id=>wsTest.role().id!==id&&!!wsTest.role().copyOfV028",arg=current['id'])
                     assert (await page.evaluate('wsTest.role()'))['name']==current['name']
                     # v0.28 keeps the copy's name (tags tell them apart); rename it here so the later list assertions stay unambiguous.
+                    await idle(page)
                     await page.evaluate("wsTest.renameRole('Lina Hart 副本')")
                 else:
                     await page.wait_for_function("wsTest.role().name.endsWith('（2）')")
@@ -145,7 +156,9 @@ async def main():
                 await page.get_by_role('button',name='角色卡',exact=True).click()
                 field=page.get_by_label('补充性格细节 Additional Personality Details（APD）' if template=='od' else '设定 · description',exact=True)
                 await field.fill('测试定义');await page.get_by_role('button',name='保存角色卡').click()
+                await idle(page)
                 await page.get_by_role('button',name='概览',exact=True).click()
+                await idle(page)
                 await start_role_chat(page);await send(page,'为分组测试保存 Lina 对话')
             checks.append('两种空白模板可编辑、保存并开始对话')
             await nav(page,'characters')

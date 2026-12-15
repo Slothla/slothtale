@@ -186,6 +186,20 @@
       "reason": "使用当前构建、公开片段或独立测试模块"
     },
     {
+      "suite": "claude-chat-import.test.cjs",
+      "file": "dev/regression/tests/claude-chat-import.test.cjs",
+      "kind": "node",
+      "scope": "open",
+      "profiles": [
+        "public",
+        "local"
+      ],
+      "inputs": [
+        "dev/regression/tests/fixtures/claude/conversations.json"
+      ],
+      "reason": "当前构建与 Lina 合成 Claude 导出"
+    },
+    {
       "suite": "import-images-v022.test.cjs",
       "file": "dev/regression/tests/import-images-v022.test.cjs",
       "kind": "node",
@@ -1333,7 +1347,8 @@
         "dev/regression/tests/browser_mock.py",
         "dev/regression/tests/browser_v016.py",
         "dev/regression/tests/browser_v022_images.py",
-        "dev/regression/tests/browser_v023_ui.py"
+        "dev/regression/tests/browser_v023_ui.py",
+        "dev/regression/tests/fixtures/claude/conversations.json"
       ],
       "reason": "当前构建、临时 Chromium 和合成资料",
       "args": []
@@ -1821,6 +1836,26 @@
       "args": [],
       "screenshots": [
         "v029_prompt_regex_assembly_Lina.png"
+      ]
+    },
+    {
+      "suite": "browser_v029_model_list",
+      "file": "dev/regression/tests/browser_v029_model_list.py",
+      "kind": "browser",
+      "scope": "open",
+      "profiles": [
+        "public",
+        "local"
+      ],
+      "inputs": [
+        "dev/regression/tests/browser_common.py",
+        "dev/regression/tests/browser_v029_model_list.py"
+      ],
+      "reason": "当前构建、临时 Chromium 和合成资料",
+      "args": [],
+      "screenshots": [
+        "model_list_390.png",
+        "model_list_desktop.png"
       ]
     },
     {

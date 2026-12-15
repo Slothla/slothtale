@@ -104,6 +104,73 @@ function settingsGroupV028(root,id,label){
  if(!group.dataset.settingBoundV028){group.dataset.settingBoundV028='true';try{const stored=localStorage.getItem('mizuki-settings-group:'+id);group.open=stored===null?id!=='advancedSettings':stored==='1';}catch{group.open=id!=='advancedSettings';}group.addEventListener('toggle',event=>{if(event.target!==group)return;try{localStorage.setItem('mizuki-settings-group:'+id,group.open?'1':'0');}catch{}});}
  return group;
 }
+function selectSettingsPanel(kind,value){
+ const basic=kind==='basic',group=$(basic?'basicSettingsV028':'advancedSettings');
+ const panels=group.querySelectorAll('[data-'+kind+']');
+ if(!Array.from(panels).some(panel=>panel.dataset[kind]===value))value=panels[0].dataset[kind];
+ for(const panel of panels)panel.hidden=panel.dataset[kind]!==value;
+ if(basic){
+  for(const button of $('basicMenu').children)button.setAttribute('aria-pressed',String(button.value===value));
+ }else $('advancedGroup').value=value;
+ try{localStorage.setItem('sloth-settings-panel:'+kind,value)}catch{}
+}
+function revealSetting(id){
+ // 非 OpenRouter 接口没有联网助手，先定位到接口选择。
+ const field=$(id==='webSearchEnabled'&&$('webLookupSetting').hidden?'provider':id);
+ const panel=field.closest('[data-basic],[data-advanced]');
+ if(panel?.dataset.basic)selectSettingsPanel('basic',panel.dataset.basic);
+ if(panel?.dataset.advanced)selectSettingsPanel('advanced',panel.dataset.advanced);
+ for(let node=field.parentElement;node;node=node.parentElement)if(node.tagName==='DETAILS')node.open=true;
+ // 等 runUI 解除控件禁用后再聚焦。
+ requestAnimationFrame(()=>{
+  if(!field.getClientRects().length)return;
+  field.scrollIntoView({block:'center'});
+  field.focus({preventScroll:true});
+ });
+}
+function mountSettingsMenu(body){
+ const menu=wsEl(body,'div');menu.id='basicMenu';menu.setAttribute('role','group');menu.setAttribute('aria-label','基础设置');
+ const habits=$('emptyInput').closest('section');
+ for(const id of ['showReplyUsage','greetingChoice','replyLanguage','streaming','followStream','narrativeStyle','autoMemoryInterval','autoMemoryMaxChars']){
+  habits.append($(id).closest('label'));
+ }
+ const groups=[
+  ['model','对话模型',$('modelConnectionSettings')],
+  ['aux','辅助和生图',$('auxModel').closest('label'),$('specialModelSettings'),$('photoSettings')],
+  ['appearance','外观和主题',$('appearanceSettings')],
+  ['persona','用户人设',$('personaPanel')],
+  ['habits','聊天习惯',habits]
+ ];
+ for(const [key,name,...fields] of groups){
+  const button=wsEl(menu,'button',name);button.type='button';button.value=key;
+  const panel=wsEl(body,'div');panel.dataset.basic=key;panel.id='basicPanel-'+key;panel.append(...fields);
+  button.setAttribute('aria-controls',panel.id);
+  button.onclick=()=>selectSettingsPanel('basic',key);
+ }
+ $('advancedGroup').onchange=e=>selectSettingsPanel('advanced',e.target.value);
+ for(const kind of ['basic','advanced']){
+  let value;
+  try{value=localStorage.getItem('sloth-settings-panel:'+kind)}catch{}
+  selectSettingsPanel(kind,value);
+ }
+ $('customBaseUrl').addEventListener('input',refreshAuxCostHint);
+ $('customBaseUrl').addEventListener('change',refreshAuxCostHint);
+}
+function refreshAuxCostHint(){
+ const hint=$('auxCostHint');
+ let host='';
+ if($('provider').value==='custom'){
+  try{host=new URL($('customBaseUrl').value).hostname.replace(/\.$/,'')}catch{}
+ }
+ const provider=new Map([
+  ['api.openai.com','OpenAI'],['api.anthropic.com','Anthropic'],
+  ['generativelanguage.googleapis.com','Gemini'],['api.x.ai','xAI'],
+  ['api.mistral.ai','Mistral'],['api.moonshot.cn','Kimi'],['api.moonshot.ai','Kimi'],
+  ['open.bigmodel.cn','智谱'],['api.z.ai','智谱']
+ ]).get(host);
+ hint.hidden=!provider;
+ hint.textContent=provider?'当前接口只能用 '+provider+' 系列模型做辅助。留空时跟随聊天模型，辅助请求按所用模型计费。建议选该系列中价格较低的型号。':'';
+}
 function settingsLayoutV028(){
  if(!UI_FEATURES_V028.F)return;
  const root=$('wsSettingsPage')?.querySelector('.dialog-body')||$('settingsDialog')?.querySelector('.dialog-body');if(!root)return;
@@ -124,15 +191,18 @@ function settingsLayoutV028(){
  if(!syncHost.childElementCount)syncHost.hidden=true;
  move(syncHost,sync);move($('tavernHubV027'),compat);
  if(!$('odSettingsV028')){const od=wsEl(body(compat),'section',null,'section');od.id='odSettingsV028';od.hidden=true;wsEl(od,'h3','OD 导入');wsButton(od,'导入 OD 角色卡',()=>wsStartOD());wsEl(od,'p','导入角色原文和追踪器；当前角色的 OD 字段在角色主页编辑。','help');}
- move($('specialModelSettings'),advanced);
-  const connection=$('modelConnectionSettings');
-  for(const field of [$('auxModel')?.closest('label'),$('webLookupSetting')]){
-   if(field&&field.parentElement!==connection)connection.append(field);
-  }
-  const storyWeb=$('webSearchRP')?.closest('label');
-  if(storyWeb&&storyWeb.parentElement!==$('webLookupSetting'))$('webLookupSetting').append(storyWeb);
-  move($('photoSettings'),basic);
- for(const id of ['greetingChoice','replyLanguage','streaming','narrativeStyle','autoMemoryInterval','autoMemoryMaxChars'])move($(id)?.closest('label'),basic);
+ const storyWeb=$('webSearchRP').closest('label');
+ if(storyWeb.parentElement!==$('webLookupSetting'))$('webLookupSetting').append(storyWeb);
+ if(!$('basicMenu'))mountSettingsMenu(body(basic));
+ refreshAuxCostHint();
+ // 这些控件由各自的渲染器创建，重新渲染后仍归入同一组。
+ const prices=$('cachePricesV029');
+ if(prices)$('advancedCost').append(prices);
+ const link=advanced.querySelector('[data-tavern-global-link]');
+ if(link){
+  advanced.querySelector('[data-advanced="lore"]').append(link);
+  link.onclick=()=>{compat.open=true;tavernOpenHubV027();};
+ }
  for(const id of ['htmlSource','hiddenFieldMode','includeHiddenFields'])move($(id)?.closest('label'),compat);
  const interval=$('backupInterval')?.closest('label');
  if(auto&&interval&&!auto.contains(interval))auto.append(interval);

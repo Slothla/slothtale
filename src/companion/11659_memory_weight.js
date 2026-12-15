@@ -14,7 +14,11 @@ function normalizeCompanionArchive(archive) {
  for(const key of ['days','topics','months','hits'])if(!archive[key]||typeof archive[key]!=='object'||Array.isArray(archive[key]))archive[key]={};
  for(const key of ['proposals','migration','open','pins'])if(!Array.isArray(archive[key]))archive[key]=[];
  archive.pins=[...new Set(archive.pins.filter(id=>typeof id==='string'))];
- archive.relationship??=null;archive.status??=null;
+ archive.relationship??=null;archive.userProfile??=null;archive.status??=null;
+ for(const item of archive.open)if(item.status==='open'){
+  item.lastSeen??=item.since;item.shown??=0;
+ }
+ cleanCompanionRepeats(archive);
  archive.settings={...(archive.settings||{}),...companionSettings(archive)};
  for(const key of ['corrections','voice']) {
   if(!archive[key]||typeof archive[key]!=='object'||Array.isArray(archive[key]))archive[key]={};
@@ -57,63 +61,12 @@ function companionOpenPinned(item,archive) {
 function companionShiftDay(date,days){
  return new Date(Date.parse(date+'T12:00Z')+days*86400000).toISOString().slice(0,10);
 }
-// Calendar arithmetic uses civil dates, independent of DST and the machine running finalization.
-const companionRelativeDay=/(大后天|后天|明天|今天|昨天|前天)(?:[（(]?(?:周|星期)[一二三四五六日天1-7][）)]?)?|(?<!每)(下下|下|这|本|上上|上)?(?:周|星期)([一二三四五六日天1-7])/gu;
-function companionWeekDirection(text,index){
- const clause=text.slice(0,index).split(/[，,。！？!?；;\n]/u).at(-1)+text.slice(index).split(/[，,。！？!?；;\n]/u)[0];
- if(/上周|上星期|刚|那天|已经|之前|去了|去过|过了|完了|累瘫|睡昏|加班加到/u.test(clause))return -1;
- if(/约了|约好|要|打算|准备|计划|改到|挪到|推迟到|得去|将会|截止|前(?:交|提交|完成|发给)/u.test(clause))return 1;
- if(/了|过/u.test(clause))return -1;
- return companionPlanActions.test(clause)||/会|回家|上学/u.test(clause)?1:0;
-}
-function companionResolveDays(text,date,anchor,lookup=false){
- if(!date||!text||!Number.isFinite(Date.parse(date+'T12:00Z')))return text;
- // Bind weekdays within this message, never across speakers. Consume annotations
- // together with their date so an inconsistent label cannot create a second date.
- const anchors=new Map();
- const calendar=/(?:(\d{4})[年./-])?(\d{1,2})\s*[月./-]\s*(\d{1,2})(?!\d)\s*[日号]?|(?<!\d)(\d{1,2})\s*号(?=\s*[（(]?(?:周|星期))/u;
- const label=/\s*(?:[（(]?(?:周|星期)([一二三四五六日天1-7])[）)]?)/u;
- const tokens=new RegExp('(?:'+calendar.source+')('+label.source+')?|'+companionRelativeDay.source,'gu');
- const number=d=>Number(d)||'一二三四五六日'.indexOf(d.replace('天','日'))+1;
- const weekday=d=>(new Date(d+'T12:00Z').getUTCDay()+6)%7+1;
- const stamped=d=>d+'（'+companionWeekday(d)+'）';
- if(anchor)anchors.set(weekday(anchor),anchor);
- return text.replace(tokens,(word,year,month,dom,short,annotation,marked,day,week,dow,i)=>{
-  if(month||short){
-   const current=+date.slice(5,7);
-   let m=short?current+(+short<+date.slice(8)?1:0):+month;
-   if(m===13&&short)m=1;
-   const value=(year||+date.slice(0,4)+(m<current?1:0))+'-'+String(m).padStart(2,'0')+'-'+String(short||dom).padStart(2,'0');
-   if(!Number.isFinite(Date.parse(value))||companionShiftDay(value,0)!==value)return word;
-   const actual=weekday(value);
-   anchors.set(actual,value);
-   if(short)return stamped(value);
-   return marked&&number(marked)!==actual?word.slice(0,-annotation.length):word;
-  }
-  let offset={前天:-2,昨天:-1,今天:0,明天:1,后天:2,大后天:3}[day];
-  if(!day){
-   const index=number(dow);
-   offset=index-weekday(date);
-   if(week?.startsWith('下'))offset+=7*week.length;
-   else if(week?.startsWith('上'))offset-=7*week.length;
-   else if(!week){
-    if(anchors.has(index))return stamped(anchors.get(index));
-    const direction=lookup?1:companionWeekDirection(text,i);
-    if(!direction)return word;
-    if(direction*offset<0)offset+=7*direction;
-   }
-  }
-  return stamped(companionShiftDay(date,offset));
- });
-}
-// Shared by daily facts and the aged-summary writer. A week alone is not a civil date.
-function companionAbsoluteDays(text,date,keepVague=false,anchor){
- const expanded=safe(text).replace(/昨晚|今早|今晚|明早|明晚|后晚/gu,word=>
-  ({昨:'昨天',今:'今天',明:'明天',后:'后天'}[word[0]]+(word[1]==='早'?'早上':'晚上')));
- const normalized=date&&Number.isFinite(Date.parse(date+'T12:00Z'))?
-  companionResolveDays(expanded,date,anchor):expanded.replace(companionRelativeDay,'');
- if(keepVague)return normalized;
- return normalized.replace(/(?<!每)(?:这|本|下下?|上上?)?(?:周|星期)末|(?:这|本|下下?|上上?)(?:周|星期)(?![一二三四五六日天1-7])/gu,'');
+// Use the civil day of the conversation, including when finalizing old imports.
+function companionCalendar(date,language){
+ const en=language==='en'&&new Intl.DateTimeFormat('en',{weekday:'long',timeZone:'UTC'});
+ const entry=date=>({date,weekday:en?en.format(new Date(date)):companionWeekday(date)});
+ const first=companionShiftDay(date,-7-(new Date(date+'T12:00Z').getUTCDay()+6)%7);
+ return {today:entry(date),days:Array.from({length:28},(_,i)=>entry(companionShiftDay(first,i)))};
 }
 function companionCalendarNumbers(text){
  const number=s=>{
@@ -126,49 +79,136 @@ function companionCalendarNumbers(text){
  return text.replace(/(\d{1,2}|[一二三四五六七八九十]{1,3})月(\d{1,2}|[一二三四五六七八九十]{1,3})[日号]/gu,
   (_,month,day)=>number(month)+'月'+number(day)+'日');
 }
-function companionVagueAfternoon(text){
- return /(?:周|星期)末下午|(?:下下?|本|这)(?:周|星期)下午/u.test(text);
+function companionTargetDate(value,today,weekday){
+ if(typeof value!=='string'||!/^\d{4}-\d\d-\d\d$/u.test(value)||!Number.isFinite(Date.parse(value))||
+    companionShiftDay(value,0)!==value||value<companionShiftDay(today,-365)||value>companionShiftDay(today,365*5))return '';
+ if(weekday!==undefined&&weekday!==companionWeekday(value)&&
+    weekday!==new Intl.DateTimeFormat('en',{weekday:'long',timeZone:'UTC'}).format(new Date(value)))return '';
+ return value;
 }
-// A date belongs to the event, never to the most recent reminder about it.
-function companionTargetDate(text,since,targetDate) {
- const valid=s=>/^\d{4}-\d\d-\d\d$/.test(s)&&Number.isFinite(Date.parse(s))&&new Date(s).toISOString().slice(0,10)===s;
- const explicit=typeof targetDate==='string'&&valid(targetDate)?targetDate:'';
- if(!valid(since))return explicit;
- // A direct calendar lookup (e.g. the two endpoints of a move) supplies plan intent.
- if(/^(?:周|星期)[一二三四五六日天1-7]$/u.test(text))text=companionResolveDays(text,since,null,true);
- const source=companionCalendarNumbers(companionAbsoluteDays(safe(text),since).normalize('NFKC')).replace(/\s+/gu,'');
- const dates=[];
- let bounded=false,end=0;
- for(const m of source.matchAll(/(?<!\d)(?:(\d{4})[年./-])?(\d{1,2})[月./-](\d{1,2})(?!\d)[日号]?(?:[-—–~至到](\d{1,2})(?![\d月./-])[日号]?)?/gu)){
-  const month=+m[2],day=+(m[4]||m[3]);
-  const year=m[1]||(+since.slice(0,4)+(month<+since.slice(5,7)?1:0));
-  const date=year+'-'+String(month).padStart(2,'0')+'-'+String(day).padStart(2,'0');
-  if(!valid(date))continue;
-  if(m[4]||end&&/^(?:\(周.\))?[-—–~至到]$/u.test(source.slice(end,m.index)))bounded=true;
-  dates.push(date);
-  end=m.index+m[0].length;
+function companionNextRepeat(rule,start){
+ // Skip nonexistent civil dates (including Feb 29), never roll the 31st into the next month.
+ if(!/^\d{4}-\d\d-\d\d$/u.test(start)||!Number.isFinite(Date.parse(start)))return '';
+ if(rule.unit==='day')return start;
+ if(rule.unit==='week')return companionShiftDay(start,(rule.weekday-new Date(start+'T12:00Z').getUTCDay()+7)%7);
+ const y=+start.slice(0,4),m=+start.slice(5,7);
+ for(let i=0;i<=8;i++){
+  const year=rule.unit==='year',date=new Date(Date.UTC(y+(year?i:0),year?rule.month-1:m-1+i,rule.day));
+  if(date.getUTCDate()===rule.day&&date.toISOString().slice(0,10)>=start)return date.toISOString().slice(0,10);
  }
- if(!bounded&&/每(?:天|日|周|星期|月|年)|\bevery\b/iu.test(text))return explicit;
- if(dates.length)return dates.sort().at(-1);
- if(explicit)return explicit;
- return /下午|今晚|今早|今夜/u.test(text)&&
-  !/周|星期|[日号月年]|明天|后天|平时|通常|每天|经常|以后|下次|改天|昨天|前天/u.test(text)?since:'';
+ return '';
 }
+function companionSeriesKey(rule){
+ return JSON.stringify([rule.unit,rule.month,rule.day,rule.weekday,rule.time]);
+}
+function cleanCompanionRepeats(archive){
+ const latest=new Map(),discard=new Set();
+ for(const item of archive.open){
+  if(!item.repeat||!companionInFlight(item)&&item.status!=='lapsed'||item.superseded||item.dateHistory)continue;
+  const key=item.since+companionOpenText(item.text)+companionSeriesKey(item.repeat);
+  const old=latest.get(key);
+  if(!old||old.status!=='lapsed'&&item.status!=='lapsed'){latest.set(key,item);continue;}
+  const [keep,drop]=item.repeat.next>=old.repeat.next?[item,old]:[old,item];
+  latest.set(key,keep);discard.add(drop);
+  const from='open:'+drop.id,to='open:'+keep.id;
+  archive.pins=[...new Set(archive.pins.map(k=>k===from?to:k))];
+  if(archive.hits[from]){
+   if(!archive.hits[to]||archive.hits[to].last<archive.hits[from].last)archive.hits[to]=archive.hits[from];
+   delete archive.hits[from];
+  }
+ }
+ if(discard.size)archive.open=archive.open.filter(o=>!discard.has(o));
+}
+// Model operations carry a calendar rule. The client owns the occurrence date.
+function companionRepeatFields(value){
+ if(!value||typeof value!=='object'||Array.isArray(value))return;
+ const {unit,weekday,month,day,time}=value;
+ if(!['day','week','month','year'].includes(unit))return;
+ const valid=(n,min,max)=>Number.isInteger(n)&&n>=min&&n<=max;
+ if(unit==='week'?!valid(weekday,0,6):weekday!==undefined)return;
+ if(unit==='year'?!valid(month,1,12):month!==undefined)return;
+ if(unit==='year'||unit==='month'){
+  if(!valid(day,1,new Date(Date.UTC(2000,month||1,0)).getUTCDate()))return;
+ }else if(day!==undefined)return;
+ if(time!==undefined&&(typeof time!=='string'||!/^(?:[01]?\d|2[0-3]):[0-5]\d$/u.test(time)))return;
+ return {unit,...(weekday!==undefined?{weekday}:{}),...(month?{month}:{}),...(day?{day}:{}),...(time?{time}:{})};
+}
+const companionVagueHabit=/每(?:天|日|周|月|年|星期)|经常|常常|习惯|总是|\b(?:every|often|usually|weekly|monthly|daily)\b/iu;
 function companionOpenDue(item){
- return item.targetDate&&companionTargetDate('',item.since,item.targetDate)||companionTargetDate(item.text,item.since);
+ return item.repeat?.next||item.targetDate||'';
 }
-function companionOpenLive(item,archive,today) {
+// Old clients see a retired calendar entry. Only awaiting keeps it actionable.
+function companionInFlight(item){return item.status==='open'||!!item.awaiting&&!item.awaiting.rolled;}
+function companionCanAnswer(item,date){
+ return item.since<=date&&(companionInFlight(item)||
+  item.status==='unconfirmed'&&!item.repeat&&item.followedOn===date);
+}
+function companionMention(item,date){
+ if(date<=item.lastSeen)return;
+ item.lastSeen=date;
+ if(item.awaiting)item.awaiting={shown:false};
+}
+function companionFinishOpen(archive,item,status,date){
+ item.status=status;delete item.awaiting;
+ if(status==='unconfirmed')item.followedOn=date;
+ if(!item.repeat||status==='dropped'||status==='open')return;
+ companionAdvanceRepeat(archive,item,date);
+}
+function companionAdvanceRepeat(archive,item,date){
  const due=companionOpenDue(item);
- if(due)return due>=today;
+ const start=due>=date?companionShiftDay(due,1):date;
+ const next=companionNextRepeat(item.repeat,start);
+ if(!next)return;
+ for(const field of ['dueShown','superseded','awaiting','followedOn'])delete item[field];
+ Object.assign(item,{targetDate:next,repeat:{...item.repeat,next},advancedOn:date,status:'open',shown:0});
+}
+function companionGraceDays(archive,today){
+ const days=new Set(archive.dialogDays||[]);
+ for(const day of Object.values(archive.days||{})){
+  if(day.kind==='work'||day.hasDialogue===false)days.delete(day.date);
+  else if(!day.pendingSummary||day.provisional)days.add(day.date);
+ }
+ return [...days].filter(d=>d<today).sort().slice(-3);
+}
+function companionOpenLive(item,archive,today,days){
+ const due=companionOpenDue(item);
+ if(due){
+  if(due>=today||item.remind||companionOpenPinned(item,archive))return true;
+  return (days||companionGraceDays(archive,today)).filter(d=>d>due&&d>(item.lastSeen||item.since)).length<3;
+ }
  if(companionOpenPinned(item,archive))return true;
- const relative=companionPlanTimes.test(item.text)||/每周|每月|每年|星期|周末|下个月|next\b|every\b/iu.test(item.text);
+ const relative=companionPlanTimes.test(item.text)||companionVagueHabit.test(item.text)||/星期|周末|下个月|next\b/iu.test(item.text);
  const limit=item.kind==='work'?5:relative?14:21;
  return companionAge(item.lastSeen||item.since,today)<=limit;
 }
-function expireCompanionOpen(archive,today) {
+function expireCompanionOpen(archive,today){
  let changed=false;
- for(const item of archive.open||[])if(item.status==='open'&&!companionOpenPinned(item,archive)&&!companionOpenLive(item,archive,today)) {
-  item.status='dropped';changed=true;
+ const days=companionGraceDays(archive,today);
+ for(const item of archive.open||[]){
+  if(item.awaiting?.rolled){
+   if(!companionOpenLive(item,archive,today,days)){
+    item.status='lapsed';delete item.awaiting;changed=true;
+   }
+   continue;
+  }
+  if(!companionInFlight(item))continue;
+  const due=companionOpenDue(item);
+  if(due&&due<today){
+   // Advance the series once, even after several missed occurrences.
+   const rollover=item.repeat&&companionNextRepeat(item.repeat,companionShiftDay(due,1));
+   if(!companionOpenLive(item,archive,today,days)){
+    companionFinishOpen(archive,item,'lapsed',today);changed=true;
+   }else if(rollover&&rollover<=today){
+    companionAdvanceRepeat(archive,item,today);
+    changed=true;
+   }else if(!item.awaiting){
+    item.awaiting={shown:false};
+    if(!companionOpenPinned(item,archive))item.status='dropped';
+    changed=true;
+   }
+  }else if(!companionOpenLive(item,archive,today,days)){
+   item.status='dropped';changed=true;
+  }
  }
  return changed;
 }
@@ -176,147 +216,93 @@ function companionOpenText(text) {
  return safe(text).normalize('NFKC').toLowerCase().replace(/[\p{P}\p{Z}\s]/gu,'');
 }
 function companionEventKey(text){
- const plain=companionCalendarNumbers(safe(text).normalize('NFKC')).replace(companionRelativeDay,'')
-  .replace(/(?:\d{4}[年./-])?\d{1,2}[月./-]\d{1,2}[日号]?(?:[-—–~至到]\d{1,2}[日号]?)?/gu,'');
- return companionTopicKey(companionOpenText(plain).replace(/^(?:重新安排|重新预约|改到|改期至|改至|挪到|挪至)/u,''))||companionOpenText(text);
+ return companionTopicKey(companionOpenText(text));
 }
-// Normalize scheduling language while preserving distinct people, places and tasks.
-function companionPlanPlain(text){
- return safe(text).replace(/^(?:(?:跟你说(?:个|件)事儿?|对了|还有|告诉你(?:一声|个事)|就按|想请你帮我个忙)[，,：:—\s]*)+/u,'')
-  .replace(/^公司安排我/u,'我').replace(/^(?:用户|她|他)(?:将于|将|计划于|定于)/u,'我');
+function companionOpenInput(archive,date){
+ return (archive.open||[]).filter(row=>companionCanAnswer(row,date)&&companionOpenLive(row,archive,date))
+  .map(item=>({id:item.id,text:item.text,kind:item.kind,...(companionOpenDue(item)||item.targetDate===null?{targetDate:companionOpenDue(item)||null}:{}),
+   ...(item.remind?{remind:true}:{}),...(item.dateHistory?.length?{retiredDates:[...new Set(companionRetiredDates(item).map(old=>old.previous))]}:{}),awaiting:!!item.awaiting,repeat:!!item.repeat}));
 }
-function companionOpenCore(text,keepPerson=false){
- const timed=companionPlanPlain(text).replace(/\s+(?=[月日号])|(?<=月)\s+/gu,'')
-  .replace(/(?:出差)?(?:会见|见到|见)(?!面)([\p{Script=Han}]{2,4})[。！]?$/u,'与$1见面')
-  .replace(/碰面|会面|面谈/gu,'见面')
-  .replace(/(?:和|与|跟)(?=[\p{Script=Han}]{2,4}见面)/gu,keepPerson?'与':'')
-  .replace(/\d\d?:\d\d|[零一二两三四五六七八九十\d]{1,3}点(?:半|钟|\d+分)?|凌晨|早上|上午|中午|下午|傍晚|晚上|今晚|今早/gu,'');
- const plain=companionEventKey(timed)
-  .replace(/^(?:现在|用户|我(?:们)?|他|她|计划|安排|准备|打算|要|将|前往|去|赴|参加|预约|约好|约了|约|重新安排|和|跟|与|木工)+/u,'')
-  .replace(/(?:吃|涮|聚餐吃)?(?:牛肉)?火锅/gu,'火锅')
-  .replace(/^出差(?:去|到|前往)([\p{Script=Han}]{2,6})$/u,'$1出差')
-  .replace(/(?:一起|前往|约好|上门(?=量|看|维修)|[来去](?=量|看|吃|见|开|办|出差|参加)|参加|改到|推迟到|改至|改期至|挪到|挪至|改约|定于|定在)/gu,'');
- return plain||companionEventKey(text);
-}
-function companionOpenKey(text,due){
- return JSON.stringify([due||'',companionOpenCore(text)]);
-}
-function migrateCompanionEvents(a,today){
- const previous=a.memoryCleanup.events;
- if(previous?.version>=2)return false;
- const seen=new Map(),before={};
- if(a.open.length)for(const key of ['open','pins','hits'])before[key]=clone(a[key]);
- a.memoryCleanup.events={version:2,at:today,before,...(previous?{previous}:{})};
- // Only bridge a missing date when there is exactly one dated occurrence.
- const dates=new Map();
- const identity=item=>item.status+':'+companionOpenCore(item.text);
- for(const item of a.open){
-  if(!item.text||item.superseded)continue;
-  const key=identity(item),due=companionOpenDue(item);
-  if(!due)continue;
-  if(!dates.has(key))dates.set(key,new Set());
-  dates.get(key).add(due);
+function companionOpenOps(result,existing,date){
+ const known=new Set(existing.map(item=>item.id)),ops=[];
+ for(const row of Array.isArray(result?.open)?result.open:[]){
+  const op=row?.op;
+  if(op==='done'||op==='cancel'){
+   if(!Array.isArray(row.ids))continue;
+   const ids=[...new Set(row.ids.filter(id=>known.has(id)))];
+   if(ids.length)ops.push({op,ids});
+   continue;
+  }
+  if(op!=='add'&&(!['reschedule','update'].includes(op)||!known.has(row.id)))continue;
+  const targetDate=op==='update'&&row.targetDate===null?null:companionTargetDate(row.targetDate,date,row.weekday);
+  if(op==='reschedule'&&!targetDate)continue;
+  const text=typeof row.text==='string'?Array.from(row.text.trim()).slice(0,200).join(''):'';
+  if(op==='add'&&!text)continue;
+  const repeat=companionRepeatFields(row.repeat);
+  ops.push({op,...(op==='add'?{kind:row.kind,...(row.awaiting===true?{awaiting:true}:{}),
+   ...(typeof row.point==='string'?{point:row.point.slice(0,40)}:{})}:{id:row.id}),
+   ...(typeof row.remind==='boolean'?{remind:row.remind}:{}),...(repeat?{repeat}:{}),
+   ...(text&&op!=='reschedule'?{text}:{}),...(targetDate!==''?{targetDate}:{})});
  }
- a.open=a.open.filter(item=>{
-  if(!item.text||item.superseded)return true;
-  const matches=dates.get(identity(item));
-  const due=companionOpenDue(item)||companionTargetDate(item.text,item.since||today)||
-   (matches?.size===1?[...matches][0]:'');
-  if(!item.targetDate&&due&&companionAbsoluteDays(item.text,item.since)===item.text)item.targetDate=due;
-  const key=item.status+':'+companionOpenKey(item.text,due);
-  const prior=seen.get(key);
-  if(!prior){seen.set(key,item);return true;}
-  if(item.lastSeen>prior.lastSeen)prior.lastSeen=item.lastSeen;
-  prior.shown=Math.max(item.shown||0,prior.shown||0);
-  if(!prior.point&&item.point)prior.point=item.point;
-  if(item.kind==='work')prior.kind='work';
-  if(item.dueShown?.date){
-   if(!prior.dueShown||item.dueShown.date>prior.dueShown.date)prior.dueShown=item.dueShown;
-   else if(item.dueShown.date===prior.dueShown.date)
-    prior.dueShown.chats=[...new Set([...(prior.dueShown.chats||[]),...(item.dueShown.chats||[])])];
-  }
-  const from='open:'+item.id,to='open:'+prior.id;
-  a.pins=[...new Set(a.pins.map(k=>k===from?to:k))];
-  if(a.hits[from]){
-   if(!a.hits[to]||a.hits[to].last<a.hits[from].last)a.hits[to]=a.hits[from];
-   delete a.hits[from];
-  }
-  return false;
- });
- return true;
+ return ops;
 }
-// Only bridge a short travel description to a more specific business visit
-// on the same day. A shared city alone is not evidence for other activities.
-function companionTripCore(text){
- const core=companionOpenCore(text,true);
- const visit=core.match(/^([\p{Script=Han}]{2,6}?)(?:出差)?(?:与|跟|和)([\p{Script=Han}]{2,4}?)(?:当面)?(?:见面|(?:敲定|确认|商定|洽谈)(.+))$/u);
- if(visit)return {place:visit[1],person:visit[2],task:visit[3]};
- const trip=core.match(/^([\p{Script=Han}]{2,6}?)出差$/u);
- if(trip)return {place:trip[1]};
- if(/(?:去|赴|前往)[\p{Script=Han}]{2,6}[。！]?$/u.test(text)&&/^[\p{Script=Han}]{2,6}$/u.test(core))return {place:core};
-}
-function sameCompanionOpen(left,right,leftDate,rightDate) {
- if(companionOpenCore(left)===companionOpenCore(right))return true;
- if(!leftDate||leftDate!==rightDate)return false;
- const a=companionTripCore(left),b=companionTripCore(right);
- return !!(a&&b&&a.place===b.place&&(!a.person||!b.person||a.person===b.person)&&(!a.task||!b.task||a.task===b.task));
+function companionAuditDay(archive,date){
+ return archive.days[date]??={date,at:iso(),summary:'',quotes:[],tags:[],points:{},refs:[],history:[],pendingSummary:true};
 }
 function mergeCompanionOpen(archive,updates,date,kind='life') {
  normalizeCompanionArchive(archive);
- for(const row of (Array.isArray(updates)?updates:[]).slice(0,40)) {
-  if(!row||typeof row!=='object')continue;
-  if(typeof row.close==='string') {
-   const prior=archive.open.find(item=>item.id===row.close);
-   if(prior?.status==='open'){
-    prior.status=row.cancelled?'dropped':'done';prior.lastSeen=date;
-    if(row.cancelled)prior.superseded={date,action:'cancelled'};
-   }
+ const existing=archive.open.filter(item=>companionCanAnswer(item,date));
+ const byId=new Map(existing.map(item=>[item.id,item]));
+ const key=text=>safe(text).replace(/[\p{P}\p{Z}\s]/gu,'');
+ for(const row of companionOpenOps({open:updates},existing,date)){
+  const {op,text,remind,repeat,targetDate}=row;
+  const first=repeat&&companionNextRepeat(repeat,date);
+  if(op==='add'){
+   const due=targetDate||first||'';
+   if(archive.open.some(item=>item.since===date&&companionOpenDue(item)===due&&key(item.text)===key(text)))continue;
+   if(due&&archive.open.some(item=>[...companionRetiredDates(item),item.superseded].some(old=>
+    old?.previous===due&&(key(old.text||item.text)===key(text)||row.point&&old.point===row.point))))continue;
+   archive.open.push({id:uid(),text,kind:['life','work'].includes(row.kind)?row.kind:kind,
+    ...(repeat?{repeat:{...repeat,next:due}}:{}),...(due?{targetDate:due}:{}),...(row.point?{point:row.point}:{}),
+    ...(row.awaiting?{awaiting:{shown:false}}:{}),...(remind?{remind}:{}),
+    since:date,lastSeen:date,shown:0,status:'open',source:'day:'+date});
    continue;
   }
-  const raw=Array.from(safe(row.text).replace(/\s+/gu,' ').trim()).slice(0,200).join('');
-  const text=companionAbsoluteDays(raw,date,true);
-  if(!text)continue;
-  if(/已(?:经)?取消(?:了)?[。.!！]?$|^(?:已取消|取消了)|\b(?:has been|was) cancel[l]?ed\b/iu.test(text)&&!/改约|改为|改到|改期/u.test(text)){
-   const prior=archive.open.find(item=>item.status==='open'&&item.id===row.id);
-   if(prior){prior.status='dropped';prior.superseded={date,action:'cancelled'};}
-   continue;
-  }
-  // L4 supplies evidence computed from the user's clause, never a model-provided flag.
-  const grounded=Object.hasOwn(row,'userDate');
-  const targetDate=grounded?row.userDate||companionTargetDate(text,date):companionTargetDate(text,date,row.targetDate);
-  const same=archive.open.filter(item=>sameCompanionOpen(item.text,text,companionOpenDue(item),targetDate));
-  const byId=row.id&&archive.open.find(item=>item.id===row.id&&
-   (!targetDate||companionOpenDue(item)||same.includes(item)||row.replacement));
-  const key=companionOpenKey(text,targetDate);
-  const exact=same.find(item=>item.status==='open'&&companionOpenKey(item.text,companionOpenDue(item))===key)||
-   same.find(item=>targetDate&&companionOpenDue(item)===targetDate);
-  const prior=exact||byId||same.find(item=>item.status==='open')||same.at(-1);
-  const due=prior&&companionOpenDue(prior);
-  const newPlan=targetDate&&targetDate>=date&&targetDate!==due&&
-   (row.userDate||(!byId&&companionTargetDate(raw,date)&&!/(?:明天|后天|今天|昨天|周|星期)/u.test(raw)));
-  if(prior?.status&&prior.status!=='open'){
-   if(!newPlan&&(!row.replacement||same.includes(prior)))continue;
-  }else if(prior&&due&&targetDate&&targetDate!==due){
-   if(!newPlan){prior.lastSeen=date;continue;}
-   // Separate explicitly dated occurrences can coexist. Only a linked move replaces one.
-   if(byId===prior||row.rescheduled){
-    prior.status='dropped';prior.superseded={date,action:'rescheduled'};
+  for(const id of row.ids||[row.id]){
+   const item=byId.get(id);
+   if(!item||!companionCanAnswer(item,date))continue;
+   const due=companionOpenDue(item);
+   if(op==='done'&&due>date){
+    const day=companionAuditDay(archive,date);
+    (day.rejectedOps??=[]).push({op,id,targetDate:due,reason:'future'});
+    continue;
    }
-  }else if(prior&&!same.includes(prior)){
-   prior.status='dropped';prior.superseded={date,action:'replaced'};
-  }else if(prior){
-   prior.lastSeen=date;
-   if(targetDate===due&&(row.replacement||targetDate&&companionTripCore(text)&&
-    companionOpenCore(text).length>companionOpenCore(prior.text).length))prior.text=text;
-   if(targetDate&&!prior.targetDate){
-    if(!due)prior.text=text;
-    prior.targetDate=due||targetDate;
+   if(op==='done'||op==='cancel'){
+    if(op==='cancel')item.superseded=companionRetireDate(archive,item,date,'cancelled');
+    item.lastSeen=date;
+    companionFinishOpen(archive,item,op==='done'?'done':'dropped',date);
+    continue;
    }
-   continue;
+   if(targetDate!==undefined&&targetDate!==(due||null)){
+    if(item.repeat&&item.advancedOn>=date&&due>date)continue;
+    if(item.dateHistory?.some(old=>old.previous===targetDate)){
+     if(op!=='reschedule')continue;
+     companionRestoreDate(archive,id,targetDate);
+    }
+    if(due)(item.dateHistory??=[]).push(companionRetireDate(archive,item,date,'rescheduled'));
+    item.targetDate=targetDate;
+    if(item.repeat)item.repeat.next=targetDate;
+    item.status='open';item.shown=0;
+    delete item.awaiting;delete item.dueShown;delete item.followedOn;
+   }
+   if(text)item.text=text;
+   if(remind!==undefined)item.remind=remind;
+   if(repeat){
+    item.targetDate=targetDate===undefined?due||first:targetDate;
+    item.repeat={...repeat,next:item.targetDate};
+   }
+   companionMention(item,date);
   }
-  archive.open.push({id:uid(),text,kind:row.kind==='work'?'work':row.kind==='life'?'life':kind,
-   ...(targetDate?{targetDate}:{}),
-   since:date,lastSeen:date,shown:0,status:'open',source:'day:'+date,...(typeof row.point==='string'?{point:row.point.slice(0,40)}:{})});
  }
 }
 function companionElapsedHours(chat,now=new Date()) {
@@ -325,30 +311,45 @@ function companionElapsedHours(chat,now=new Date()) {
  const then=Date.parse(previous?.createdAt);
  return Number.isFinite(then)?Math.max(0,(now.getTime()-then)/3600000):0;
 }
+function companionDueReminder(item,today){
+ return item.remind&&companionOpenDue(item)===today&&item.dueShown?.date!==today;
+}
 function companionOpeningCandidates(chat,archive,now=new Date()) {
-  if(!chat.companion||companionElapsedHours(chat,now)<COMPANION_OPENING_HOURS||companionNeedsComfort(chat))return [];
-  const today=companionDate(now),prefs=companionSettings(archive),cooling=companionReminderFilter(chat);
-  return (archive.open||[]).filter(item=>item.status==='open'&&!cooling(item)&&
-   companionOpenLive(item,archive,today)&&
-  (item.kind!=='work'||prefs.workOpening)&&companionCanRemind(item,chat,today,true))
-  .sort((a,b)=>Number(companionOpenPinned(b,archive))-Number(companionOpenPinned(a,archive))||
-   (prefs.emotion?companionItemEmotion(b,archive)-companionItemEmotion(a,archive):0)||b.since.localeCompare(a.since))
-  .slice(0,2).map(item=>({...item}));
+ if(!chat.companion||companionNeedsComfort(chat))return [];
+ const today=companionDate(now),prefs=companionSettings(archive),cooling=companionReminderFilter(chat);
+ const due=[],optional=[],opening=companionElapsedHours(chat,now)>=COMPANION_OPENING_HOURS;
+ for(const item of archive.open||[]){
+  if(!companionInFlight(item)||!companionCanRemind(item,chat,today,true))continue;
+  if(companionDueReminder(item,today)){due.push({...item,dueRequest:true});continue;}
+  if(cooling(item)||!companionOpenLive(item,archive,today))continue;
+  if(item.awaiting){
+   if((opening||chat.messages.length===1)&&(item.remind||item.kind!=='work'||prefs.workOpening))optional.push({...item,followUp:true});
+  }
+  else if(opening&&(item.kind!=='work'||prefs.workOpening))optional.push(item);
+ }
+ optional.sort((a,b)=>Number(!!b.followUp)-Number(!!a.followUp)||
+  Number(companionOpenPinned(b,archive))-Number(companionOpenPinned(a,archive))||
+  (prefs.emotion?companionItemEmotion(b,archive)-companionItemEmotion(a,archive):0)||b.since.localeCompare(a.since));
+ return [...due,...optional.slice(0,Math.max(0,2-due.length)).map(item=>({...item}))];
 }
 function companionMemoryArchive(chat) {
- return companionReferences.get(chat)||(currentChat?.id===chat.id?companionReferences.get(currentChat):null);
+ return companionReferences.get(chat)||(currentChat?.id===chat.id&&currentChat?.characterId===chat.characterId?companionReferences.get(currentChat):null);
 }
 function companionMemoryTurn(chat) {
- return companionMemoryTurns.get(chat)||(currentChat?.id===chat.id?companionMemoryTurns.get(currentChat):null);
+ return companionMemoryTurns.get(chat)||(currentChat?.id===chat.id&&currentChat?.characterId===chat.characterId?companionMemoryTurns.get(currentChat):null);
 }
 function companionOpeningBlock(chat) {
  const archive=companionMemoryArchive(chat);
  if(!archive)return '';
- const rows=companionMemoryTurn(chat)?.opening||companionOpeningCandidates(chat,archive);
+ const turn=companionMemoryTurn(chat);
+ const rows=turn?turn.opening.filter(row=>!turn.sent||!row.followUp&&!row.dueRequest):companionOpeningCandidates(chat,archive);
  if(!rows.length)return '';
  const en=chat.companion.language==='en';
- return (en?'[Things you may naturally ask about] (You may ask about some, or none.)':'【可以自然问起的事】（不必都问，也可以不问）')+
-  '\n'+rows.map(row=>'· '+row.text+(row.kind==='work'?(en?' (work, background)':'（工作，背景）'):'')+
+ return (rows.some(row=>row.dueRequest)?(en?'[Requested reminders due today]':'【用户要求今天提醒】'):
+  en?'[Things you may naturally ask about] (You may ask about some, or none.)':'【可以自然问起的事】（不必都问，也可以不问）')+
+  '\n'+rows.map(row=>'· '+(row.dueRequest?(en?'Requested reminder due today, even if recently mentioned: ':'用户要求今天提醒，近期提过也请提醒：'):
+   row.followUp?(en?'Past due, ask once without assuming the outcome: ':'已过期，只自然问一次近况，不预设结果：'):'')+row.text+
+   (companionOpenDue(row)?' ('+companionOpenDue(row)+')':'')+(row.kind==='work'&&!row.dueRequest?(en?' (work, background)':'（工作，背景）'):'')+
    (en?' (mentioned '+row.since.slice(5)+')':'（'+row.since.slice(5)+' 提到）')).join('\n');
 }
 async function setCompanionArchiveSetting(id,key,value) {
@@ -367,7 +368,11 @@ async function toggleCompanionPin(id,key) {
 }
 async function setCompanionOpenStatus(id,openId,status) {
  if(!['open','done','dropped'].includes(status))throw appError('未知的事项状态。');
- return changeCompanionArchive(id,a=>{const row=a.open.find(item=>item.id===openId);if(row)row.status=status;});
+ return changeCompanionArchive(id,a=>{
+  const today=companionDate(new Date()),row=a.open.find(item=>item.id===openId);
+  if(status==='done')mergeCompanionOpen(a,[{op:'done',ids:[openId]}],today);
+  else if(row)companionFinishOpen(a,row,status,today);
+ });
 }
 async function setCompanionOpenKind(id,openId,kind) {
  if(!['life','work'].includes(kind))throw appError('请选择生活或工作。');
@@ -376,16 +381,37 @@ async function setCompanionOpenKind(id,openId,kind) {
 function companionWeightedCatalog(chat,archive,days,topics) {
  const today=companionDate(new Date()),opening=new Set((companionMemoryTurn(chat)?.opening||companionOpeningCandidates(chat,archive)).map(row=>row.id));
  const cooling=companionReminderFilter(chat);
- const open=(companionNeedsComfort(chat)?[]:archive?.open||[]).filter(row=>!cooling(row)&&row.status==='open'&&!opening.has(row.id)&&
-  companionCanRemind(row,chat,today,false)&&
-  companionOpenLive(row,archive,today))
-  .map(row=>({id:'open:'+row.id,kind:'没做完的事',title:row.text,
-   text:row.text+(row.kind==='work'?'（工作，背景）':'')+' · '+row.since,
-   preview:row.text+(row.kind==='work'?'（工作，背景）':''),keys:[row.text,...row.text.match(/[\p{L}\p{N}]{2,}/gu)||[]],
-   since:row.since,source:row.source,point:row.point,targetDate:companionOpenDue(row)}));
- const entries=[...days,...topics,...open];
  const query=Content.stripHidden(safe(chat.messages.findLast(m=>m.role==='user'&&!m.auto)?.content));
  const terms=foreignKeys(query).slice(0,80),schedule=companionScheduleQuery(query);
+ // A direct weekly lookup may retrieve work already reminded once. Keep
+ // proactive openings, comfort, and recent-message cooldowns unchanged.
+ const week=schedule&&/这周|本周|这星期|这礼拜|\bthis week\b/iu.test(query);
+ const sunday=week&&companionShiftDay(today,(7-new Date(today+'T12:00Z').getUTCDay())%7);
+ const inWeek=due=>week&&due>=today&&due<=sunday;
+ const open=(companionNeedsComfort(chat)?[]:archive?.open||[]).filter(row=>companionInFlight(row)&&!cooling(row)&&!opening.has(row.id)&&
+  (!row.awaiting||terms.some(k=>k.length>=2&&row.text.toLowerCase().includes(k)))&&
+  (companionCanRemind(row,chat,today,false)||inWeek(companionOpenDue(row)))&&
+  companionOpenLive(row,archive,today))
+  .map(row=>({id:'open:'+row.id,kind:'没做完的事',title:row.text,
+   text:row.text+(row.kind==='work'?'（工作，背景）':'')+' · '+row.since+
+    (row.awaiting?'（已过期，只自然问一次近况，不预设结果）':row.repeat?'（下次 '+companionOpenDue(row)+'）':row.targetDate?'（到期 '+row.targetDate+'）':''),
+   preview:row.text+(row.kind==='work'?'（工作，背景）':''),keys:[row.text,...row.text.match(/[\p{L}\p{N}]{2,}/gu)||[]],
+   since:row.since,source:row.source,point:row.point,targetDate:companionOpenDue(row)}));
+ // Retired occurrences are reference data only for an explicit lookup, never opening material.
+ const past=(archive?.open||[]).filter(row=>['lapsed','unconfirmed'].includes(row.status)&&
+  terms.some(k=>k.length>=2&&row.text.toLowerCase().includes(k))&&
+  !companionAgedSummary(archive.days?.[row.source?.startsWith('day:')?row.source.slice(4):row.since],archive,'detailed',today))
+  .map(row=>({
+   id:'past:'+row.id,kind:'历史事项',title:row.text,text:row.text+' · '+companionOpenDue(row)+'（结果未知，不再提醒）',
+   keys:[row.text],since:row.since,source:row.source}));
+ const months=companionMonths(archive).map(([month,{summary}])=>{
+  const [year,monthNumber]=month.split('-').map(Number);
+  return {id:'month:'+month,kind:'月度记忆',title:month+' · '+companionPreviewText(summary,50),
+   text:summary,keys:[month],date:companionDate(Date.UTC(year,monthNumber,0),'UTC')};
+ });
+ const entries=[...days,...topics,...open,...past,...months];
+ if(week)for(const item of open.filter(o=>inWeek(o.targetDate)).sort((a,b)=>a.targetDate.localeCompare(b.targetDate)).slice(0,8))
+  item.recall=item.text;
  const scores=new Map();
  for(const item of entries){
   const text=(item.title+' '+item.text+' '+item.keys.join(' ')).toLowerCase();
@@ -399,36 +425,78 @@ function companionWeightedCatalog(chat,archive,days,topics) {
  }
  entries.sort((a,b)=>scores.get(b)-scores.get(a));
  return entries.map((item,index)=>({...item,preview:(companionItemPinned(item,archive)?'[⭐] ':index<8?'[常] ':'')+
-  safe(item.preview||item.text).replace(/\s+/gu,' ').slice(0,160)}));
+  (item.id.startsWith('day:')?item.preview:safe(item.preview||item.text).replace(/\s+/gu,' ').slice(0,160))}));
 }
 function companionCatalogDirectory(items,budget) {
  const directory=[];let used=2;
  for(const {id,title,keys,kind,preview} of items) {
   const row={id,title,kind,...(preview?{preview}:kind==='章节'?{keys}:{} )};
-  const size=chars(JSON.stringify(row))+(directory.length?1:0);
-  if(used+size>Math.max(500,budget))break;
+  const remaining=Math.max(500,budget)-used;
+  let size=chars(JSON.stringify(row))+(directory.length?1:0);
+  if(!directory.length&&id.startsWith('day:')&&size>remaining){
+   row.preview=companionPreviewText(preview,chars(preview)+remaining-size);
+   size=chars(JSON.stringify(row));
+  }
+  if(size>remaining)break;
   used+=size;directory.push(row);
  }
  return directory;
 }
+function companionTurnExpiry(archive,chat,today){
+ const user=chat.messages.at(-1);
+ let changed=expireCompanionOpen(archive,today);
+ if(user?.role!=='user'||user.auto||user.undelivered)return changed;
+ if(companionChatKind(chat)!=='work'&&!archive.dialogDays?.includes(today)){
+  archive.dialogDays=[...(archive.dialogDays||[]),today].sort().slice(-4);changed=true;
+ }
+ return changed;
+}
+const companionOpenJobs=new Map();
+async function companionLiveOps(chat,signal){
+ const job=runCompanionLiveOps(chat,signal);
+ companionOpenJobs.set(chat.id,job);
+ try{await job;}finally{if(companionOpenJobs.get(chat.id)===job)companionOpenJobs.delete(chat.id);}
+}
+async function runCompanionLiveOps(chat,signal){
+ const user=chat.messages.at(-2);
+ if(user?.role!=='user'||user.auto||user.undelivered)return;
+ const {id,content}=user,date=companionDate(user.createdAt),open=companionOpenInput(companionMemoryArchive(chat),date);
+ if(!open.length)return;
+ const deadline=deadlineSignal(signal,8000),usage=Usage.collect();
+ let result;
+ try{
+  result=await companionAsk('OPEN','Return {open:[]} for changes to existing items ONLY from the last user message. Use the preceding reply only as context. Never add. '+companionOpenGuide,
+   {calendar:companionCalendar(date,chat.companion.language),open,messages:chat.messages.slice(-3,-1).map(({role,content})=>
+    ({role,content:Content.stripHidden(safe(content))}))},deadline.signal,700,true,()=>usage.begin('librarian'));
+ }catch{ /* L4 can process the same report when the day is finalized. */
+ }finally{deadline.close();}
+ const latest=currentChat?.id===chat.id?currentChat:await db.getChat(chat.id);
+ const index=latest?.messages.findIndex(m=>m.id===id&&m.role==='user'&&m.content===content);
+ if(!latest||latest.archivedAt||index<0||signal.aborted)return;
+ const reply=latest.messages[index+1],records=usage.records();
+ if(reply?.role==='assistant'&&records.length){
+  addUsageRecords(reply,records);
+  if(reply.review)reply.usage=Usage.total(reply.usageRequests);
+  await persistChat(latest);
+ }
+ const ops=companionOpenOps(result,open,date).filter(row=>row.op!=='add');
+ if(ops.length&&!deadline.signal.aborted)await changeCompanionArchive(chat.characterId,a=>{
+  const row=latest.messages[index];
+  if(row?.id===id&&row.content===content)mergeCompanionOpen(a,ops,date);
+ });
+}
 async function prepareCompanionMemory(chat,{preview=false}={}) {
  let archive=await getCompanionArchive(chat.characterId);
  const today=companionDate(new Date());
- const evidence=await companionMigrationSources(archive,chat.characterId);
- const tidy=a=>{
-  const migrated=migrateCompanionMemory(a,today);
-  const dated=migrateCompanionDates(a,today,evidence);
-  const events=migrateCompanionEvents(a,today);
-  return expireCompanionOpen(a,today)||migrated||dated||events;
- };
- if(tidy(archive)&&!preview) {
-  await changeCompanionArchive(chat.characterId,tidy);
+ const userId=chat.messages.findLast(row=>row.role==='user')?.id||'',previous=companionMemoryTurn(chat);
+ const sameTurn=previous&&previous.userId===userId&&previous.chatId===chat.id;
+ const prepare=a=>{const migrated=migrateCompanionMemory(a,today);return companionTurnExpiry(a,chat,today)||migrated;};
+ if(prepare(archive)&&!preview){
+  await changeCompanionArchive(chat.characterId,prepare);
   archive=await getCompanionArchive(chat.characterId);
  }
  companionReferences.set(chat,archive);
- const userId=chat.messages.findLast(row=>row.role==='user')?.id||'',previous=companionMemoryTurn(chat);
- const sameTurn=previous&&previous.userId===userId&&previous.chatId===chat.id;
- const opening=sameTurn?previous.opening.filter(row=>row.kind!=='work'&&archive.open.some(item=>item.id===row.id&&item.status==='open'&&companionOpenLive(item,archive,today)&&companionCanRemind(item,chat,today,false))):
+ const opening=sameTurn?previous.opening.filter(row=>!companionNeedsComfort(chat)&&row.kind!=='work'&&archive.open.some(item=>item.id===row.id&&companionInFlight(item)&&companionOpenLive(item,archive,today)&&companionCanRemind(item,chat,today,false))):
   companionOpeningCandidates(chat,archive);
  companionMemoryTurns.set(chat,{chatId:chat.id,userId,opening,sent:sameTurn?previous.sent:false});
  // Reroll reuses retrieval, but a work reminder already sent must not reappear.
@@ -486,7 +554,12 @@ async function companionRequestMessages(chat,options={}) {
   if(!turn.sent) {
    for(const id of ids)if(a.hits[id]?.last!==today)a.hits[id]={n:Math.max(0,Number(a.hits[id]?.n)||0)+1,last:today};
    const shown=new Set([...opened,...ids.filter(id=>id.startsWith('open:')).map(id=>id.slice(5))]);
-   for(const row of a.open)if(shown.has(row.id)){
+   for(const row of a.open)if(shown.has(row.id)&&companionInFlight(row)){
+    if(row.awaiting){
+     if(row.remind)companionFinishOpen(a,row,'unconfirmed',today);
+     else row.awaiting.shown=true;
+     continue;
+    }
     if(row.kind==='work'||opened.includes(row.id))row.shown=Math.min(row.kind==='work'?1:3,(Number(row.shown)||0)+1);
     if(companionOpenDue(row)===today){
      if(row.dueShown?.date!==today)row.dueShown={date:today,chats:[]};
@@ -504,6 +577,8 @@ async function companionRequestMessages(chat,options={}) {
  return messages;
 }
 function companionCanRemind(item,chat,today,opening){
+ if(item.awaiting)return !item.awaiting.shown;
+ if(item.remind&&companionOpenDue(item)===today)return companionDueReminder(item,today);
  if(companionOpenDue(item)===today)return item.dueShown?.date!==today||!item.dueShown.chats?.includes(chat.id);
  return item.kind==='work'?item.shown<1:!opening||item.shown<3;
 }
@@ -533,7 +608,7 @@ function companionPlanCooling(topic,point,cooling,query=''){
 // this chat. Filter only the matching memory sentence, never the history.
 function companionLifeReminderFilter(chat){
  const cooled=new Set(),messages=chat.messages;
- const cue=/提醒|记得|别忘|别等|别让|顺[手带嘴]|提一句|提前|看一眼|发你|拍好了|搁在手边|留个心|记着|别漏|别开|先把/u;
+ const cue=/最好先|到货先|先验货|晾.{1,4}再|提醒|记得|别忘|别等|别让|顺[手带嘴]|提一句|提前|看一眼|发你|拍好了|搁在手边|留个心|记着|别漏|别开|先把/u;
  const question=/[?？]|怎么|哪[里个天儿]|什么|啥|再说|再提|给我看|发我|提醒我/u;
  let response='',latest='',count=0;
  for(let i=messages.length-1;i>=0&&count<6;i--){
@@ -548,7 +623,7 @@ function companionLifeReminderFilter(chat){
   for(const sentence of text.split(/[。！？!?；;\n]/u)){
    if(!cue.test(sentence))continue;
    for(const clause of sentence.split(/[，,]/u)){
-    if(!cue.test(clause)&&!response.includes(clause))continue;
+    if(!cue.test(clause)&&!response.includes(clause)&&!(acknowledged&&clause.length>=4&&foreignKeys(clause).some(k=>k.length===3&&response.includes(k))))continue;
     const keys=foreignSearchKeys(clause.split(cue).join(' '),[]);
     for(const k of keys){
      if(!acknowledged&&(!response.includes(k)||question.test(response)))continue;
@@ -576,9 +651,10 @@ function companionReminderFilter(chat){
  const reminders=companionRecentReminders(chat).map(companionOpenText);
  const mentions=companionRecentReplies(chat,6).flatMap(text=>text.split(/[。！？!?；;\n]/u)).map(companionOpenText);
  return (item,plan=false)=>{
+  if(item.remind&&companionDueReminder(item,companionDate(new Date())))return false;
   const key=companionOpenText(item.text),point=companionOpenText(item.point);
   if(!key)return false;
-  return (plan||item.status==='open'?mentions:reminders).some(s=>{
+  return (plan||companionInFlight(item)?mentions:reminders).some(s=>{
    if(s.includes(key)||point.length>=2&&s.includes(point))return true;
    // Allow a shortened paraphrase, but require a shared phrase or two distinct pairs.
    const pairs=new Set();
@@ -777,7 +853,10 @@ async function saveCompanionFeedback(chat,message,kind,{quote='',reason='',text=
  await changeCompanionArchive(chat.characterId,archive=>{
   deactivateCompanionFeedback(archive,chat.id,message.id);
   archive[kind].raw.push(record);
-  if(kind==='corrections')refreshCompanionBans(archive.corrections);
+  if(kind==='corrections'){
+   refreshCompanionBans(archive.corrections);
+   archive.notesCorrection=record.id;
+  }
   if(kind==='voice'){
    archive.voice.sourceKinds??={};archive.voice.sourceKinds[chat.id]=record.kind;
   }
@@ -954,11 +1033,13 @@ function renderCompanionMemoryControls(host,c,archive) {
  const rerender=async fn=>{await fn();await wsRender();};
  for(const [kind,title] of [['life','生活'],['work','工作']]){
   const section=wsEl(open,'section',null,'companion-open-group');wsEl(section,'h4',title);
-  const records=archive.open.filter(item=>item.kind===kind&&item.status==='open').sort((a,b)=>safe(b.since).localeCompare(safe(a.since)));
+  const records=archive.open.filter(item=>item.kind===kind&&companionInFlight(item)).sort((a,b)=>safe(b.since).localeCompare(safe(a.since)));
   if(!records.length)wsEl(section,'p','没有待处理的'+title+'事项。','help');
   for(const item of records){
    const card=wsEl(section,'div',null,'companion-open-item');card.dataset.openId=item.id;
    wsEl(card,'p',item.text,'companion-open-text');
+   const due=companionOpenDue(item);
+   if(due||item.remind)wsEl(card,'small',[item.awaiting?'待确认':item.repeat?'下次':due?'到期日':'',due,item.remind?'已要求提醒':''].filter(Boolean).join(' · '),'help');
    wsEl(card,'small','提到于 '+item.since+' · 最近提到 '+item.lastSeen+' · 来源 '+item.source,'help');
    const actions=wsEl(card,'div',null,'actions');companionPinControl(actions,c,archive,'open:'+item.id);
    wsButton(actions,'已解决',()=>rerender(()=>setCompanionOpenStatus(c.id,item.id,'done')));
@@ -969,8 +1050,8 @@ function renderCompanionMemoryControls(host,c,archive) {
    });
   }
  }
- const ended=archive.open.filter(item=>item.status!=='open');
- if(ended.length){const history=wsEl(open,'details');wsEl(history,'summary','已解决 / 不再提醒（'+ended.length+'）');for(const item of ended)wsEl(history,'p',(item.status==='done'?'已解决':'不再提醒')+' · '+item.text+' · '+item.since,'help');}
+ const ended=archive.open.filter(item=>!companionInFlight(item));
+ if(ended.length){const history=wsEl(open,'details');wsEl(history,'summary','已解决 / 不再提醒（'+ended.length+'）');for(const item of ended)wsEl(history,'p',({done:'已解决',lapsed:'已过宽限期',unconfirmed:'未确认'}[item.status]||'不再提醒')+' · '+item.text+' · '+(companionOpenDue(item)||item.since),'help');}
  renderCompanionFeedbackArchive(host,c,archive,'corrections');renderCompanionFeedbackArchive(host,c,archive,'voice');
 }
 async function openCompanionEmotionBackfill(characterId) {
@@ -1120,7 +1201,7 @@ async function renderCompanionOwnLife(parent,c){
  wsEl(panel,'p','当下的互动（比如你说我回来了，角色抱你一下）不受这里影响。','help');
 }
 function companionArchiveHasContent(archive){
- return !!(Object.keys(archive?.days||{}).length||Object.keys(archive?.topics||{}).length||safe(archive?.relationship?.text).trim());
+ return !!(Object.keys(archive?.days||{}).length||Object.keys(archive?.topics||{}).length||safe(archive?.relationship?.text).trim()||safe(archive?.userProfile?.text).trim());
 }
 async function renderCompanionPersonaNotice(parent,c,{chat=false}={}){
  const archive=await getCompanionArchive(c.id);
@@ -1334,7 +1415,7 @@ function renderImportCompanionKinds(panel,job){
 }
 function renderCompanionPromptFuture(parent,c=currentCharacter,job=null){
  if(!job&&c?.mode!=='companion')return;
- const button=wsButton(parent,companionPromptFuture,async()=>{
+ const button=wsButton(parent,job?'确认保存并'+companionPromptFuture:companionPromptFuture,async()=>{
   if(job){await applyCompanionImport(job);await openCompanionAssembly(job.id);}
   else await openCompanionAssembly(c.id);
  },'link companion-prompt-link');

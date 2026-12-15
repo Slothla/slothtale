@@ -1,0 +1,11 @@
+<style>
+.model-list-open{display:block;margin-top:6px;padding:6px 12px;color:var(--accent);font-size:calc(13px * var(--fs))}
+input:is([hidden],:disabled)+.model-list-open{display:none}
+dialog.model-list{width:min(580px,calc(100vw - 28px))}
+.model-list .dialog-head button{font-size:calc(14px * var(--fs))}
+.model-list-tools{display:flex;gap:10px}
+.model-list-tools input{min-width:0}
+.model-list-tools button{flex:none}
+.model-list-results{overflow:auto;max-height:48dvh;overscroll-behavior:contain}
+.model-list-results button{display:block;width:100%;margin:8px 0;text-align:left;overflow-wrap:anywhere;white-space:normal}
+</style>

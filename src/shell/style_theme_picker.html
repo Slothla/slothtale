@@ -1,0 +1,30 @@
+<style>
+#wsNav{overflow-y:auto}
+#wsNav #mzSiteBtn{margin-top:0}
+#themeToggle{margin-top:auto;align-self:center;display:grid;place-items:center;width:42px;height:42px;padding:0;flex:none;color:var(--accent)}
+#themePanel{position:fixed;inset:auto auto 1rem 7.5rem;margin:0;padding:1rem;width:min(22rem,94vw);max-height:calc(100dvh - 2rem);overflow:auto;background:var(--surface);color:var(--text);border:1px solid var(--line);border-radius:20px;box-shadow:var(--shadow)}
+#themePanel::backdrop{background:transparent}
+#themePanel header,#themePanel footer,#themeList>div{display:flex;align-items:center;justify-content:space-between;gap:.5rem}
+#themePanel header{font-size:1.1em}
+#themePanel header button{padding:0;width:2rem;height:2rem;font-size:1.2em;line-height:1}
+#themePanel footer{border-top:1px solid var(--line);padding-top:.8rem;flex-wrap:wrap}
+#themePanel footer button{flex:auto;padding:.45rem}
+#themeGrid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:.5rem;margin:.75rem 0 1rem}
+#themeGrid button{position:relative;display:grid;align-content:start;gap:.3rem;justify-items:center;padding:.65rem .15rem;font-size:.88em;overflow-wrap:anywhere;line-height:1.5}
+#themeGrid button[aria-pressed=true]{border-color:var(--accent);background:var(--active-bg);box-shadow:inset 0 0 0 1px var(--accent)}
+#themeGrid button[aria-pressed=true]::after{content:"✓";position:absolute;right:.3rem;top:.2rem;color:var(--accent);font-weight:bold}
+.theme-swatch{display:block;width:2rem;height:2rem;border-radius:50%;border:1px solid #8885;flex:none}
+.theme-actions{margin-top:1rem}
+#themeList>div{margin-top:.7rem;border-top:1px solid var(--line);padding-top:.7rem;flex-wrap:wrap}
+#themeList span{flex:1;overflow-wrap:anywhere;min-width:4em}
+#themeList small{display:block;color:var(--muted)}
+#themeList button{padding:.35rem .65rem}
+#themeSafeNotice{position:fixed;z-index:1000;inset:.5rem 1rem auto;margin:auto;max-width:38rem;padding:.65rem .9rem;background:var(--warn-bg);color:var(--warn-fg);border-radius:12px;box-shadow:var(--shadow)}
+#themeSafeNotice button{padding:.15rem .5rem;margin-left:.5rem}
+@media(max-width:760px){
+ #wsNav{display:grid;grid-template-columns:minmax(0,1fr) auto;align-items:center;gap:.25rem}
+ #wsNav #mzSiteBtn{grid-column:1/-1;justify-self:center}
+ #themeToggle{margin:0}
+ #themePanel{inset:auto 0 calc(5rem + env(safe-area-inset-bottom));margin:auto;max-width:94vw;max-height:calc(100dvh - 6rem - env(safe-area-inset-bottom))}
+}
+</style>

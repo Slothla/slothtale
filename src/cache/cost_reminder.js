@@ -22,9 +22,9 @@ function costlyUnknownPromptV031(p){
  return flavor==='openrouter'&&!costlyCheapModelV031.test(String(p.model||'').trim());
 }
 // The reasoning reserve buildRequest would add for this profile (0 when reasoning is off).
-function costlyReasoningReserveV031(p){
+function costlyReasoningReserveV031(p,chat){
  try{
-  const info=API.buildRequest({profile:p,settings:clone(state.settings),kind:'chat',messages:[{role:'user',content:'…'}]}).budgetInfo;
+  const info=API.buildRequest({profile:p,settings:chatRequestSettings(chat,p),kind:'chat',messages:[{role:'user',content:'…'}]}).budgetInfo;
   return info.reserve>0?info.reserve:0;
  }catch{return 0;}
 }
@@ -45,7 +45,7 @@ function costlyRequestEstimateV030(chat,p,mode,input,rerollNote){
  const coefficient=cacheUsageCoefficientV030(chat,model,windowSize);
  const tokens=Math.round(local*(coefficient??1));
  if(hasCost)return {cost:previous.cost*local/previous.local,tokens,calibrated:true};
- const reserve=costlyReasoningReserveV031(p);
+ const reserve=costlyReasoningReserveV031(p,chat);
  if(unknown)return {cost:null,unknown:true,tokens,reasoning:reserve>0,calibrated:coefficient!==null};
  const cacheHit=previous?.usage.prompt_cache_hit_tokens,priorTokens=previous?.usage.prompt_tokens;
  const hit=cacheHit>0&&priorTokens>0&&Number.isFinite(price?.read)?Math.min(1,cacheHit/priorTokens):0;
@@ -132,7 +132,7 @@ try{$('messageBox')?.addEventListener?.('input',()=>{
 const costlyBeforeSettingsV030=settingsLayoutV028;
 settingsLayoutV028=function(){
  costlyBeforeSettingsV030.apply(this,arguments);
- const advanced=$('advancedSettings')?.querySelector('.advanced-body');
+ const advanced=$('advancedCost');
  if(!advanced||$('costlyThresholdV030'))return;
  const field=wsEl(advanced,'label',null,'field');
  wsEl(field,'span','贵模型提醒阈值（美元/条）');

@@ -2,7 +2,10 @@
 import asyncio
 import base64
 import hashlib
+import io
 import json
+from pathlib import Path
+import zipfile
 
 from playwright.async_api import expect
 from browser_common import APP, REPORTS, BrowserSession, finish_report, open_history_import, send
@@ -69,6 +72,52 @@ async def creation(server,mobile):
     await filters.get_by_label('model-0',exact=True).check()
     await filters.get_by_label('model-1',exact=True).check()
     await expect(page.locator('.import-filter-count')).to_have_text('当前显示 2 段对话')
+    assert not errors,errors
+    await page.context.close()
+
+
+async def claude_import(server):
+    model=SyntheticModel()
+    page,errors=await init(server,model,mobile=True)
+    await act(page,'go','create')
+    await page.get_by_role('button',name='人机陪伴',exact=False).click()
+    entry=page.get_by_role('button',name='从 ChatGPT / Claude / DeepSeek / OD 导入聊天记录',exact=True)
+    await entry.scroll_into_view_if_needed()
+    await screenshot(page,'claude_entry_mobile')
+    await open_history_import(page)
+    await expect(page.locator('#icPick')).to_contain_text('Claude 导出的 .zip 或 conversations.json')
+    await screenshot(page,'claude_picker_mobile')
+    data=io.BytesIO()
+    with zipfile.ZipFile(data,'w',zipfile.ZIP_DEFLATED) as archive:
+        archive.write(Path(__file__).parent/'fixtures/claude/conversations.json','conversations.json')
+        archive.writestr('users.json','[]')
+    await page.locator('#icFile').set_input_files(upload('lina-claude.zip',data.getvalue()))
+    await expect(page.get_by_label('导入为',exact=True)).to_have_value('companion')
+    await expect(page.locator('#icSessionList input')).to_have_count(2)
+    await page.get_by_role('checkbox',name='Lina 合成灯塔日志').check()
+    await page.get_by_role('button',name='选好对话，继续').click()
+    panel=page.locator('#icCompanionPanel')
+    await expect(panel.get_by_label('角色名字')).to_have_value('Claude')
+    for text in ['2 天 · 2 条原文','思考过程 1','工具消息 2','未知内容片段 1','附件占位：文件 2、图片 1']:
+        await expect(panel).to_contain_text(text)
+    await panel.get_by_role('heading',name='导入报告').scroll_into_view_if_needed()
+    await screenshot(page,'claude_report_mobile')
+    await panel.get_by_role('button',name='开始整理',exact=True).click()
+    save=panel.get_by_role('button',name='保存角色与记忆档案')
+    await expect(save).to_be_visible(timeout=50000)
+    assert [kind for kind,_ in model.packets].count('IMPORT_KIND')==1
+    for skipped in ['合成未选正文','合成附件正文','合成工具','合成思考','合成语音','合成旧字段']:
+        assert skipped not in str(model.packets)
+    await save.click()
+    await expect(page.get_by_role('heading',name='Claude',exact=True)).to_be_visible()
+    role=await act(page,'role')
+    assert role['mode']=='companion' and await act(page,'job') is None
+    backup=await act(page,'backup')
+    assert set(backup['companionArchives'][role['id']]['days'])=={'2026-10-28','2026-10-29'}
+    source,=[c for c in backup['chats'] if c['characterId']==role['id'] and c.get('sourceTranscript')]
+    assert source['title']=='Lina 合成灯塔日志' and source['companion']['kind']=='companion'
+    assert [(m['original']['platform'],m['role'],m['createdAt']) for m in source['messages']]==[
+        ('claude','user','2026-10-28T22:59:00.123Z'),('claude','assistant','2026-10-28T23:01:00.000Z')]
     assert not errors,errors
     await page.context.close()
 
@@ -231,6 +280,7 @@ async def main():
     async with BrowserSession(listen=False) as server:
         for title,run in (
             ('创建用途与模型多选，桌面和 390px',lambda: both(creation,server)),
+            ('Claude 合成 ZIP 选段、报告、分类、跨日整理、保存陪伴角色和原文',lambda: claude_import(server)),
             ('组装独立页、预览、返回、能力开关、接续与 1000 条历史性能',lambda: assembly_and_history(server)),
             ('三个桌面宽度、390px 标题和菜单浮层',lambda: both(chat_layout,server)),
             ('角色归档的两种结果、会话分组和操作菜单',lambda: role_archive(server)),

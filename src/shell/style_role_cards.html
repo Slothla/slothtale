@@ -1,0 +1,42 @@
+<style>
+.ws-my-roles{grid-template-columns:repeat(auto-fill,minmax(min(100%,19rem),1fr));gap:1rem;margin-top:1rem}
+.ws-my-roles>.ws-role-card{
+ display:grid;grid-template-columns:minmax(0,1fr) auto;grid-template-rows:1fr auto;
+ align-items:start;gap:.65rem;margin:0;padding:1rem
+}
+/* Share the action row even when one card's menu is open. */
+@supports (grid-template-rows:subgrid){
+ .ws-my-roles>.ws-role-card{grid-row:span 2;grid-template-rows:subgrid}
+}
+.ws-my-roles .ws-card-main{
+ grid-column:1/-1;align-self:stretch;min-width:0;padding:0;
+ grid-template-columns:80px minmax(0,1fr);grid-template-rows:auto auto 1fr auto;
+ gap:.4rem .8rem;justify-items:stretch
+}
+.ws-my-roles .ws-card-main>.avatar{grid-row:1/3;align-self:end;width:80px;height:80px;font-size:2rem}
+.ws-my-roles .ws-card-main>strong{
+ align-self:center;font-size:1.13em;line-height:1.25;overflow-wrap:anywhere;
+ display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:2;overflow:hidden
+}
+.ws-my-roles .ws-card-main>:is(.ws-mode-badge,.cloud-origin-v029){align-self:end;justify-self:start;line-height:1.25}
+.ws-my-roles .ws-card-main>.role-intro{
+ grid-column:1/-1;margin-block:.4rem;overflow-wrap:anywhere;align-self:start;
+ font-size:.9em;line-height:1.55;min-height:4.65em;-webkit-line-clamp:5
+}
+.ws-my-roles .ws-card-main>.help{grid-column:1/-1;margin:0}
+.ws-my-roles .ws-role-meta{
+ grid-column:1/-1;display:flex;flex-wrap:wrap;align-items:center;gap:.3rem .65rem
+}
+.ws-my-roles .ws-role-meta small{flex:none}
+.ws-my-roles .ws-role-meta .role-source-v028{opacity:1}
+.ws-my-roles .ws-role-actions{grid-column:1/-1;min-width:0}
+.ws-role-actions>.role-start{float:left}
+.ws-role-actions>.ws-role-more{padding:0}
+.ws-role-actions>.ws-role-more>summary{
+ width:max-content;margin-left:auto;padding:10px .5rem;cursor:pointer
+}
+@media(max-width:480px){
+ .ws-my-roles{grid-template-columns:minmax(0,1fr)}
+ .ws-my-roles .ws-card-main>.role-intro{-webkit-line-clamp:4}
+}
+</style>

@@ -1,0 +1,12 @@
+<style>
+#app[data-ws-page=create] #wsPage{container-type:inline-size}
+.creation-actions{grid-template-columns:repeat(3,minmax(0,1fr))}
+.creation-card{display:flex;flex-direction:column;gap:.8rem;min-width:0;padding:1rem;border:1px solid var(--line);border-radius:10px;background:var(--surface)}
+.creation-card :is(h2,.field,.help){margin:0}
+.creation-card h2{font-size:1.1rem}
+.creation-card button{width:100%;min-height:44px;padding-inline:.5rem;font-size:.875rem;text-wrap:balance;overflow-wrap:anywhere}
+.creation-card button:first-of-type{margin-top:auto}
+@container (max-width:54rem){
+ .creation-actions{grid-template-columns:minmax(0,1fr)}
+}
+</style>

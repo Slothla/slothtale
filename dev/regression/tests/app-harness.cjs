@@ -99,7 +99,9 @@ async function createEnv(options={}){
  async seed(character,settings,store){db=store;state.settings=normalizeSettings({provider:'custom',streaming:false,autoMemoryInterval:'0',backupPreset:'off',contentCalibration:false,...settings,profiles:{...defaultSettings.profiles,custom:{id:'custom',baseUrl:'https://api.test.invalid/v1',model:'chat-test',apiFlavor:'generic',rememberKey:false}}});characters=[character];currentCharacter=character;currentChat=null;uiReady=true;homeVisible=false;liveKeys.set(secretId(profile()),'test-key-not-real');await db.putCharacter(character);await db.putSettings(state.settings);await db.setMeta('defaultCharacterId',character.id);await createChat();}
  };
  `;
- for(const s of activeScripts){if(/application\/json/.test(s.attrs)||!s.code.trim())continue;let code=s.code;if(code.includes('const CARD=JSON.parse')){assert.ok(/\nstart\(\);\s*\n\}\)\(\);/.test(code),'Production bootstrap marker changed');code=code.replace(/\nstart\(\);\s*\n\}\)\(\);/,instrumentation+'\n})();')}vm.runInContext(code,context,{filename:'production-index-script.js'});}
+ for(const s of activeScripts){
+  if(/type=["']application\/ld\+json["']/i.test(s.attrs)){JSON.parse(s.code);continue}
+  if(/application\/json/.test(s.attrs)||!s.code.trim())continue;let code=s.code;if(code.includes('const CARD=JSON.parse')){assert.ok(/\nstart\(\);\s*\n\}\)\(\);/.test(code),'Production bootstrap marker changed');code=code.replace(/\nstart\(\);\s*\n\}\)\(\);/,instrumentation+'\n})();')}vm.runInContext(code,context,{filename:'production-index-script.js'});}
  env.api=context.AppTest;env.context=context;env.store=new context.MizukiStore(env.db);
  const entries=[];for(const n of ['01_APD.txt','02_ED.txt','03_Scenario.txt','04_Intro.txt','05_Greeting.txt','05_Greeting_zh.txt','06_Notes.txt','07_Tracker.json']){const b=fs.readFileSync(path.join(CARD_DIR,n));entries.push(env.api.ODImport.entryFromBytes(n,b,entries.length))}
  const prep=env.api.ODImport.prepare(entries,{}, {name:'Lina Hart',personality:'Dry humor of {{char}}.',age:'27',occupation:'Lighthouse keeper',relationship:'Rescued {{user}}',hobby:'Radios',fetish:''});assert.equal(prep.conflicts.length,0);

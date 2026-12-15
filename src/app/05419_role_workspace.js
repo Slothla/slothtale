@@ -371,12 +371,15 @@ function wsHasUnsavedEdits(){return wsDirty||!!wsPhotoEditor?.dirty();}
 async function wsCanLeave(){return !wsHasUnsavedEdits()||(await siteConfirm('角色卡还有未保存的修改。放弃修改并离开？'))}
 // P9-B1：从错误框点“去设置”时记下当前对话。设置页顶部给一个返回按钮；还没发过消息的新对话在这段时间里不丢。
 let settingsReturnChatV030=null;
-async function wsGo(path){
- if(path===wsPage)return;
- if(!idle()||!(await wsCanLeave()))return;
- await flushEdits();wsDirty=false;
- if(wsPath()!==path)history.pushState(null,'','#/'+path);
- await wsRender();
+// 引导和连接错误沿用 wsGo('settings')。侧栏传 null，保留上次选中的分组。
+async function wsGo(path,settingId='apiKey'){
+ if(path!==wsPage){
+  if(!idle()||!(await wsCanLeave()))return;
+  await flushEdits();wsDirty=false;
+  if(wsPath()!==path)history.pushState(null,'','#/'+path);
+  await wsRender();
+ }
+ if(path==='settings'&&wsPage===path&&settingId)revealSetting(settingId);
 }
 function wsChatSelected(id){
  if(!wsReady)return;
@@ -594,15 +597,21 @@ function wsRoleGrid(target,all){
  for(const c of filtered){
   const item=wsEl(target,'article',null,'ws-role-card');
   const main=wsButton(item,'',()=>wsGo('character/'+encodeURIComponent(c.id)),'ws-card-main');
-  avatarInto(wsEl(main,'span',null,'avatar'),c);wsEl(main,'strong',c.displayName||c.name);wsEl(main,'small',c.mode==='companion'?'长期陪伴':'故事 / 角色扮演','ws-mode-badge');roleIntro(main,c.intro);wsEl(main,'small',(counts.get(c.id)||0)+' 段对话');
-  SlothCloud.renderRoleStorageBadge(main,c,'grid');
+  avatarInto(wsEl(main,'span',null,'avatar'),c);
+  wsEl(main,'strong',c.displayName||c.name);
+  wsEl(main,'small',c.mode==='companion'?'长期陪伴':'故事 / 角色扮演','ws-mode-badge');
+  roleIntro(main,c.intro);
+  const meta=wsEl(main,'span',null,'ws-role-meta');
+  wsEl(meta,'small',(counts.get(c.id)||0)+' 段对话');
+  SlothCloud.renderRoleStorageBadge(meta,c,'grid');
   const origin=roleOriginV028(c);
   if(origin.kind!=='local'){
-   const badge=roleSourceBadgeV028(main,c);
+   const badge=roleSourceBadgeV028(meta,c);
    if(origin.kind==='published')badge.textContent='我发布的 · 第 '+origin.revision+' 版';
    
   }
-  wsButton(item,'开始新对话',()=>wsNewChat(c.id),'role-start');wsRoleActions(item,c);
+  const actions=wsEl(item,'div',null,'ws-role-actions');
+  wsButton(actions,'开始新对话',()=>wsNewChat(c.id),'role-start');wsRoleActions(actions,c);
  }
  // Remote directory rows currently carry no mode.
  if(mode==='rp')SlothCloud.appendRemoteRoleStubs(target);
@@ -662,8 +671,8 @@ async function wsRolePage(root,c,tab,all,draft=null){
  if(currentChat?.characterId!==c.id)currentChat=null;
  currentCharacter=c;renderCharacterSettings();if(draft)RoleEditorsC6.bindHeader(draft);
  const top=wsEl(root,'header',null,'ws-role-header');
- const avatar=tab==='overview'?wsButton(top,'',()=>RoleEditorsC6.pickAvatar(draft),'role-avatar-button'):top;
- if(tab==='overview')avatar.setAttribute('aria-label','更换头像');
+ const avatar=wsButton(top,'',()=>RoleEditorsC6.pickAvatar(draft),'role-avatar-button');
+ avatar.setAttribute('aria-label','更换头像');
  avatarInto(wsEl(avatar,'span',null,'avatar'),c);
  const labels=wsEl(top,'div');wsEl(labels,'h1',c.displayName||c.name);wsEl(labels,'p','第 '+history.at(-1).number+' 版 · '+fmtWhen(c.updatedAt||history.at(-1).at),'help');
  roleSourceBadgeV028(labels,c);
@@ -733,6 +742,7 @@ async function wsSettings(){
  if(settingsReturnChatV030&&currentChat?.id===settingsReturnChatV030){const id=settingsReturnChatV030;$('wsSettingsPage').prepend(wsButton($('wsSettingsPage'),'← 回到刚才的对话',()=>wsGo('chat/'+encodeURIComponent(id)),'assembly-return settings-return-v030'))}
 }
 async function wsRender(){
+ if(RoleEditorsC6.refreshAvatar())return;
  const seq=++wsRendering,path=wsPath(),[route,id,tab]=path.split('/');
  if(route==='chat'){
   if(!id)return wsReplaceHome();
@@ -771,7 +781,7 @@ async function wsRender(){
    });
    if(wsRoleSection()===mode)button.setAttribute('aria-current','page');
   }
-  const grid=wsEl(root,'div',null,'ws-role-grid');wsSearch(bar,'characters',()=>wsRoleGrid(grid,all));
+  const grid=wsEl(root,'div',null,'ws-role-grid ws-my-roles');wsSearch(bar,'characters',()=>wsRoleGrid(grid,all));
   const sort=wsEl(bar,'select');sort.setAttribute('aria-label','角色排序');sort.add(new Option('最近','recent'));sort.add(new Option('名字','name'));
   sort.value=wsRoleSort;sort.onchange=()=>{wsRoleSort=sort.value;wsRoleGrid(grid,all)};
   wsRoleGrid(grid,all);
@@ -794,7 +804,7 @@ function wsDataChanged(){
 async function wsInit(){
  const nav=$('wsNavItems'),config=SlothCloud.extendNav(workspaceNav);
  for(const [path,icon,name] of config){
-  const b=wsButton(nav,'',()=>wsGo(path));b.dataset.path=path;wsEl(b,'span',icon).setAttribute('aria-hidden','true');wsEl(b,'span',name);
+  const b=wsButton(nav,'',()=>wsGo(path,null));b.dataset.path=path;wsEl(b,'span',icon).setAttribute('aria-hidden','true');wsEl(b,'span',name);
  }
  SlothCloud.mountWorkspace({nav:$('wsNav')});
  const settings=$('settingsDialog').querySelector('.dialog-body');

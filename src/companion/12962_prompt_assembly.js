@@ -7,7 +7,7 @@ const companionAssemblyModules=[
  ['voice','语气样本','B','rule'],['corrections','语气修正','B','rule'],
  ['realTime','陪伴 · 真实时间','B','rule'],['ownLife','他自己的日常','B','rule'],
  ['webRule','联网说明','B','rule'],['capability','能力边界','C','rule'],['photoRule','相机说明','C','rule'],
- ['relationship','关系说明','B','data','memory'],['identityGuard','空人设护栏','B','rule'],
+ ['relationship','关系说明','B','data','memory'],['userProfile','关于你','B','data','memory'],['identityGuard','空人设护栏','B','rule'],
  ['recent','最近参考','B','data','chats'],['memo','手写连续性笔记','B','data','conversation'],
  ['summary','已有摘要','B','data','conversation'],['history','聊天历史','C','locked','conversation'],
  ['librarian','图书管理员检索结果','D','data','supplement'],['timeWeather','时间与天气行','D','data','card'],
@@ -120,6 +120,10 @@ function companionAssembleMessages(chat,options={}){
  const reference=companionReference(chat);
  if(reference&&!selected&&!options.skipRetrieval)append('librarian',reference,'D',{literal:true});
  const recall=companionRecallRule(chat,blocks.filter(b=>b.id==='librarian').map(b=>b.text).join('\n'),lang);
+ if(!options.skipRetrieval&&blocks.some(b=>b.id==='librarian')){
+  const retiredSchedules=companionRetiredSchedules(companionMemoryArchive(chat));
+  if(retiredSchedules.length)append('librarian',companionScheduleGuide+'\n'+JSON.stringify({retiredSchedules}),'D',{literal:true});
+ }
  if(recall)push('librarian',recall,'D','system',true);
  if(options.webHelper&&!options.skipRetrieval)append('webData',webHelperPrompt(chat,options.webHelper),'D',{literal:true});
  // Companion mode has no world facts; preserve the shared helper if an old
@@ -144,6 +148,12 @@ function companionAssemblyFingerprint(chat,archive){
 }
 async function prepareCompanionAssemblyTurn(chat,{mode='reply',signal,preview=false,skipRetrieval=false,beginLibrarianUsage}={}){
  signal??=new AbortController().signal;
+ const pending=mode==='reply'&&companionOpenJobs.get(chat.id);
+ if(pending){
+  let timer;
+  try{await Promise.race([pending.catch(()=>{}),new Promise(resolve=>{timer=setTimeout(resolve,2000);})]);}
+  finally{clearTimeout(timer);}
+ }
  if(mode==='reply'||!companionRolePrevious.has(chat))await prepareCompanionRoleTime(chat,signal);
  companionAssemblySendCache.delete(chat);
  if(!preview&&mode==='reply'){
@@ -151,15 +161,19 @@ async function prepareCompanionAssemblyTurn(chat,{mode='reply',signal,preview=fa
   companionAssemblyPreviews.delete(chat.id);
   const stored=await db.getMeta('companion:'+chat.characterId);
   const age=cached?Date.now()-cached.at:Infinity;
-  if(cached&&age>=0&&age<companionAssemblyPreviewMaxAge&&cached.fingerprint===companionAssemblyFingerprint(chat,stored)){
-   // Expiration belongs to a real send. It must still be committed when the
-   // already-previewed messages are consumed without rerunning retrieval.
-   const expired=clone(stored||emptyCompanionArchive());normalizeCompanionArchive(expired);
-   if(expireCompanionOpen(expired,companionDate(new Date())))await changeCompanionArchive(chat.characterId,a=>expireCompanionOpen(a,companionDate(new Date())));
+  // A new occurrence gets its permanent ID only on a real write. Never
+  // charge a reminder against a temporary preview ID.
+  const knownIds=new Set(stored?.open?.map(item=>item.id));
+  if(cached&&age>=0&&age<companionAssemblyPreviewMaxAge&&cached.archive?.open?.every(item=>knownIds.has(item.id))&&
+   cached.fingerprint===companionAssemblyFingerprint(chat,stored)){
    const selected=clone(cached.selected);
    if(await previewExcerptsUnchanged(chat,selected,signal)){
+     // Commit expiration only on real send.
+    const today=companionDate(new Date()),expired=normalizeCompanionArchive(clone(stored||emptyCompanionArchive()));
+     if(companionTurnExpiry(expired,chat,today))
+      await changeCompanionArchive(chat.characterId,a=>companionTurnExpiry(a,chat,today));
     companionReferences.set(chat,clone(cached.archive));
-    const turn=clone(cached.turn);turn.userId=latestTrackerUser(chat)?.id||'';companionMemoryTurns.set(chat,turn);
+     companionMemoryTurns.set(chat,{...cached.turn,userId:latestTrackerUser(chat)?.id||''});
     if(selected)librarianResults.set(chat,selected);else librarianResults.delete(chat);
     if(cached.timeState===companionTurnWeatherState(chat)){
       if(cached.weather)weatherForChat.set(chat,cached.weather);else weatherForChat.delete(chat);
@@ -199,7 +213,7 @@ async function previewCompanionRequest({original=currentChat,previewText,skipRet
  const lookup=await prepareCompanionAssemblyTurn(chat,{preview:true,skipRetrieval,signal});
  const messages=await companionRequestMessages(chat,{webHelper:lookup?.data,preview:true,skipRetrieval,showLore:false});
  const assembly=companionAssemblyResults.get(chat),requestProfile=clone(profile());
- const payload=API.buildRequest({profile:requestProfile,settings:clone(state.settings),kind:'chat',stream:state.settings.streaming,messages}).payload;
+ const payload=API.buildRequest({profile:requestProfile,settings:chatRequestSettings(chat,requestProfile),kind:'chat',stream:state.settings.streaming,messages}).payload;
  if(!skipRetrieval&&canReuse)companionAssemblyPreviews.set(chat.id,{at:Date.now(),fingerprint,assembly:clone(assembly),
   archive:clone(companionReferences.get(chat)),turn:clone(companionMemoryTurns.get(chat)),selected:clone(librarianResults.get(chat)||null),
   weather:weatherForChat.get(chat),timeState:companionTurnWeatherState(chat),webMode:latestTrackerUser(chat)?.webMode,lookup:clone(lookup)});
@@ -260,7 +274,8 @@ function companionAssemblyRuleEditor(c,chat,module,defaultText,onSave){
 async function companionAssemblyDataLink(c,module){
  const base='character/'+encodeURIComponent(c.id);
  const options={settings:'settings',chats:'chats',conversation:currentChat?.characterId===c.id&&currentChat.companion?'chat/'+encodeURIComponent(currentChat.id):base};
- return leaveCompanionAssembly(c,options[module.link]||base+'/'+(module.link||'card'));
+ const target=module.id==='persona'?'userPersona':module.id==='webData'?'webSearchEnabled':null;
+ return leaveCompanionAssembly(c,options[module.link]||base+'/'+(module.link||'card'),target);
 }
 async function renderCompanionAssembly(parent,c){
  if(c.mode!=='companion')return;
@@ -519,11 +534,11 @@ function assemblyScroll(){
  }
  return document.scrollingElement;
 }
-async function leaveCompanionAssembly(c,path) {
+async function leaveCompanionAssembly(c,path,target) {
  const panel=document.querySelector('[data-assembly-role]');
  history.replaceState({...history.state,assemblyView:{open:panel?.open??true,top:assemblyScroll()?.scrollTop||0}},'');
  assemblyReturn={from:assemblyPath(c.id),to:path};
- await wsGo(path);
+ await wsGo(path,target);
 }
 function renderAssemblyReturn(path) {
  document.querySelectorAll('.assembly-return').forEach(button=>button.remove());
@@ -575,21 +590,19 @@ function renderCreationV023(root){
   wsEl(button,'strong',title);wsEl(button,'small',help);
   button.onclick=()=>{selected=id;for(const child of choices.children)child.setAttribute('aria-pressed',String(child===button));};
  }
- const grid=wsEl(root,'div',null,'creation-grid');
- const cards=wsEl(grid,'section',null,'section');
- wsEl(cards,'h2','角色卡');
- const branches=wsEl(cards,'div',null,'creation-grid');
- const form=wsEl(branches,'div'),tools=wsEl(branches,'div');
- wsEl(form,'h3','直接创建');
+ const grid=wsEl(root,'div',null,'creation-grid creation-actions');
+ const form=wsEl(grid,'section',null,'creation-card');
+ wsEl(form,'h2','直接创建');
  const name=wsEl(wsEl(form,'label','角色名字','field'),'input');
  const template=wsEl(wsEl(form,'label','结构','field'),'select');template.setAttribute('aria-label','模板');
  template.add(new Option('酒馆结构（SillyTavern / Chub V2：描述、性格、场景、开场白、示例对话）','simple'));
  template.add(new Option('OD 结构（Personality、APD、ED、Scenario 等分栏，结构相对简单）','od'));
  wsButton(form,'新建空白角色',()=>roleCreate(template.value,name.value,selected,name),'primary');
- wsEl(tools,'h3','导入角色卡');
+ const tools=wsEl(grid,'section',null,'creation-card');
+ wsEl(tools,'h2','导入角色卡');
+ wsEl(tools,'p','可直接拖入文件。酒馆卡支持 JSON / PNG / CHARX，OD 卡支持 01–07 文本文件或 ZIP。','help drop-hint-v0281');
+ wsButton(tools,'导入酒馆角色卡（V1 / V2 / V3）',()=>wsStartV2(null,selected));
  wsButton(tools,'导入 OD 角色卡',()=>wsStartOD(null,selected));
- wsButton(tools,'导入酒馆角色卡（V1 / V2 / V3，JSON / PNG / CHARX）',()=>wsStartV2(null,selected));
- wsEl(tools,'p','也可以把角色卡文件直接拖到这一页：PNG / JSON / CHARX 按酒馆卡导入，OD 的 01–07 文本文件或 ZIP 按 OD 卡导入。','help drop-hint-v0281');
  {const dropRoot=$('wsPage'),onCreate=()=>$('app')?.dataset.wsPage==='create',isFiles=e=>[...(e.dataTransfer?.types||[])].includes('Files');
   dropRoot.ondragover=e=>{if(!onCreate()||!isFiles(e))return;e.preventDefault();e.dataTransfer.dropEffect='copy';dropRoot.classList.add('drop-hover-v0281');};
   dropRoot.ondragleave=e=>{if(!dropRoot.contains(e.relatedTarget))dropRoot.classList.remove('drop-hover-v0281');};
@@ -597,10 +610,10 @@ function renderCreationV023(root){
    const cardFiles=files.filter(f=>/\.(png|json|charx|webp)$/i.test(f.name));roleImportTarget=null;nextImportPurpose=selected;
    if(cardFiles.length===files.length){if(cardFiles.length>1)showToast('一次导入一张酒馆卡，先导入第一张：'+cardFiles[0].name);workshopDispatchFile(cardFiles[0]);}
    else{openODImport();runUI(()=>loadODFiles(files));}};}
- const imports=wsEl(grid,'section',null,'section');
+ const imports=wsEl(grid,'section',null,'creation-card');
  wsEl(imports,'h2','导入历史聊天');
- wsButton(imports,'从 ChatGPT / DeepSeek / OD 导入聊天记录',()=>openImportChat(selected),'primary');
  wsEl(imports,'p','导入后可以整理成长期记忆或接着聊。','help');
+ wsButton(imports,'从 ChatGPT / Claude / DeepSeek / OD 导入聊天记录',()=>openImportChat(selected),'primary');
 }
 function parseClaudeConversation(row){
  const report={skipped:Object.create(null),unknown:Object.create(null),assets:Object.create(null)};
@@ -609,8 +622,30 @@ function parseClaudeConversation(row){
  for(const entry of row.chat_messages){
   const role=entry?.sender==='human'?'user':entry?.sender==='assistant'?'assistant':'';
   if(!role){countExport(report.skipped,'其他角色');continue;}
-  const blocks=Array.isArray(entry.content)?entry.content.filter(item=>item?.type==='text').map(item=>safe(item.text)).filter(Boolean):[];
-  const content=blocks.length?blocks.join('\n'):safe(entry.text);
+  const blocks=[];
+  for(const block of Array.isArray(entry.content)?entry.content:[]){
+   const type=block?.type;
+   if(type==='text'){
+    if(typeof block.text==='string'&&block.text.trim())blocks.push(block.text);
+   }else if(type==='thinking'||type==='redacted_thinking')countExport(report.skipped,'思考过程');
+   else if(type==='tool_use'||type==='tool_result')countExport(report.skipped,'工具消息');
+   else{
+    countExport(report.skipped,'未知内容片段');
+    countExport(report.unknown,typeof type==='string'&&type?'part:'+type:'part:unknown');
+   }
+  }
+  if(!blocks.length&&typeof entry.text==='string'&&entry.text.trim())blocks.push(entry.text);
+  // Both lists can describe the same file. Only keep placeholders, never extracted_content.
+  for(const list of [entry.attachments,entry.files]){
+   for(const item of Array.isArray(list)?list:[]){
+    const name=item?.file_name||item?.filename||item?.name;
+    const image=item?.file_kind==='image'||/^image\//i.test(item?.file_type||item?.mime_type||item?.mimeType||'');
+    if(!image&&!(typeof name==='string'&&name.trim())){countExport(report.skipped,'无文件名附件');continue;}
+    const value=image?'[图片]':'[文件：'+name+']';
+    if(!blocks.includes(value)){blocks.push(value);countExport(report.assets,image?'图片':'文件');}
+   }
+  }
+  const content=blocks.join('\n');
   if(!content.trim()){countExport(report.skipped,'空消息');continue;}
   const model=safe(entry.model);if(model)models.add(model);
   messages.push({sourceId:safe(entry.uuid)||uid(),role,content,createdAt:time(entry.created_at),model});

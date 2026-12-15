@@ -26,14 +26,27 @@ function mergePrivateAppearanceV027(role,body,includeEqual=false){
  role.photoReferenceStamp=body.photoReferenceStamp;
  return true;
 }
+// Only the Worker returns HTTP 404 for absent objects. Keep GitHub's direct reads.
+async function ownedAppearanceDirectoryV027(){
+ const adapter=syncAdapterV030();
+ if(adapter.id!=='cloudflare')return null;
+ const account=cloudAccountV029();
+ const {rows}=await adapter.list('cards');
+ cloudAssertAccountV029(account);
+ return new Map(rows.map(row=>[row.id,row]));
+}
+// Session-only evidence from validated reads. IDs already include the account.
+const appearanceVersionsV027=new Map();
 async function usePrivateAppearanceV027(role,remoteId,localId=role.id){
  if(!mzMe||await cardChannelBlockedV035(localId,remoteId))return role;
  const appearanceId=await privateAppearanceIdV027(remoteId);
+ const cards=await ownedAppearanceDirectoryV027();
+ if(cards&&!cards.has(appearanceId))return role;
  const row=await readPrivateAppearanceV027(appearanceId,remoteId);
  if(!await cardChannelBlockedV035(localId,remoteId))mergePrivateAppearanceV027(role,row?.body,true);
  return role;
 }
-async function syncPrivateAppearanceV027(id,remoteId){
+async function syncPrivateAppearanceV027(id,remoteId,cards){
  if(!mzMe||!remoteId)return;
  const account=cloudAccountV029(),scope=cardScopeV035(remoteId);
  return mzCardJob('appearance:'+remoteId,async()=>{
@@ -41,13 +54,31 @@ async function syncPrivateAppearanceV027(id,remoteId){
   for(let attempt=0;attempt<3;attempt++){
    if(await cardChannelBlockedV035(id,remoteId))return;
    cloudAssertAccountV029(account);
-   let row;try{row=await readPrivateAppearanceV027(appearanceId,remoteId);}catch(error){const failedRole=await db.getCharacter(id);if(failedRole)await appearanceSyncLogV028(failedRole,'pull','','failed');throw error;}
+   let row=null;
+   try{
+    // A concurrent create yields 409 on baseRev 0. Always re-read on retry.
+    if(!attempt&&cards===undefined)cards=await ownedAppearanceDirectoryV027();
+    const meta=cards?.get(appearanceId);
+    if(!attempt&&cards&&!meta){
+     if(!privateAppearanceBodyV027(await db.getCharacter(id),remoteId))return;
+    }else{
+     const known=appearanceVersionsV027.get(appearanceId);
+     if(!attempt&&known&&meta?.rev===known.rev&&!meta.deleted&&meta.visibility==='private'
+      &&(await db.getCharacter(id))?.photoReferenceStamp===known.stamp)return;
+     row=await readPrivateAppearanceV027(appearanceId,remoteId);
+    }
+   }catch(error){
+    const failedRole=await db.getCharacter(id);
+    if(failedRole)await appearanceSyncLogV028(failedRole,'pull','','failed');
+    throw error;
+   }
    const link=await db.getMeta(mzCardKey(id));if(link?.remoteId!==remoteId)return;
    const initial=await db.getCharacter(id);
    if(initial)await appearanceSyncLogV028(initial,'pull',row?.body?.photoReferenceStamp||'');
    if(!initial||initial.roleArchived||row?.deleted)return;
    const stamp=row?.body?.photoReferenceStamp;
    if(stamp&&!Number.isFinite(RoleFieldsC1.stampTime(stamp)))throw appError('外貌版本时间无效，请先核对。');
+   if(cards&&stamp&&row.rev)appearanceVersionsV027.set(appearanceId,{rev:row.rev,stamp});
    if(stamp&&(!Number.isFinite(RoleFieldsC1.stampTime(initial.photoReferenceStamp))||stamp>initial.photoReferenceStamp)){
     await cardReceiveFieldsC1(id,row.body,link,{},account);
     return;
@@ -64,10 +95,10 @@ async function syncPrivateAppearanceV027(id,remoteId){
   }
  });
 }
-async function syncLinkedAppearancesV027(){
+async function syncLinkedAppearancesV027(cards){
  let failure;
  for(const [id,link] of mzCards){
-  if(link.remoteId)try{await syncPrivateAppearanceV027(id,link.remoteId);}catch(error){failure??=error;}
+  if(link.remoteId)try{await syncPrivateAppearanceV027(id,link.remoteId,cards);}catch(error){failure??=error;}
  }
  if(failure)throw failure;
 }

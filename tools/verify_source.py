@@ -9,7 +9,7 @@ sys.path.insert(0,str(Path(__file__).resolve().parent))
 import assemble
 import profile_checks as checks
 
-FROZEN = '3673c452f7951f8740a62d817f71b6ab3b139dc9785c8454bb41308350bf497a'
+FROZEN = '830aa0c21c74c511140e951c666de5e45bd99aaae67511d9ed8799b288de429e'
 FROZEN_COUNT = 56
 # Directory notes that live next to the fragments. They are not part of any build.
 README_DIRS = ('app','attachments','cache','cloud','companion','compat','content','data','display','entry','mvu',
@@ -85,7 +85,7 @@ def verify():
             checks.require(page.count(embedded)==1 and embedded,'Embedded sandbox mismatch')
             checks.require_open_source_clean(profile,checks.scan_open_source(files))
             checks.require(not checks.scan_interface_text(page,loader),'Forbidden interface text')
-            for data,count in ((page,5),(loader,1)):
+            for data,count in ((page,6),(loader,1)):
                 scripts=checks.executable_scripts(data)
                 checks.require(len(scripts)==count,'Unexpected script inventory')
                 for kind,source in scripts:

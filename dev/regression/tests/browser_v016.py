@@ -36,6 +36,8 @@ window.v016={
 """
 
 class SyntheticModel:
+    relationship_text='我们是 Lina 和灯塔伙伴。双方约定每天按真实时间检查日志。'
+
     def __init__(self):
         self.packets=[]
         self.hold_after=None
@@ -65,9 +67,22 @@ class SyntheticModel:
         elif kind=='L4-MERGE':
             result={'summary':'合并同一天的全部记录。','tags':['灯塔'],'quotes':data['parts'][0]['quotes']}
         elif kind=='AGED':
-            assert set(data)=={'days'} and 1<=len(data['days'])<=6
+            assert set(data)=={'calendar','days'} and 1<=len(data['days'])<=6
+            today=datetime.fromisoformat(data['calendar']['today']['date']).date()
+            first=today-timedelta(days=today.weekday()+7)
+            def stamp(day):
+                return {'date':day.isoformat(),'weekday':'周'+'一二三四五六日'[day.weekday()]}
+            assert data['calendar']=={'today':stamp(today),'days':[stamp(first+timedelta(days=i)) for i in range(28)]}
             assert all(set(row)=={'date','summary','points'} for row in data['days'])
             result={'days':[{'date':row['date'],'summary':'Lina 与伙伴讨论灯塔的约定。'} for row in data['days']]}
+        elif kind=='PROFILE':
+            assert data['days'] and all(set(day)=={'date','summary','user'} for day in data['days'])
+            result={'ops':[]}
+            for day in data['days']:
+                if '我睡前看纸质散文。周敏是我妈妈，住无锡。' in day['user']:
+                    result={'ops':[
+                        {'op':'add','topic':'self','text':'你睡前看纸质散文。','quote':'我睡前看纸质散文','dates':[day['date']]},
+                        {'op':'add','topic':'people','text':'周敏是你妈妈，住无锡。','quote':'周敏是我妈妈，住无锡','dates':[day['date']]}]}
         elif kind=='L2':
             result={'summary':'Lina 与伙伴持续核对灯塔日志，并在月底确认新的日常约定。'}
         elif kind=='PERSONA':
@@ -76,7 +91,7 @@ class SyntheticModel:
             result={'kind':'companion'}
         else:
             assert kind=='L0',kind
-            result={'text':'我们是 Lina 和灯塔伙伴。双方约定每天按真实时间检查日志。',
+            result={'text':self.relationship_text,
                     'dates':[r['date'] for r in data['recent'][-2:]],'references':[r['id'] for r in data['migrationReferences']]}
         result={'model':packet['model'],'choices':[{'message':{'content':json.dumps(result,ensure_ascii=False)},'finish_reason':'stop'}],'usage':usage()}
         try:

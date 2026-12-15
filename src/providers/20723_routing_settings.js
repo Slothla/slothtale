@@ -1,10 +1,9 @@
 /* v0.29 C. Progressive settings; routing applies only to OpenRouter requests. */
-let routingFocusPendingV029=false;
 // Some auxiliary callers intentionally omit the legacy sampling settings.
 // Expose only this feature's preferences so their opt-out is still respected.
 window.getRoutingSettingsV029=()=>({openRouterCache:state.settings.openRouterCache,openRouterMetadataV029:state.settings.openRouterMetadataV029,openRouterRoutingV029:state.settings.openRouterRoutingV029});
 function renderRoutingSettingsV029(){
- const group=$('advancedSettings'),parent=group?.querySelector(':scope > .advanced-body')||group?.querySelector('.advanced-body');if(!parent)return;
+ const parent=$('advancedRouting');if(!parent)return;
  $('routingSettingsV029')?.remove();
  const section=wsEl(parent,'section',null,'section');section.id='routingSettingsV029';
  wsEl(section,'h3','服务商偏好');
@@ -47,13 +46,10 @@ function renderRoutingSettingsV029(){
   state.settings.openRouterRoutingV029={mode:checked.mode,providers:checked.mode==='none'?providers.value.split(/[,，;；\n]+/).map(x=>x.trim()).filter(Boolean):checked.order};
   await persistSettings();status.textContent='已保存；从下一次 OpenRouter 请求开始生效。';
  },'primary');
- if(routingFocusPendingV029&&$('app')?.dataset.wsPage==='settings'){
-  routingFocusPendingV029=false;group.open=true;section.scrollIntoView?.({block:'center'});mode.focus();
- }
 }
 const routingPreviousSettingsV029=renderSettings;
 renderSettings=function(){const result=routingPreviousSettingsV029.apply(this,arguments);renderRoutingSettingsV029();return result;};
-window.openRoutingSettingsV029=function(){routingFocusPendingV029=true;wsGo('settings');if($('app')?.dataset.wsPage==='settings')renderRoutingSettingsV029();};
+window.openRoutingSettingsV029=()=>wsGo('settings','routingModeV029');
 const routingPreviousReplyUsageV029=renderReplyUsage;
 renderReplyUsage=function(parent,message,label=''){
  const detail=routingPreviousReplyUsageV029(parent,message,label),rows=Usage.recordsFor(message).filter(row=>row.kind==='chat'||!row.kind);

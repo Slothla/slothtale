@@ -285,7 +285,7 @@
   const APP_MAX_TOKENS = 65536;
   const profiles = Object.freeze({
     deepseek: Object.freeze({id:'deepseek', name:'DeepSeek 官方', baseUrl:'https://api.deepseek.com', model:'deepseek-flash', keyUrl:'https://platform.deepseek.com/api_keys', creditUrl:'https://platform.deepseek.com/top_up'}),
-    openrouter: Object.freeze({id:'openrouter', name:'OpenRouter', baseUrl:'https://openrouter.ai/api/v1', model:'deepseek/deepseek-v4.1-flash-1017', keyUrl:'https://openrouter.ai/keys', creditUrl:'https://openrouter.ai/settings/credits'}),
+    openrouter: Object.freeze({id:'openrouter', name:'OpenRouter', baseUrl:'https://openrouter.ai/api/v1', model:'deepseek/deepseek-v4.1-flash-1214', keyUrl:'https://openrouter.ai/keys', creditUrl:'https://openrouter.ai/settings/credits'}),
     custom: Object.freeze({id:'custom', name:'自定义接口', baseUrl:'', model:'', keyUrl:'', creditUrl:''})
   });
   const plain = v => typeof v === 'string' ? v : (v == null ? '' : String(v));
@@ -336,6 +336,16 @@
   }
   const vettedOpenRouterModels=new Map(Object.entries({"google/gemini-4-hydrogen": {"defaultEffort": "medium", "sampling": ["temperature", "topP"]}, "google/gemini-4-carbon": {"defaultEffort": "medium", "sampling": ["temperature", "topP"]}, "google/gemini-4-neon": {"defaultEffort": "medium", "sampling": ["temperature", "topP"]}, "openai/gpt-5.6-sol": {"defaultEffort": null, "sampling": []}, "openai/gpt-6.2-sol": {"defaultEffort": "medium", "sampling": []}, "anthropic/claude-opus-5.5": {"defaultEffort": "high", "sampling": [], "explicitCache": "anthropic"}, "anthropic/claude-sonnet-5.5": {"defaultEffort": "high", "sampling": [], "explicitCache": "anthropic"}, "anthropic/claude-sonnet-4.6": {"defaultEffort": "high", "sampling": [], "explicitCache": "anthropic"}}));
   function routerOptionsV029(settings){let inherited={};try{if(typeof root.getRoutingSettingsV029==='function')inherited=root.getRoutingSettingsV029()||{};}catch{}return {...inherited,...(settings||{})};}
+  const forcedRouterReasoning=model=>/^(?:z-ai\/glm-5\.3|google\/gemini-4-argon)/.test(model);
+  function canToggleReasoning(profile){
+    const model=plain(profile.model).trim(),flavor=flavorOf(profile);
+    const deepSeekToggle=id=>/^deepseek-(?:flash|v4(?:\.\d+)?-(?:flash|pro)(?:-[\w-]+)?)$/.test(id);
+    if(flavor==='deepseek')return deepSeekToggle(model);
+    if(flavor!=='openrouter'||forcedRouterReasoning(model))return false;
+    const known=vettedOpenRouterModels.get(model);
+    if(known)return !known.defaultEffort;
+    return model==='xiaomi/mimo-v2.6-pro'||(model.startsWith('deepseek/')&&deepSeekToggle(model.slice(9)));
+  }
   function buildRequest(options) {
     const o=options||{}, profile=profileOf(o.profile), s=o.settings||{}, warnings=[];
     const flavor=flavorOf(profile), kind=o.kind||'chat', isChat=kind==='chat';
@@ -343,12 +353,20 @@
     const model=plain(profile.model).trim();
     if(!model) throw new ApiError(0,'还没有选择模型','请在设置中填写服务商提供的模型 ID。','configuration');
     if(!Array.isArray(o.messages)||!o.messages.length) throw new ApiError(0,'没有可发送的内容','请先输入一条消息。','configuration');
+    if(kind==='web-helper'&&o.webHelper===true&&profile.id==='deepseek'){
+      const tools=[{type:'deepseek_web_search',name:'deepseek_web_search'}];
+      if(o.readUrl)tools.push({type:'deepseek_read_url',name:'deepseek_read_url'});
+      const payload={model:profiles.deepseek.model,system:o.messages[0].content,messages:o.messages.slice(1),
+        stream:false,max_tokens:o.maxTokens,thinking:{type:'disabled'},tools};
+      return {url:profiles.deepseek.baseUrl+'/anthropic/v1/messages',payload,warnings,budgetInfo:{flavor},deepSeekWeb:true};
+    }
     let requested=Number(o.maxTokens??s.maxTokens??4096);
     if(!Number.isFinite(requested)||requested<1) requested=4096;
     let base=Math.max(16,Math.min(APP_MAX_TOKENS,Math.round(requested)));
     if(requested>APP_MAX_TOKENS) warnings.push('本包单次生成预算上限为 65536 token，已限制到此值。');
     let total=base, reserve=0;
-    const forcedReasoning=flavor==='openrouter'&&/^(?:z-ai\/glm-5\.3|google\/gemini-4-argon)/.test(model);
+    // 已保存的 Argon 请求会转给 Carbon，仍沿用保守的推理设置。
+    const forcedReasoning=flavor==='openrouter'&&forcedRouterReasoning(model);
     const capability=profile.id==='openrouter'?vettedOpenRouterModels.get(model):null;
     const providerDefault=effort==='off'&&capability?.defaultEffort;
     const budgetEffort=effort!=='off'?effort:providerDefault||(forcedReasoning?'low':'off');
@@ -361,7 +379,9 @@
     }
     if(total>APP_MAX_TOKENS) {total=APP_MAX_TOKENS;warnings.push('推理余量已达到本包 65536 token 上限；仍可能需要手动继续生成。');}
     reserve=total-base;
-    const payload={model,messages:o.messages,stream:o.stream===undefined?(isChat?s.streaming!==false:false):!!o.stream,max_tokens:total};
+    // OpenAI 官方接口的新模型拒收 max_tokens，只认 max_completion_tokens；其他服务保持原字段。
+    let officialOpenAI=false;try{officialOpenAI=flavor==='generic'&&new URL(plain(profile.baseUrl).trim()).hostname==='api.openai.com';}catch(_){}
+    const payload={model,messages:o.messages,stream:o.stream===undefined?(isChat?s.streaming!==false:false):!!o.stream,[officialOpenAI?'max_completion_tokens':'max_tokens']:total};
     if(flavor==='deepseek') {
       payload.thinking={type:effort==='off'?'disabled':'enabled'};
       if(effort!=='off') {
@@ -380,6 +400,14 @@
     }
     const configuredSampling=isChat?s:{temperature:kind==='world'?s.worldTemperature:kind==='test'?0:.2};
     let sampling=configuredSampling;
+    // OpenAI 官方的推理模型（GPT-5/6 系列、o 系列）只接受默认采样，发温度等参数会直接 400。
+    const officialReasoning=officialOpenAI&&/^(?:gpt-[56](?:[.\-]|$)|o\d)/i.test(model);
+    if(officialReasoning){
+      const labels={temperature:'温度',topP:'Top P',frequencyPenalty:'频率惩罚',presencePenalty:'存在惩罚'};
+      const omitted=Object.entries(labels).filter(([key])=>configuredSampling[key]!=null&&configuredSampling[key]!=='').map(([,label])=>label);
+      if(omitted.length&&isChat)warnings.push('OpenAI 官方的推理模型只支持默认采样，本次已省略：'+omitted.join('、')+'。');
+      sampling={};
+    }
     if(capability){
       const labels={temperature:'温度',topP:'Top P',topK:'Top K',frequencyPenalty:'频率惩罚',
         presencePenalty:'存在惩罚',repetitionPenalty:'重复惩罚'};
@@ -421,12 +449,12 @@
       {type:'openrouter:web_fetch',parameters:{engine:'exa',max_uses:2}}
     ];
     // Usage chunks are documented by both preset APIs. Unknown generic services may reject extensions.
-    if(payload.stream&&flavor!=='generic') payload.stream_options={include_usage:true};
+    if(payload.stream&&(flavor!=='generic'||officialOpenAI)) payload.stream_options={include_usage:true};
+    const sid=flavor==='openrouter'||officialOpenAI?plain(o.sessionId||(typeof root.mzSessionId==='function'?root.mzSessionId():'')||'').trim():'';
+    if(sid&&flavor==='openrouter')payload.session_id=('mizuki-'+sid).slice(0,128);
+    if(sid&&(officialOpenAI||model.startsWith('openai/')))payload.prompt_cache_key=root.MizukiCacheTransportV029.promptCacheKey(sid);
     if(flavor==='openrouter'){
-      const sid=plain(o.sessionId||(typeof root.mzSessionId==='function'?root.mzSessionId():'')||'').trim();
-      if(sid) payload.session_id=('mizuki-'+sid).slice(0,128);
       const transport=root.MizukiCacheTransportV029;
-      if(sid&&model.startsWith('openai/'))payload.prompt_cache_key=transport.promptCacheKey(sid);
       const family=profile.id==='openrouter'?transport.cacheFamily(model):null;
       const prefs=routerOptionsV029(s).openRouterCache||{};
       const explicitGPT=family==='gpt'&&prefs.gpt===true;
@@ -545,6 +573,25 @@
       if(error.name==='AbortError'||o.signal?.aborted) throw abortError();
       throw new ApiError(0,'连不上接口服务器',redact(error.message,key),'network');
     }
+    if(config.deepSeekWeb){
+      if(!response.ok)throw new ApiError(response.status,'DeepSeek 联网查询失败');
+      const data=await response.json(),u=data?.usage||{};
+      const valid=n=>Number.isSafeInteger(n)&&n>=0;
+      const read=u.cache_read_input_tokens,write=u.cache_creation_input_tokens;
+      const usage=root.MizukiUsage.normalize({
+        prompt_tokens:valid(u.input_tokens)?u.input_tokens+(valid(read)?read:0)+(valid(write)?write:0):undefined,
+        completion_tokens:u.output_tokens,prompt_cache_hit_tokens:read,cache_write_tokens:write
+      });
+      const count=u.server_tool_use?.web_search_requests;
+      if(valid(count))metadata.webSearchCount=count;
+      if(Number.isFinite(u.cost)&&u.cost>=0)metadata.cost=u.cost;
+      publish(usage);
+      const blocks=Array.isArray(data?.content)?data.content:[];
+      if(data?.stop_reason==='refusal'||data?.refusal||blocks.some(b=>b?.type==='refusal'))
+        throw new ApiError(0,'DeepSeek 拒绝了本次查询','','refusal');
+      if(data?.error||!blocks.length)throw new ApiError(0,'联网返回格式不兼容','','invalid_response');
+      return {webBlocks:blocks,usage,webSearchCount:metadata.webSearchCount};
+    }
     if(!response.ok) {
       let raw='';try{raw=await response.text();}catch(error){if(o.signal?.aborted)throw abortError();raw=error.message;}
       let data;try{data=JSON.parse(raw);}catch(_){data={error:{message:raw||response.statusText}};}
@@ -658,6 +705,7 @@
     else if(e.code==='invalid_response'||e.code==='invalid_stream'){title='接口返回的格式暂时无法读取';message='请检查是否选择了 Chat Completions 兼容接口，也可以在高级设置关闭流式输出后再试。';}
     return {title,message,actionLabel,actionUrl,detail:raw};
   }
-  root.MizukiAPI=Object.freeze({profiles,buildRequest,request,captureReview,humanize,ApiError,redact,APP_MAX_TOKENS});
+  const modelsEndpoint=profile=>endpoint(profile).replace(/\/chat\/completions$/i,'/models');
+  root.MizukiAPI=Object.freeze({profiles,modelsEndpoint,canToggleReasoning,buildRequest,request,captureReview,humanize,ApiError,redact,APP_MAX_TOKENS});
 })(typeof window!=='undefined'?window:globalThis);
 

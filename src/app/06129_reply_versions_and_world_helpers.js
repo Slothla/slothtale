@@ -100,7 +100,7 @@ function updateRerollModelHints() {
  const target=rerollTargetProfile(model),hint=$('rerollModelCapabilities');
  if(custom&&!model){hint.textContent='填写当前服务商提供的完整模型 ID。';return}
  try{
-  const config=API.buildRequest({profile:target,settings:clone(state.settings),kind:'chat',messages:[{role:'user',content:'…'}]});
+  const config=API.buildRequest({profile:target,settings:chatRequestSettings(currentChat,target),kind:'chat',messages:[{role:'user',content:'…'}]});
   hint.textContent=config.warnings.join(' ');
  }catch(error){hint.textContent=error.message||'请检查模型 ID。'}
 }
