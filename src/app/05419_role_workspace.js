@@ -815,8 +815,13 @@ async function wsInit(){
  const options=$('wsChatOptions').querySelector('.dialog-body'),common=$('wsChatCommonActions');
  const mobileTitle=wsEl(options,'p','','help');mobileTitle.id='wsMobileChatTitle';options.prepend(mobileTitle);
  const backup=$('exportOne').closest('.ws-chat-action');
- const without=wsEl(backup,'label','不包含原图（保留缩略图，文件更小）','check');
- const withoutImages=wsEl(without,'input');withoutImages.type='checkbox';withoutImages.id='backupOneWithoutImages';without.prepend(withoutImages);
+ for(const [id,text] of [
+  ['backupOneWithoutImages','不包含原图（保留缩略图，文件更小）'],
+  ['backupOneWithoutSnapshots','不含恢复点（发给别人看时用：恢复点里有已删除的旧消息）']
+ ]){
+  const label=wsEl(backup,'label',null,'check'),input=wsEl(label,'input');
+  input.type='checkbox';input.id=id;label.append(text);
+ }
  const section=wsEl(common,'div',null,'ws-chat-action');
  const chapters=wsButton(section,'章节',()=>{$('wsChatOptions').close();renderRPChapters(currentChat);});chapters.id='rpChaptersOpen';
  wsEl(section,'small','管理故事模式的章节和摘要，供记忆检索使用。','help');

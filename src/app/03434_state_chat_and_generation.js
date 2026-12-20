@@ -1319,14 +1319,47 @@ function backupNotice(text,{duration=0}={}){
  placeDownloadPanelV030();
  if(duration)backupNoticeTimer=setTimeout(hideBackupNotice,duration);
 }
+// 单段文件可能用于分享，只复制已审查的设置，跳过人设、全局指令与自定义规则库。
+const chatBackupSettings=[
+ 'provider','profiles','model','reasoning',
+ 'trackerModel','auxModel','worldProvider','worldModel','worldTemperature','worldMaxTokens','worldTimeoutMs',
+ 'maxTokens','historyLimit','contextFloor','contextCeiling','minReplyTokens','autoContinue','temperature',
+ 'topP','topK','repetitionPenalty','frequencyPenalty','presencePenalty','replyLength','replyLanguage',
+ 'customLength','narrativeStyle','streaming','autoMemoryInterval','autoMemoryMaxChars','greetingChoice',
+ 'diceAutoAnalyze','diceForecastDefault','trackerBothOnce','htmlSource','trackerLegacyLabels','emptyInput',
+ 'hiddenFieldMode','mobileRoleBubbles','includeHiddenFields','contentCalibration','refusalRetry','followStream',
+ 'backupInterval','backupPreset','loreScanMessages','loreMaxChars','showReplyUsage','quickRepliesCollapsed',
+ 'roleSection','disableCardScriptsV026','tavernDefaultsV027','photo','webHelperModel','webSearchAuto',
+ 'webSearchEnabled','webSearchEnabledUserSetV030','webSearchRP','cachePricesV029','costlyRequestThresholdV030',
+ 'openRouterCache','openRouterMetadataV029','openRouterRoutingV029'
+];
+function singleChatBackup(data,chat,withoutSnapshots){
+ const {format,version,appVersion,exportedAt}=data,id=chat.characterId;
+ const characters=data.characters.filter(c=>c.id===id);
+ const settings={};
+ for(const key of chatBackupSettings)if(Object.hasOwn(data.settings,key))settings[key]=data.settings[key];
+ const result={format,version,appVersion,exportedAt,settings,activeId:chat.id,activeCharacterId:id,
+  characters,chats:[chat],backupScope:'chat'};
+ if(data.companionArchives&&Object.hasOwn(data.companionArchives,id))
+  result.companionArchives={[id]:data.companionArchives[id]};
+ if(!withoutSnapshots){
+  result.recoverySnapshots=data.recoverySnapshots.filter(s=>s.chatId===chat.id);
+  const snapshots=data.companionArchiveSnapshots?.filter(s=>s.characterId===id);
+  if(snapshots?.length)result.companionArchiveSnapshots=snapshots;
+ }
+ const role=characters[0];
+ if(role&&data.mizukiPluginsV026&&scriptPermissionsV026(role,chat).run){
+  const {plugins}=MizukiPluginFormatV026.resolve(data.mizukiPluginsV026,role);
+  if(plugins.length)result.mizukiPluginsV026=plugins;
+ }
+ return result;
+}
 async function exportBackup(all=true,chatId=currentChat?.id){
- const data=await fullBackup();
+ let data=await fullBackup();
  const target=all?null:(currentChat && chatId===currentChat.id ? clone(currentChat) : data.chats.find(chat=>chat.id===chatId));
  if(!all){
   if(!target)throw appError('先选择一段已保存的对话。');
-  data.chats=[target];data.characters=data.characters.filter(c=>c.id===target.characterId);
-  data.recoverySnapshots=data.recoverySnapshots.filter(s=>s.chatId===target.id);
-  data.activeId=target.id;data.activeCharacterId=target.characterId;data.backupScope='chat';
+  data=singleChatBackup(data,target,$('backupOneWithoutSnapshots').checked);
  }
  if($(all?'backupWithoutImages':'backupOneWithoutImages').checked)stripBackupAttachmentImages(data);
  lastBackupObject=data;downloadJSON(data,`SlothTale_${all?'全部备份':cleanFilename(target.title)}_${APP_VERSION}_${day()}_${Date.now()}.json`);backupNotice('已请求下载备份（不含 Key）。请确认浏览器下载列表里有 JSON；没看到可重新下载。');return data;
@@ -1393,7 +1426,12 @@ async function importBackupStagesV0301(file){
  }
  if(result.settings&&Object.keys(result.settings).length){
   importStageV0301('恢复设置……');
-  if(await SlothCloud.confirmBackup('聊天已导入。要同时恢复备份中的聊天设置吗？\n现有 Key 会留在本地，不会从文件导入。')){const old=clone(state.settings);state.settings=normalizeSettings(result.settings);for(const id of Object.keys(state.settings.profiles))state.settings.profiles[id].rememberKey=old.profiles[id]?.rememberKey||false;await persistSettings();renderSettings()}
+  if(await SlothCloud.confirmBackup('聊天已导入。要同时恢复备份中的聊天设置吗？\n现有 Key 会留在本地，不会从文件导入。')){
+   const old=state.settings;
+   state.settings=normalizeSettings(data.backupScope==='chat'?{...old,...result.settings}:result.settings);
+   for(const id of Object.keys(state.settings.profiles))state.settings.profiles[id].rememberKey=old.profiles[id]?.rememberKey||false;
+   await persistSettings();renderSettings();
+  }
  }
  showToast(`已导入 ${result.importedCount} 段对话，原记录全部保留。`);
 }

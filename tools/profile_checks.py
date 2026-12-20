@@ -13,7 +13,7 @@ LOCAL_WORDS = ('小站', '云端', '同步')
 OPEN_SOURCE_NAME = ('Our'+'Dream')
 OPEN_SOURCE_ATTRIBUTIONS = tuple('('+name+')' for name in ('Claude','Codex','GPT','Gemini')) + ('Claude '+'acceptance','acceptance '+'fix')
 LOCAL_EXEMPTIONS = {
-    'data/08199_release_changes.js': 'c580a208450a85f9169e5368d0811d753b4c6a8e46a37cfa1be8cc88b45ab915',
+    'data/08199_release_changes.js': '0bb8978b249536d9726f88c687c9fa5ebd3c9146f7d4082365ef3c00ed889f10',
     'sandbox/16945_shared_core.js': '228fb32046bbc8fb4878fa268b248aef2e3271aa3a2db00aa92f2261f89b6fd3',
     'sandbox/17401_serialized_bootstrap.js': 'fd2c7a30819aa9e94bc8ce4cc37cdf359d645a2f484ef4d54fd75de41724d896',
     'scripts/21262_mirror_coalescing.js': 'c8e36aed7d1b628b376eeaa69d8f488a4b981b02a9aed3181cdada6344889b00',

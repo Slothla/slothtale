@@ -611,7 +611,7 @@
       ]);
       const archives = (await Promise.all(characters.map(async c=>[c.id,await this.getMeta('companion:'+c.id)]))).filter(([,value])=>value);
       return {
-        format: 'mizuki-local-chat-backup', version: 2, appVersion: 'v0.33.0', exportedAt: now(),
+        format: 'mizuki-local-chat-backup', version: 2, appVersion: 'v0.33.1', exportedAt: now(),
         settings: withoutCredentials(settingsRecord?.value || {}),
         activeId: activeRecord?.value || null, activeCharacterId: activeCharacterRecord?.value || null,
         characters, chats, recoverySnapshots:recoverySnapshots.filter(record=>record.kind!=='companion'),
@@ -756,7 +756,11 @@
       });
       const rawArchiveSnapshots=data.companionArchiveSnapshots||[];
       if(!Array.isArray(rawArchiveSnapshots))throw new Error('备份中的档案恢复点格式不正确，已停止导入');
-      const importedArchiveSnapshots=rawArchiveSnapshots.map(record=>{
+      const importedArchiveSnapshots=[];
+      for(const record of rawArchiveSnapshots){
+        // 旧单段文件可能夹带未导出角色的档案恢复点。
+        if(data.backupScope==='chat'&&record?.kind==='companion'&&typeof record.characterId==='string'&&
+           record.characterId&&!characterIdMap[record.characterId])continue;
         if(!object(record)||record.kind!=='companion'||!characterIdMap[record.characterId]||!object(record.archive))
           throw new Error('备份含不完整的档案恢复点，已停止导入');
         const copy=clone(record);copy.id=uid();copy.characterId=characterIdMap[record.characterId];copy.chatId='companion:'+copy.characterId;
@@ -764,8 +768,9 @@
           if(typeof value.chatId==='string'&&chatIdMap[value.chatId])value.chatId=chatIdMap[value.chatId];
           if(value.sourceKinds&&typeof value.sourceKinds==='object')value.sourceKinds=Object.fromEntries(Object.entries(value.sourceKinds).map(([id,kind])=>[chatIdMap[id]||id,kind]));
           for(const key of ['ruleSources','importSources'])if(value[key]&&typeof value[key]==='object')value[key]=Object.fromEntries(Object.entries(value[key]).map(([text,ids])=>[text,Array.isArray(ids)?ids.map(id=>chatIdMap[id]||id):ids]));
-          for(const child of Object.values(value))remap(child);};remap(copy.archive);return copy;
-      });
+          for(const child of Object.values(value))remap(child);};remap(copy.archive);
+        importedArchiveSnapshots.push(copy);
+      }
       const rawSnapshots = data.recoverySnapshots || [];
       if (!Array.isArray(rawSnapshots)) throw new Error('备份中的恢复点格式不正确，已停止导入');
       const importedSnapshots = rawSnapshots.map(record => {
