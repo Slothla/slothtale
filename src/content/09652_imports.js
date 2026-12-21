@@ -1623,9 +1623,23 @@ async function readAttachmentWord(file) {
  return Array.from(paragraphs,p=>Array.from(p.getElementsByTagNameNS(p.namespaceURI,'t'),node=>node.textContent).join('')).join('\n');
 }
 let attachmentPdfEngine;
+async function downloadAttachmentPdfEngine() {
+ const asset=document.head.querySelector('meta[name="pdf-engine"]');
+ let bytes;
+ try{
+  const response=await fetch('/plugins/'+asset.content,{mode:'same-origin',redirect:'error',signal:AbortSignal.timeout(20000)});
+  if(!response.ok)throw Error();
+  bytes=await response.arrayBuffer();
+ }catch{throw appError('PDF 读取组件下载失败，请检查网络后重试。');}
+ const hash=await crypto.subtle.digest('SHA-256',bytes);
+ const actual=Array.from(new Uint8Array(hash),n=>n.toString(16).padStart(2,'0')).join('');
+ if(actual!==asset.dataset.sha256)throw appError('PDF 读取组件校验失败，请刷新页面后重试。');
+ return JSON.parse(new TextDecoder().decode(bytes));
+}
 function loadAttachmentPdf() {
  if(!attachmentPdfEngine)attachmentPdfEngine=(async()=>{
-  const files=JSON.parse($('attachmentPdfEngine').textContent);
+  const embedded=$('attachmentPdfEngine');
+  const files=embedded?JSON.parse(embedded.textContent):await downloadAttachmentPdfEngine();
   const load=async data=>{
    // RFC 1924 Base85, with ':' standing in for '<' inside the HTML data script.
    const alphabet="0123456789ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz!#$%&()*+-;:=>?@^_`{|}~";

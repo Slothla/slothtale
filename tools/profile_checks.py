@@ -15,7 +15,7 @@ OPEN_SOURCE_ATTRIBUTIONS = tuple('('+name+')' for name in ('Claude','Codex','GPT
 LOCAL_EXEMPTIONS = {
     # The two approved first-use disclosures describe optional sync destinations.
     'ui/usage_notice.js': 'c856c349fefe7c0f0436b01766bdd006d8986e342ec38a4962b3383713d4da36',
-    'data/08199_release_changes.js': '1fcc6a9407b971c9be7b1bdf85260ebef51ce283a4abaf9384ed07c4d3f7e457',
+    'data/08199_release_changes.js': 'a3702c54671f661067d93fb37c57e9ffa48aeaa5bb97fd6fafdf668536aca156',
     'sandbox/16945_shared_core.js': '228fb32046bbc8fb4878fa268b248aef2e3271aa3a2db00aa92f2261f89b6fd3',
     'sandbox/17401_serialized_bootstrap.js': 'fd2c7a30819aa9e94bc8ce4cc37cdf359d645a2f484ef4d54fd75de41724d896',
     'scripts/21262_mirror_coalescing.js': 'c8e36aed7d1b628b376eeaa69d8f488a4b981b02a9aed3181cdada6344889b00',
@@ -246,6 +246,10 @@ def file_inventory(folder):
     return {path.relative_to(folder).as_posix(): path.read_bytes()
             for path in sorted(folder.rglob('*')) if path.is_file()}
 
+
+def check_embedded_pdf(page):
+    engine = (SRC / 'data/21332_attachment_pdf_engine.html').read_bytes()
+    require(page.count(engine) == 1, 'Embedded PDF engine mismatch')
 
 
 from html import unescape

@@ -181,7 +181,7 @@ async function switchDraftGreeting(chat,index){
  worldReplay(next);renderAll();
 }
 
-const APP_VERSION='v0.34.0',APP_VERSION_LINE='树懒物语 SlothTale '+APP_VERSION;
+const APP_VERSION='v0.34.1',APP_VERSION_LINE='树懒物语 SlothTale '+APP_VERSION;
 // Hotfix 0.31: tools/assemble.py replaces the token with a fingerprint of the built page, so testers can tell builds apart.
 const APP_BUILD_V031='@SRCFP@';
 const ROLE_TABS=[

@@ -116,6 +116,9 @@ class PackageControls(unittest.TestCase):
             subprocess.run([sys.executable,'-B',str(ROOT/'tools/assemble.py'),'--profile',profile,'--output',str(built)],check=True,capture_output=True)
         public=(built/'public/public/index.html').read_bytes();local=(built/'local/index.html').read_bytes()
         self.assertNotEqual(public,local)
+        engine=(ROOT/'src/data/21332_attachment_pdf_engine.html').read_bytes()
+        for page in (public,local):
+            self.assertEqual(page.count(engine),1)
         with zipfile.ZipFile(self.good/(self.title('client')+'.zip')) as z:
             self.assertEqual(z.read(self.title('client')+'/index.html'),public)
         with zipfile.ZipFile(self.good/(self.title('site')+'.zip')) as z:

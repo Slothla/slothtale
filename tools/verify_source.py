@@ -9,7 +9,7 @@ sys.path.insert(0,str(Path(__file__).resolve().parent))
 import assemble
 import profile_checks as checks
 
-FROZEN = '51a88f8885a305ab5ae723c31cb7509e6798324385a2e16d297b4988f86d945d'
+FROZEN = '54d127f215f8316054adc0597053efe1f3ba0389b15525843461e7e224ef033a'
 FROZEN_COUNT = 56
 # Directory notes that live next to the fragments. They are not part of any build.
 README_DIRS = ('app','attachments','cache','cloud','companion','compat','content','data','display','entry','mvu',
@@ -83,6 +83,7 @@ def verify():
             page=first.read_bytes()
             loader=first.with_name('sandbox-v026.html').read_bytes()
             checks.require(page.count(embedded)==1 and embedded,'Embedded sandbox mismatch')
+            checks.check_embedded_pdf(page)
             checks.require_open_source_clean(profile,checks.scan_open_source(files))
             checks.require(not checks.scan_interface_text(page,loader),'Forbidden interface text')
             for data,count in ((page,6),(loader,1)):
