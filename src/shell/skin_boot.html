@@ -8,10 +8,10 @@ try{
 }catch{}
 const slothCustomTheme=id=>slothThemes.find(item=>item.id===id);
 const slothSkinTheme = skin => {
- // 深海蓝沿用当前基底。跟随系统时由 CSS 的 color-scheme 响应系统变化。
- if(skin==='deepsea')return document.documentElement.dataset.theme||'auto';
  if(skin==='berry'||skin==='ink')return 'light';
  if(skin==='wisteria'||skin==='neon')return 'dark';
+ if(skin==='deepsea')return 'light';
+ if(skin==='deepnight')return 'dark';
  return slothCustomTheme(skin)?.base;
 };
 const slothApplySkin=skin=>{

@@ -16,6 +16,7 @@
 - `app/04000_settings_archive_and_models.js`（含冻结区）
 - `app/04113_automatic_backup.js`
 - `app/04432_od_tracker_runtime.js`
+- `app/persona_profiles.js`（用户人设迁移、档案编辑、角色与对话选择、请求拼接）
 - `app/04799_continuity_and_cloud_state.js`
 - `app/05419_role_workspace.js`
 - `app/05953_world_runtime.js`
@@ -46,7 +47,7 @@
 - `renderModelPreset`（包装）：`app/04000_settings_archive_and_models.js` → `ui/21291_model_region_hints.js`。实际初始化顺序受函数提升影响，改之前先读这一段代码。
 - `renderSetup`（包装）：`app/04000_settings_archive_and_models.js` → `ui/21291_model_region_hints.js`。
 - `loreEditor`（包装）：`app/04000_settings_archive_and_models.js` → `cache/20479_settings_statistics_and_import.js`。
-- `renderPersona`（包装）：`app/04432_od_tracker_runtime.js` → `ui/19777_presentation_layout.js`。
+- `renderPersona`（包装）：`app/persona_profiles.js` → `ui/19777_presentation_layout.js`。
 - `wsShell`（包装）：`app/05419_role_workspace.js` → `scripts/17909_adapter_and_hooks.js`。
 - `window.__mizukiPinRearmV0281`（重新定义）：`app/05419_role_workspace.js` → `ui/19777_presentation_layout.js`。
 - `wsShowChat`（包装）：`app/05419_role_workspace.js` → `ui/19777_presentation_layout.js`。

@@ -16,14 +16,14 @@ Both example cards are released under the MIT License, the same as the project c
 2. Drop **all files** of one card folder in together (or zip the folder first and pick the zip).
 3. Check the detected type of each file, then confirm.
 
-## `starter/Zhou_Chi/` — 周迟 Zhou Chi（起步示范 · starter）
+## `starter/Zhou_Chi/` — 周迟 Zhou Chi v0.5.1（起步示范 · starter）
 
-- **恋爱向**，慢热，不写亲密场景；角色是成年人（22 岁）：雨夜、借住两周的学弟。应用内置的示范卡就是这一张。
-- 带一个 4 个字段的状态追踪器（`07_State_Tracker.txt`）：时间、借住进度、关系阶段、他正在留意的小事。
+- **恋爱向**，慢热，不写亲密场景；角色是成年人（23 岁）：雨夜、借住约两周的学弟。应用内置的示范卡就是这一张。
+- 带一个 4 个字段的状态追踪器（`07_State_Tracker.txt`）：时间、借住进度、表达好感的坦率程度、他正在留意的小事。
 - 有中英两个开场（`05_Greeting.txt`、`05_Greeting_ZH.txt`）。
 
-- **Romance**, slow burn, no intimate scenes; the character is an adult (22): a rainy night and a junior staying over for two weeks. This is the card built into the app.
-- Ships a 4-field state tracker (`07_State_Tracker.txt`): the clock, his stay, the relationship arc, and what is on his mind.
+- **Romance**, slow burn, no intimate scenes; the character is an adult (23): a rainy night and a junior staying over for about two weeks. This is the card built into the app.
+- Ships a 4-field state tracker (`07_State_Tracker.txt`): the clock, his stay, his changing candor, and what is on his mind.
 - Two greetings, English and Chinese (`05_Greeting.txt`, `05_Greeting_ZH.txt`).
 
 ## `advanced/Sola_Vale/` — Sola Vale（进阶示范 · advanced）

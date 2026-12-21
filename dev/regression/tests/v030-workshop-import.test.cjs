@@ -95,11 +95,13 @@ test('WI-08 both compiled entry points clear update purpose; legacy card receive
  const drop=html.match(/if\(cardFiles\.length===files\.length\)\{[^\n]+?workshopDispatchFile\(cardFiles\[0\]\);\}/)[0];
  const ctx=new Function('WorkshopImportBridge','assert',`
  let loading=false,operationBusy=false,nextImportPurpose='';
- const node={},$=()=>node,Content={MAX_FILE_BYTES:20*1024*1024};
+ const node={},$=()=>node,questions=[];
+ let accept=false;
+ const siteConfirm=async msg=>{questions.push(msg);return accept;};
  const seen=[],errors=[],showToast=()=>{},appError=msg=>Error(msg),runUI=async fn=>{try{await fn()}catch(e){errors.push(e.message)}};
  const importCharacter=async f=>{seen.push([f.name,workshopLegacyContext.target,workshopLegacyContext.purpose]);};
  ${take}\n${code}\n${picker}
- return {seen,errors,select(target,purpose){roleImportTarget=target;nextImportPurpose=purpose;},
+ return {seen,errors,questions,approve(){accept=true;},select(target,purpose){roleImportTarget=target;nextImportPurpose=purpose;},
  async pick(file){node.onchange({target:{files:[file]}});await workshopImportQueue;},
  async drop(file){const files=[file],cardFiles=files;${drop} await workshopImportQueue;},
  setBusy(v){operationBusy=v;},context:()=>[roleImportTarget,nextImportPurpose]};`)(bridge,assert);
@@ -109,6 +111,14 @@ test('WI-08 both compiled entry points clear update purpose; legacy card receive
  await ctx.pick(ordinary);ctx.select('old','rp');ctx.setBusy(true);const waiting=ctx.pick(ordinary);await Promise.resolve();
  assert.equal(ctx.seen.length,1);ctx.setBusy(false);await waiting;
  assert.deepEqual(ctx.seen,[[ordinary.name,null,''],[ordinary.name,'old','rp']]);
+ const card={name:'合成 Lina',description:''};
+ const input=n=>new File([JSON.stringify({...card,description:'x'.repeat(n-Buffer.byteLength(JSON.stringify(card)))})],'Lina.json');
+ const limit=4*1024*1024;
+ await ctx.pick(input(limit));assert.equal(ctx.questions.length,0);assert.equal(ctx.seen.length,3);
+ await ctx.drop(input(limit+1));assert.equal(ctx.questions.length,1);assert.equal(ctx.seen.length,3);
+ ctx.approve();await ctx.pick(input(2*limit));assert.match(ctx.questions[1],/8\.0 MB/);
+ await ctx.pick(input(5*limit+1));assert.equal(ctx.questions.length,3);assert.equal(ctx.seen.length,5);
+ assert.deepEqual(ctx.errors,[]);
 });
 
 test('WI-05 paused and completed old jobs survive new transactions byte-for-byte',async()=>{
@@ -123,7 +133,7 @@ test('WI-04 double selection and a failed refresh use one commit and retry the v
  const pair=client(),seen=[];
  const dispatch=new Function('WorkshopImportBridge','api','seen',`
  let loading=false,operationBusy=false;
- const runUI=fn=>fn(),Content={MAX_FILE_BYTES:4194304},workshopTakeImportContext=()=>({target:null,purpose:'companion'});
+ const runUI=fn=>fn(),workshopTakeImportContext=()=>({target:null,purpose:'companion'});
  const workshopImportHost=()=>api,workshopChooseImport=async()=>({mode:'companion',adopt:[]});
  const siteConfirm=async()=>true,wsSelectRoleAfterImport=async id=>seen.push(id);
  let attempts=0;const reloadCharacters=async()=>{if(!attempts++)throw Error('合成刷新故障')};
@@ -180,6 +190,7 @@ test('R1 C03 accepted settings reach local history and host consumers',async()=>
   declaration('const companionKinds=',';'),declaration('function companionChatKind(','\n}'),
   declaration('function companionShiftDay(','\n}'),
   declaration('const companionReferences =',';'),
+  declaration('function companionScheduleView(','\n}'),
   declaration('function companionMemoryArchive(','\n}'),
   declaration('function companionReminderTitles(','\n}'),
   declaration('const WEATHER_GAP_HOURS=','\nfunction companionTime(').split('\nfunction companionTime(')[0],
@@ -220,4 +231,9 @@ test('R1 C03 accepted settings reach local history and host consumers',async()=>
  const stamps=[saved.photoReferenceStamp,saved.companionFieldStamps.weatherCity,saved.companionFieldStamps.anniversaries];
  for(const stamp of stamps)assert.match(stamp,/^2026-01-01T00:00:00Z#.+/);
  assert.equal(new Set(stamps).size,3);
+});
+
+test('personal upload retains its 4 MiB limit',async()=>{
+ const input=fixture();input.payload.card.data.description='x'.repeat(4194304);
+ await assert.rejects(client().api.plan(JSON.stringify(input)),/上传到小站的上限（4 MiB）/);
 });

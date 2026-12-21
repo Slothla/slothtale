@@ -104,13 +104,14 @@ function updateRerollModelHints() {
   hint.textContent=config.warnings.join(' ');
  }catch(error){hint.textContent=error.message||'请检查模型 ID。'}
 }
-let rerollPanelChat='',rerollPanelRetry=false,rerollPanelApplying=false;
+let rerollPanelChat='',rerollRetryId=null,rerollPanelRetry=false,rerollPanelApplying=false;
 async function applyRerollModel() {
  if(rerollPanelApplying||operationBusy||!idle()||currentChat?.id!==rerollPanelChat)return;
  const note=World.limit($('rerollInput').value.trim(),1000),model=rerollSelectedModel();
  if($('rerollModel').value==='__custom'&&!model){$('rerollModelId').focus();showToast('请填写这次重写使用的模型 ID。',true);return}
  if(model.length>200||/[\u0000-\u0020\u007f]/u.test(model)){showToast('模型 ID 不应含空格或控制字符，长度不能超过 200。',true);return}
  $('rerollFailure').hidden=true;$('rerollFailure').replaceChildren();$('rerollDialog').close();
+ if(rerollRetryId)return retryUndeliveredV030(rerollRetryId,model);
  let outcome;
  rerollPanelApplying=true;updateButtons();
  try{outcome=await reroll(note,false,undefined,model,$('rerollReference').checked)}finally{
@@ -119,7 +120,7 @@ async function applyRerollModel() {
   if(rerollPanelRetry&&currentChat?.id===rerollPanelChat){
    const failure=$('rerollFailure');failure.hidden=false;
    if($('errorDialog').open){
-    failure.replaceChildren(...[...$('errorContent').childNodes].map(node=>node.cloneNode(true)));
+    failure.replaceChildren(...[...$('errorContent').children].filter(node=>!node.classList.contains('actions')).map(node=>node.cloneNode(true)));
     $('errorDialog').close();
    }else failure.textContent='这次重写没有完成，重写要求和模型选择已保留。';
    renderRerollModelChoices(true);$('rerollDialog').showModal();$('rerollInput').focus();
@@ -127,12 +128,18 @@ async function applyRerollModel() {
  }
 }
 
-function rerollOpen(){
- if(loading||currentChat?.sourceTranscript||!currentChat?.messages.some(m=>m.role==='user'))return;
+function rerollOpen(){openRerollPanel(null)}
+function openRerollPanel(retryId){
+ if(loading||currentChat?.sourceTranscript||(!retryId&&!currentChat?.messages.some(m=>m.role==='user')))return;
+ rerollRetryId=retryId;
+ if(retryId)rerollPanelRetry=false;
+ $('rerollInput').parentElement.hidden=$('rerollReference').parentElement.hidden=!!retryId;
+ $('rerollDialog').querySelector('h2').textContent=retryId?'换模型重试':'重写';
+ $('rerollApply').textContent=retryId?'重试':'重写';
  const keep=rerollPanelRetry&&rerollPanelChat===currentChat.id;
  if(!keep){$('rerollReference').checked=false;$('rerollInput').value='';$('rerollFailure').hidden=true;$('rerollFailure').replaceChildren();}
  rerollPanelChat=currentChat.id;renderRerollModelChoices(keep);
- $('rerollDialog').showModal();$('rerollInput').focus();
+ $('rerollDialog').showModal();$(retryId?'rerollModel':'rerollInput').focus();
 }
 function worldBind(){
  $('worldEnabled').onchange=e=>runUI(async()=>{

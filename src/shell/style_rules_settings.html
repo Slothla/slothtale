@@ -1,0 +1,16 @@
+<style>
+#advancedMenu{display:flex;flex-wrap:wrap;gap:.45rem;margin:.75rem 0 1.25rem}
+#advancedMenu button{flex:1 0 auto;min-height:42px;padding:.45rem .75rem;font-size:.94em}
+#advancedMenu button[aria-pressed=true]{color:var(--accent);border-color:var(--accent);background:var(--active-bg);font-weight:650}
+@media(max-width:600px){#advancedMenu button{padding:.35rem .5rem;font-size:.9em}}
+.rp-rule-preview{white-space:pre-wrap;overflow-wrap:anywhere;background:var(--field);border-radius:9px;padding:.75rem}
+.companion-general{margin:1rem 0;overflow-wrap:anywhere}
+.companion-general h3{margin:0;font-size:1rem}
+.companion-general .check{margin:.5rem 0}
+#usageNotice[open]{display:block!important;width:min(640px,calc(100vw - 24px))}
+#usageNotice .dialog-head button{font-size:.84rem;white-space:nowrap}
+#usageNotice ul{margin:0 0 1.25rem;padding-left:1.2em}
+#usageNotice li+li{margin-top:.85rem}
+#usageNotice li::marker{color:var(--accent)}
+#usageNotice .primary{width:100%}
+</style>

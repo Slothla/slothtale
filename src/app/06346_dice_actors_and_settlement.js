@@ -399,8 +399,8 @@ function worldUser(chat){return chat.messages.findLast(m=>m.role==='user')}
 function worldPromptLines(chat){
  if(chat.companion||!worldTable())return [];
  const user=worldUser(chat),lines=(user?.dice||[]).filter(i=>i.output!=='state'&&i.status==='ready'&&i.text).map(i=>'- '+i.text+Dice.conflicts[i.conflict||'player']);
- if(!lines.length&&user?.world?.text)return ['[世界事件 · 本轮] '+user.world.text+'\n（这是本轮世界里刚发生的事实。角色可以自然地注意到、回应或忽略，不必让它占据整轮回复，也不要替用户行动。）'];
- return lines.length?['[世界 · 本轮]\n'+lines.join('\n')+'\n（以上是本轮世界里发生的事实。角色可以自然地注意到、回应或忽略，不必让它占据整轮回复，也不要替用户行动。）']:[];
+ if(!lines.length&&user?.world?.text)return ['[世界事件 · 本轮] '+user.world.text+'\n（这是本轮世界里刚发生的事实。角色可以自然地注意到、回应或忽略，不必让它占据整轮回复'+agencyClause(chat,'，也不要替用户行动')+'。）'];
+ return lines.length?['[世界 · 本轮]\n'+lines.join('\n')+'\n（以上是本轮世界里发生的事实。角色可以自然地注意到、回应或忽略，不必让它占据整轮回复'+agencyClause(chat,'，也不要替用户行动')+'。）']:[];
 }
 async function diceMigrate(character){
  const old=character?.cardV2?.data?.extensions?.[worldKey];

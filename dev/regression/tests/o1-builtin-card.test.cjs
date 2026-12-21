@@ -53,7 +53,14 @@ const bridge=`
    const hard=plan.pending.filter(p=>p.code!=='reads');if(hard.length)return {blocked:hard};
    return roleSave(c,plan.role,'恢复版本','第 '+entry.number+' 版',{expectedRole:c,expectedHistory:entries});
   }
-  return {F,arm,answers,asked,writes,importedRole,play,rollback,defaultCharacter,restoreBuiltinCard,builtinCardCurrentO1,roleSnapshot,
+  async function neena(language){
+   askChoice=async()=>({value:language});
+   let saved;
+   saveNewImportedRole=async role=>{saved=role;};
+   await importNeenaExample();
+   return saved;
+  }
+  return {neena,F,arm,answers,asked,writes,importedRole,play,rollback,defaultCharacter,restoreBuiltinCard,builtinCardCurrentO1,roleSnapshot,
    draft:{open:role=>RoleDraftC6.open(role),set:(s,p,v)=>RoleDraftC6.set(s,p,v),dirty:s=>RoleDraftC6.dirty(s),view:s=>RoleDraftC6.view(s)},
    // 返工 1：C6 统一提交（和编辑页“保存”走的是同一个函数），以及旧选择器里每张卡片显示的文字。
    commit:s=>RoleCommitC6.save(s),definitionText:od=>ODImport.definitionText(od),
@@ -98,7 +105,7 @@ test('硬门槛 1：STORAGE_KEY 的最终值与换卡前逐字节相同，source
 });
 
 test('examples/ 与原稿逐字节相同，不带 06_Notes；示范卡能按 README 说的方式导入',async()=>{
- const pairs=[[STARTER,path.join(REPO,'dev/demo_cards/Zhou_Chi_v0.3'),STARTER_FILES],[ADVANCED,path.join(REPO,'dev/demo_cards/Sola_Vale_Demo'),ADVANCED_FILES]];
+ const pairs=[[STARTER,path.join(REPO,'dev/demo_cards/Zhou_Chi_v0.5.1'),STARTER_FILES],[ADVANCED,path.join(REPO,'dev/demo_cards/Sola_Vale_Demo'),ADVANCED_FILES]];
  for(const [target,origin,names] of pairs){
   assert.deepEqual(fs.readdirSync(target).sort(),[...names].sort());
   if(fs.existsSync(origin))for(const name of names)assert.ok(fs.readFileSync(path.join(target,name)).equals(fs.readFileSync(path.join(origin,name))),name);
@@ -139,6 +146,7 @@ test('两份内置数据等于“把 examples/starter/Zhou_Chi 拖进 OD 导入�
   // 字段对应：scenario / creator_notes / first_mes / alternate_greetings[0]
   assert.equal(v2.data.scenario,card.scenario);assert.equal(v2.data.creator_notes,card.intro);
   assert.equal(v2.data.first_mes,card.greeting_en);assert.deepEqual(v2.data.alternate_greetings,[card.greeting_zh]);
+  assert.ok(card.intro.includes('Zhou Chi, 23,'));
   assert.equal(card.intro,fs.readFileSync(path.join(STARTER,'04_Intro.txt'),'utf8'));
   // 反例：对已生成的 V2 再跑一遍 toV2，扩展字段不能多套一层。
   assert.deepEqual(Object.keys(v2.data.extensions),['mizuki_od_v08']);
@@ -154,6 +162,7 @@ test('两份内置数据等于“把 examples/starter/Zhou_Chi 拖进 OD 导入�
   const role=plain(o1.defaultCharacter());
   assert.equal(role.id,'mizuki');assert.equal(role.builtIn,true);assert.equal(role.displayName,'周迟 · Zhou Chi');assert.equal(role.name,'Zhou Chi');
   assert.deepEqual(role.od,imported.od);assert.deepEqual(role.cardV2,v2);assert.deepEqual(role.tracker.definition,imported.tracker.definition);
+  assert.equal(role.tracker.revision,'builtin-zhou-chi-v0.5.1');
   assert.equal(role.tracker.enabled,true);assert.equal(role.intro,imported.intro);
   assert.deepEqual({...plain(o1.defaultCharacter()),createdAt:''},{...role,createdAt:''},'two default records are equal apart from the timestamp');
   for(const raw of [node('card-json'),node('original-v2')]){
@@ -161,7 +170,7 @@ test('两份内置数据等于“把 examples/starter/Zhou_Chi 拖进 OD 导入�
    assert.ok(!raw.includes('\n')&&!/[<>&]/.test(raw),'one line, safely embedded');
   }
   // greetingFor 的 builtIn 分支只对带当前 builtInRev 的记录读 CARD，中英两个开场都合法。
-  assert.equal(role.builtInRev,'zhou-chi-v0.3');
+  assert.equal(role.builtInRev,'zhou-chi-v0.5.1');
   const liveShape={builtIn:true,builtInRev:role.builtInRev,cardV2:{data:{first_mes:'合成 A',alternate_greetings:['合成 B']}}};
   const legacyShape={builtIn:true,cardV2:{data:{first_mes:'合成 A',alternate_greetings:['合成 B']}}};
   env.api.settings.greetingChoice='zh';assert.equal(o1.greetingFor(liveShape),card.greeting_zh);assert.equal(o1.greetingFor(role),card.greeting_zh);assert.equal(o1.greetingFor(legacyShape),'合成 B');
@@ -217,7 +226,7 @@ test('硬门槛 4：已有旧内置卡的用户——启动不替换；取消不
  assert.equal(HTML.split(guard).length,2,'start-up guard is present exactly once');
  assert.equal(HTML.split('putCharacter(defaultCharacter())').length,2,'no other unconditional default write');
  await withApp(async(env,o1)=>{
-  const legacy=legacyBuiltin(env);await o1.put(legacy);
+  const legacy=legacyBuiltin(env);legacy.avatar=JSON.parse(node('exampleNeena')).avatar;await o1.put(legacy);
   const chat=await o1.play(legacy);await env.send('合成旧对话。');
   const chatBefore=plain(await o1.chat(chat.id)),stored=plain(await o1.role('mizuki')),linaBefore=plain(await o1.role('lina'));
   const lookalike={...plain(o1.defaultCharacter()),id:'lookalike',builtIn:false};await o1.put(lookalike);
@@ -305,7 +314,7 @@ for(const [label,settings,pick] of [['中文开场',{greetingChoice:'zh'},d=>d.a
 
 // 返工 1 第 1 条：旧选择器里的周迟专属简介只给当前内置卡。
 test('返工 1：旧内置记录、编辑过的内置角色在选择器里显示自己的简介；只有当前内置卡显示周迟的专属简介',async()=>{
- const ZHOU='雨夜借住的学弟，什么都注意到了。',NEUTRAL='带着你的角色，继续自己的故事。';
+ const ZHOU='借住的学弟，雨夜里为你留了盏灯。',NEUTRAL='带着你的角色，继续自己的故事。';
  const shown=async(role)=>withApp(async(env,o1)=>{await o1.put(role(env,o1));const title=plain(await o1.role('mizuki')).displayName,card=(await o1.pickerCards()).filter(c=>c.title===title);assert.equal(card.length,1);return card[0].intro;});
  assert.equal(await shown((env,o1)=>o1.defaultCharacter()),ZHOU,'当前内置卡');
  assert.equal(await shown(env=>legacyBuiltin(env)),'合成旧简介','没有 builtInRev 的旧记录');
@@ -486,4 +495,30 @@ test('界面文字：入口在“备份与恢复”里；默认角色名和简�
  const source=fs.readFileSync(path.join(REPO,'src/app/builtin_restore.js'),'utf8');
  assert.ok(!/ourdream/i.test(source));
  assert.ok(HTML.includes(source.trim().split('\n').at(-1)));
+});
+
+test('demo WebP avatars, old records and explicit restore',async()=>{
+ await withApp(async(env,o1)=>{
+  const fresh=plain(o1.defaultCharacter());
+  assert.match(fresh.avatar,/^data:image\/webp;base64,UklGR/);
+  const old={...fresh,avatar:''};
+  await o1.put(old);
+  assert.equal(o1.builtinCardCurrentO1(old),false);
+  await o1.restoreBuiltinCard();
+  assert.deepEqual(plain(await o1.role(old.id)),old);
+  o1.answers.push(true);
+  await o1.restoreBuiltinCard();
+  assert.equal((await o1.role(old.id)).avatar,fresh.avatar);
+  for(const lang of ['zh','en']){
+   const role=plain(await o1.neena(lang));
+   assert.match(role.avatar,/^data:image\/webp;base64,UklGR/);
+   assert.notEqual(role.avatar,fresh.avatar);
+   role.avatar='';
+   await o1.put(role);
+   o1.answers.push(true);
+   const other=await o1.neena(lang);
+   assert.notEqual(other.id,role.id);
+   assert.deepEqual(plain(await o1.role(role.id)),role);
+  }
+ });
 });

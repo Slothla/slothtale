@@ -68,7 +68,8 @@ const WorkshopExport=Object.freeze({
       if(Array.isArray(d.alternate_greetings))d.alternate_greetings.forEach((v,i)=>inspectText('F05','alternate_greetings['+i+']',v));
       for(const file of output.files??[])if(file.name.endsWith('.txt'))inspectText('F03',file.name,file.text);
       const size=new TextEncoder().encode(JSON.stringify(output.card??output)).length;
-      if(size>Math.min(opts.capabilities?.maxBytes??Infinity,opts.target==='od'?Infinity:4194304))loss('L22','F12','file','文件超出容量，请精简副本','block');
+      if(opts.target==='personal'&&size>4194304)loss('L22','F12','file','个人卡超过'+/*@if:site*/'上传到小站的'+/*@endif*/'上限（4 MiB），请精简个人卡副本','block');
+      else if(size>(opts.capabilities?.maxBytes??Infinity))loss('L22','F12','file','文件超出容量，请精简副本','block');
       const digest=hash(fields.stable(m)), key=hash(fields.stable([id(),digest,opts,output,losses]));
       const preview=Object.freeze({hash:key,target:opts.target,losses:structuredClone(losses),notice:rp?notice:null,bytes:size,blocked:losses.some(l=>l.severity==='block')});
       previews.set(preview,{digest,output});return preview;

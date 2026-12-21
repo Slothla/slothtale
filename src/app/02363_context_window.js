@@ -1,6 +1,13 @@
 const CARD=JSON.parse(document.getElementById('card-json').textContent);
 const ORIGINAL_V2=JSON.parse(document.getElementById('original-v2').textContent);
-const API=window.MizukiAPI, Content=window.MizukiContent, Usage=window.MizukiUsage;
+const Content=window.MizukiContent, Usage=window.MizukiUsage;
+// Some callers pass the chat Key even for auxiliary requests. Only use the Key
+// for the explicitly selected auxiliary profile when switching services.
+const separateAuxProfiles=new WeakSet(),providerAPI=window.MizukiAPI;
+const API=Object.freeze({...providerAPI,request(options){
+ if(separateAuxProfiles.has(options.profile))options={...options,key:keyFor(options.profile)};
+ return providerAPI.request(options);
+}});
 /* v0.8.2: pure, non-mutating batched context window planning. */
 const ContextWindow = (() => {
   'use strict';

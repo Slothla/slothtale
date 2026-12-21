@@ -153,13 +153,16 @@ const ODImport = (() => {
     const type=typeof item.type==='string'?item.type:entry.type;
     return {type:TYPES.includes(type)?type:'unknown',language:type==='greeting'?(str(item.language)||entry.language||'default'):''};
   }
+  function validSource(e) {
+    return e&&typeof e.id==='string'&&typeof e.text==='string'&&typeof e.name==='string'&&(!own(e,'base64')||typeof e.base64==='string');
+  }
   function prepare(entries,mapping={},header={}) {
     if(!Array.isArray(entries)||!entries.length)throw error('请先选择角色文件。');
     const fileOrder=name=>name.split(/[\\/]/).at(-1).match(/^05_Greeting_(\d{4})_/i)?.[1];
     const ordered=entries.filter(entry=>fileOrder(entry.name)).sort((a,b)=>fileOrder(a.name).localeCompare(fileOrder(b.name)));
     const sources=copy(entries.map(entry=>fileOrder(entry.name)?ordered.shift():entry)),fields={apd:'',ed:'',scenario:'',intro:'',notes:''},greetings=[],chosen={},warnings=[],conflicts=[],byType=new Map();let trackerText='';
     for(const e of sources){
-      if(typeof e.id!=='string'||typeof e.text!=='string'||typeof e.name!=='string'||typeof e.base64!=='string')throw error('角色原始文件数据不完整。');
+      if(!validSource(e))throw error('角色原始文件数据不完整。');
       const m=mappingFor(e,mapping);Object.defineProperty(chosen,e.id,{value:m,enumerable:true,writable:true,configurable:true});
       warnings.push(...(e.warnings||[]).map(w=>e.name+'：'+w));
       if(m.type==='ignore')continue;
@@ -203,14 +206,24 @@ const ODImport = (() => {
     const meta={version:VERSION,od:copy(od)};if(trackerDefinition!==undefined)meta.tracker=copy(trackerDefinition);else if(oldExt[EXTENSION]&&own(oldExt[EXTENSION],'tracker'))meta.tracker=copy(oldExt[EXTENSION].tracker);
     d.extensions={...oldExt,[EXTENSION]:meta};return card;
   }
+  // Exported files only: drop a source's Base64 when its text encodes to the same bytes.
+  function compactV2(card) {
+    const out=copy(card);
+    for(const source of out?.data?.extensions?.[EXTENSION]?.od?.sources||[]){
+      if(typeof source.base64==='string'&&source.base64===base64(enc.encode(source.text)))delete source.base64;
+    }
+    return out;
+  }
   function fromV2(card) {
     const meta=card?.data?.extensions?.[EXTENSION];if(!meta||meta.version!==VERSION||!meta.od||!Array.isArray(meta.od.sources)||!Array.isArray(meta.od.greetings)||!meta.od.fields||!meta.od.header)return null;
     const o=meta.od;
     if(o.sources.length>MAX_ENTRIES||o.greetings.length>MAX_ENTRIES||typeof o.header.name!=='string')return null;
     if(['apd','ed','scenario','intro','notes'].some(k=>typeof o.fields[k]!=='string'))return null;
     if(o.greetings.some(g=>!g||typeof g.language!=='string'||typeof g.text!=='string'))return null;
-    if(o.sources.some(e=>!e||typeof e.id!=='string'||typeof e.name!=='string'||typeof e.text!=='string'||typeof e.base64!=='string'))return null;
-    return copy(meta);
+    if(!o.sources.every(validSource))return null;
+    const restored=copy(meta);
+    for(const source of restored.od.sources)source.base64??=base64(enc.encode(source.text));
+    return restored;
   }
   function zip(entries) {
     if(!Array.isArray(entries)||entries.length>MAX_ENTRIES)throw error('导出文件数量超过限制。');
@@ -231,7 +244,7 @@ const ODImport = (() => {
     if(entries.some(e=>pathName(e.name)===filename))throw error('已有同名文件 07_State_Tracker.txt，请单独导出当前追踪器。');
     entries.push({name:filename,text:JSON.stringify(trackerDefinition,null,2)+'\n'});return zip(entries);
   }
-  return Object.freeze({VERSION,EXTENSION,TYPES,LIMITS,MAX_FILE,MAX_TOTAL,MAX_ENTRIES,classify,readFiles,readZip,prepare,definitionText,toV2,fromV2,zip,exportOriginal,exportCurrent,base64,unbase64,crc32,entryFromBytes});
+  return Object.freeze({VERSION,EXTENSION,TYPES,LIMITS,MAX_FILE,MAX_TOTAL,MAX_ENTRIES,classify,readFiles,readZip,prepare,definitionText,toV2,compactV2,fromV2,zip,exportOriginal,exportCurrent,base64,unbase64,crc32,entryFromBytes});
 })();
 
 if(typeof globalThis!=='undefined')globalThis.ODImport=ODImport;

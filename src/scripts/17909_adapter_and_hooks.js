@@ -252,7 +252,7 @@ async function scriptReconcileV026(){
  }
 }
 function scriptReportV026(card,report){
- if(!scriptFeatureV026('D'))return report;
+ report.scriptRisks=scanCardScriptRisks(card);if(!scriptFeatureV026('D'))return report;
  const scripts=MizukiPluginFormatV026.scripts(card),frontend=MizukiPluginFormatV026.textFields(card).some(MizukiPluginFormatV026.frontend);
  report.unsupported=(report.unsupported||[]).filter(s=>!/(MVU 更新指令仅保留|tavern_helper|脚本库)/.test(s));
  if(typeof mvuReportV026==='function')report.mapped.push(...mvuReportV026(card));

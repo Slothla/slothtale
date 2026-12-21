@@ -46,6 +46,7 @@ Object.assign(ghTest, {
         browser = pw.chromium.launch(executable_path=os.environ.get('MIZUKI_CHROME') or shutil.which('chromium'),
                                      args=['--no-sandbox'])
         context = browser.new_context(service_workers='block', viewport={'width': 1280, 'height': 900})
+        context.add_init_script("if(window.top===window){localStorage.setItem('sloth-usage-notice','1')}")
         page = context.new_page()
         page.set_default_timeout(15000)
         page_errors = []

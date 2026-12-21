@@ -12,7 +12,7 @@ function cloudThumbV029(value){return typeof value==='string'&&value.length<=655
 function cloudStubRowV029(row,previous={}){
  if(!row||typeof row!=='object'||Array.isArray(row))return null;
  const remoteId=row.remoteId||row.id;
- if(!cloudIdV029(remoteId)||remoteId.startsWith('mz_appearance_v027_'))return null;
+ if(!cloudIdV029(remoteId)||remoteId.startsWith('mz_appearance_v027_')||remoteId.startsWith('mz_personas_v1_'))return null;
  return {remoteId,localId:cloudIdV029(previous.localId)?previous.localId:cloudIdV029(row.localId)?row.localId:'',
   name:String(row.title??row.name??previous.name??'云端角色').slice(0,500),
   thumb:cloudThumbV029(row.thumb)||cloudThumbV029(previous.thumb),

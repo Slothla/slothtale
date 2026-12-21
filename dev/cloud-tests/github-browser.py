@@ -155,6 +155,7 @@ def run(html_path):
 
         def device():
             ctx = browser.new_context(service_workers='block')
+            ctx.add_init_script("if(window.top===window){localStorage.setItem('sloth-usage-notice','1')}")
             ctx.route('**/*', intercept)
             page = ctx.new_page()
             page.set_default_timeout(30000)

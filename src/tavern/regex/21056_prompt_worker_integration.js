@@ -22,7 +22,7 @@ async function tavernPreparePromptRegexV029(chat,options={}){
  const previous=chat.tavernPromptCache;
  const rows=previous?.epoch===epoch&&previous?.signature===signature?{...previous.rows}:{};
  const pendingDiagnostics=[],resolved=[];
- const rawOf=m=>autoUser(m)?AUTO_PLAYER_PROMPT:m.tavernArchived?contextText(m.content):macroText(contextText(m.content),chat);
+ const rawOf=tavernHistoryReader(chat,tail);
  const guard=()=>{
   if(currentCharacter!==character||JSON.stringify(tavernScriptsV025())!==signature)
    throw appError('处理提示词时角色或正则设置已改变，请重新发送。','PROMPT_CHANGED');

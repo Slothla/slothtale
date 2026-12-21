@@ -51,7 +51,7 @@ SOURCE_CASES={
 ARCHIVE_CASES={
     'client':('index.html','sandbox-v026.html','_headers','LICENSE','THIRD_PARTY_NOTICES.md','licenses/Acorn-LICENSE.txt','plugins/mizuki-tavern-helper.js',
               'start_linux.sh','使用说明.md','examples/README.md'),
-    'site':('public/index.html','public/sandbox-v026.html','public/_headers','worker.mjs','schema.sql',
+    'site':('public/index.html','public/sandbox-v026.html','public/_headers','public/sw.js','public/version.json','worker.mjs','schema.sql',
             'migrations/0001_companion_archives.sql','package.json','package-lock.json','wrangler.jsonc','部署说明.txt','licenses/PDFjs-LICENSE.txt'),
 }
 

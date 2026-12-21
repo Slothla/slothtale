@@ -306,7 +306,7 @@
     const state={version:1,turnId,rerollCount,messageCount:count,constantsInitialized:true,constantRows:clone(constantRows),effects,...(Object.keys(constantBudgetDropped).length?{constantBudgetDropped}:{})};
     return {constants,triggered,depthEntries,selected:ordered,state,reasons:ordered.map(e=>({id:e.id,title:e.title,reasons:[...e.reasons],constant:e.constant,recursionDepth:e.recursionDepth||0})),warnings,budgetDropped:[...budgetDropped.values()],templateSkipped:entries.filter(row=>row.ejsSkipped).map(({id,title})=>({id,title})),chars:used,triggerChars:used-usedConstants,constantChars:usedConstants,remainingEntries:Math.max(0,maxEntries-ordered.length+(split?constantCount:0)),remainingChars:Math.max(0,maxChars-used+(split?usedConstants:0)),recursionDepth:maxLevel};
   }
-  return Object.freeze({POSITION,LOGIC,DEFAULTS,normalizeEntries,hasAdvancedRules,describeUnsupported,evaluate,withKeywordResolver,compare,random,fingerprint});
+  return Object.freeze({POSITION,LOGIC,DEFAULTS,sourceBook,normalizeEntries,hasAdvancedRules,describeUnsupported,evaluate,withKeywordResolver,compare,random,fingerprint});
 });
 
 

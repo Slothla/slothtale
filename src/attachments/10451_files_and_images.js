@@ -24,6 +24,7 @@ function attachmentVision(p=profile()) {
  if(attachmentVisionRejected.has(imageVisionKey(p)))return false;
  if(p.id==='deepseek')return ['deepseek-flash','deepseek-v4-flash-vision-exp'].includes(p.model)?true:null;
  if(p.id==='custom')return p.imageInput===true;
+ if(API.officialIds.includes(p.id))return null;
  const models=visionCatalog();
  return models&&Object.hasOwn(models,p.model)?models[p.model]:null;
 }
@@ -130,6 +131,22 @@ function stripBackupAttachmentImages(data) {
 function formatAttachmentBytes(size) {
  return size>=1048576?(size/1048576).toFixed(1)+' MB':size>=1024?Math.ceil(size/1024)+' KB':size+' B';
 }
+function attachmentTextChars(items) {
+ return items.reduce((n,a)=>n+(a.kind==='text'?a.chars:0),0);
+}
+function attachmentCharLabel(a) {
+ return (a.truncated?'已截断，保留前 ':'')+a.chars.toLocaleString('en-US')+' 字';
+}
+// Drafts are rendered on every keystroke. Keep estimates off the saved attachment.
+const attachmentTokenEstimates=new WeakMap();
+function attachmentTextTokens(a) {
+ if(!attachmentTokenEstimates.has(a)){
+  let cjk=0;
+  for(const ch of a.text)if(/[\p{Script=Han}\p{Script=Hiragana}\p{Script=Katakana}\p{Script=Hangul}]/u.test(ch))cjk++;
+  attachmentTokenEstimates.set(a,cjk+(a.chars-cjk)/4);
+ }
+ return attachmentTokenEstimates.get(a);
+}
 function renderAttachmentDraft() {
  const host=$('attachmentDraft'),body=$('attachmentDraftItems'),estimate=$('attachmentEstimate'),warning=$('attachmentVisionWarning');
  const items=attachmentItems(),locked=loading||operationBusy;
@@ -138,22 +155,25 @@ function renderAttachmentDraft() {
  if(items.some(imageAttachment))void refreshAttachmentVision();
  const blocked=attachmentBlocked();
  body.replaceChildren();
- let tokens=0;
+ const chars=attachmentTextChars(items);
+ estimate.hidden=chars<=30000;
+ if(!estimate.hidden){
+  const tokens=items.reduce((n,a)=>n+(a.kind==='text'?attachmentTextTokens(a):0),0);
+  estimate.textContent='附件约 '+Number((chars/10000).toFixed(1))+' 万字，约 '+Math.ceil(tokens).toLocaleString('en-US')+' token，每轮都会随对话重发';
+ }
  for(const a of items){
   const item=wsEl(body,'div',null,'attachment-chip');
   if(imageAttachment(a)){
    item.classList.toggle('vision-denied',blocked);
    const preview=wsEl(item,'img');preview.src=a.data;preview.alt='';
-   tokens+=400;
-  }else tokens+=approximateVisibleTokens(a.text);
+  }
   const title=wsEl(item,'div',null,'attachment-name');
   wsEl(title,'b',a.name);wsEl(title,'small',formatAttachmentBytes(a.size),'help');
-  if(a.truncated)wsEl(title,'small','已截断，只发送前 '+a.limit.toLocaleString('en-US')+' 字','help');
+  if(a.truncated)wsEl(title,'small',attachmentCharLabel(a),'help');
   const remove=wsEl(item,'button','×');
   remove.type='button';remove.disabled=locked;remove.setAttribute('aria-label','移除 '+a.name);
   remove.onclick=()=>setAttachmentItems(currentChat,attachmentItems().filter(x=>x.id!==a.id));
  }
- estimate.textContent='附件输入约 '+Math.ceil(tokens).toLocaleString('en-US')+' token';
  warning.hidden=!blocked;
 }
 function attachableChat() {
@@ -162,7 +182,7 @@ function attachableChat() {
 async function addChatAttachments(files) {
  if(!attachableChat())return;
  const chat=currentChat,items=[...attachmentItems(chat)];
- let added=0,textLeft=attachmentMaxChars-items.reduce((n,a)=>n+(a.kind==='text'?a.chars:0),0);
+ let added=0,textLeft=attachmentMaxChars-attachmentTextChars(items);
  const errors=[];
  for(const file of files) {
   if(items.length>=6){errors.push('一条消息最多添加 6 个附件。');break;}
@@ -211,7 +231,7 @@ function renderMessageAttachments(bubble,message) {
    if(currentChat?.sourceTranscript)lazyTranscriptImage(button,a.name,src,a);
    else{const img=wsEl(button,'img');img.src=src;img.alt=a.name;}
   }
-  else {wsEl(button,'b',a.name);wsEl(button,'small',a.chars.toLocaleString('en-US')+' 字','help');}
+  else {wsEl(button,'b',a.name);wsEl(button,'small',attachmentCharLabel(a),'help');}
   if(a.source==='generated')renderGeneratedPhotoControls(list,message,a);
  }
 }

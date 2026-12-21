@@ -43,7 +43,7 @@ class Model(SyntheticModel):
             return await route.fulfill(status=200,headers=CORS,json={'model':packet['model'],'choices':[{'message':{'content':'{"ids":[],"keywords":[]}'},'finish_reason':'stop'}],'usage':usage()})
         if packet['model']==self.fail:
             return await route.fulfill(status=503,headers=CORS,json={'error':{'message':'Synthetic selected-model failure'}})
-        if packet['model']==self.refuse:
+        if packet['model']==self.refuse and 'external fictional state tracker' not in content:
             return await route.fulfill(status=200,headers=CORS,json={'model':packet['model'],'choices':[{'message':{'content':'合成拒绝正文，不应保存为新版本。','refusal':'Synthetic refusal'},'finish_reason':'content_filter'}],'usage':usage()})
         if content.startswith('MIZUKI-COMPANION-') or 'external fictional state tracker' in content:
             return await super().route(route)
@@ -126,10 +126,10 @@ async def check_models(server,mobile=False):
     values=await page.locator('#rerollModel option').evaluate_all('(rows)=>rows.map(row=>row.value)')
     assert 'anthropic/claude-opus-5.5' in values and 'deepseek-v4-pro' not in values
     await page.locator('#rerollModel').select_option('anthropic/claude-opus-5.5')
-    await expect(page.locator('#rerollModelCapabilities')).to_contain_text('必须使用推理')
+    await expect(page.locator('#rerollModelCapabilities')).to_contain_text('强制推理模型可能不能关闭')
     await page.locator('#rerollApply').click();await page.wait_for_function('!document.getElementById("send").disabled')
     packet=last_chat(model)
-    assert packet['model']=='anthropic/claude-opus-5.5' and 'temperature' not in packet and 'reasoning' not in packet
+    assert packet['model']=='anthropic/claude-opus-5.5' and 'temperature' not in packet and packet['reasoning']=={'effort':'low'}
     assert packet['max_tokens']>4096
     if at_least(await page.title(),'v0.23.0'):
         await expect(page.locator('.reply-versions').last.locator('summary')).to_contain_text('Opus 5.5')
@@ -154,6 +154,45 @@ async def check_web_reuse(server):
     assert not errors,errors
     await page.context.close()
 
+async def check_refusal_actions(server):
+    page,model,errors=await setup(server,mobile=True)
+    await act(page,'settings',{'refusalRetry':'auto'})
+    default=await act(page,'profile')
+    for source in ('dialog','message'):
+        model.refuse=default['model']
+        start=len(model.requests)
+        await page.fill('#messageBox','Lina，合成拒答测试 '+source)
+        await page.click('#send')
+        dialog=page.locator('#errorDialog[open]')
+        await expect(dialog.get_by_role('button',name='重试',exact=True)).to_be_visible()
+        choose=dialog.get_by_role('button',name='换模型重试',exact=True)
+        await expect(choose).to_be_visible()
+        await dialog.locator('summary').click()
+        await expect(dialog.locator('pre')).to_contain_text('含蓄重试：已重试 1 次')
+        assert len([r for r in model.requests[start:] if 'external fictional state tracker' not in str(r['messages'][0])])==2
+        failed=(await act(page,'chat'))['messages'][-1]
+        assert failed['role']=='user' and failed['undelivered']
+        if source=='message':
+            await dialog.locator('[data-close]').first.click()
+            choose=page.locator('.undelivered-v030').get_by_role('button',name='换模型重试',exact=True)
+            await expect(choose).to_be_visible()
+        await expect(page.locator('#toast')).to_be_hidden()
+        await page.screenshot(path=str(REPORTS/f'refusal_{source}_Lina.png'),animations='disabled')
+        await choose.click()
+        await expect(page.locator('#rerollInput')).to_be_hidden()
+        await page.locator('#rerollModel').select_option('deepseek-v4-pro')
+        model.refuse=''
+        await page.locator('#rerollApply').click()
+        await page.wait_for_function('v016.chat().messages.at(-1).role==="assistant" && !document.getElementById("send").disabled')
+        assert last_chat(model)['model']=='deepseek-v4-pro'
+        messages=(await act(page,'chat'))['messages']
+        assert messages[-2]['id']==failed['id'] and not messages[-2].get('undelivered')
+        assert await act(page,'profile')==default
+    await send(page,'Lina，下一轮照常。')
+    assert last_chat(model)['model']==default['model']
+    assert not errors,errors
+    await page.context.close()
+
 async def check_failures(server):
     page,model,errors=await setup(server,True)
     baseline=await act(page,'chat');default=(await act(page,'profile'))['model'];model.fail='lina-synthetic-unavailable'
@@ -165,16 +204,17 @@ async def check_failures(server):
     await expect(page.locator('#rerollFailure')).to_be_visible()
     await expect(page.locator('#errorDialog')).not_to_be_visible()
     requests=model.requests[count:]
-    assert len(requests)==1 and requests[0]['model']==model.fail,requests
+    # Companion chats retry one transient 5xx before any response byte (V19-07).
+    assert len(requests)==2 and all(r['model']==model.fail for r in requests),requests
     restored=await act(page,'chat');assert restored['messages']==baseline['messages']
     assert (await act(page,'profile'))['model']==default
     await page.locator('#rerollModelId').fill('')
     await page.locator('#rerollApply').click();await expect(page.locator('#rerollDialog')).to_be_visible()
-    assert len(model.requests)==count+1
+    assert len(model.requests)==count+2
     model.refuse='lina-synthetic-refusal';await page.locator('#rerollModelId').fill(model.refuse)
     await page.locator('#rerollApply').click();await page.wait_for_function('!document.getElementById("send").disabled')
     await expect(page.locator('#rerollDialog')).to_be_visible()
-    assert model.requests[-1]['model']==model.refuse and len(model.requests)==count+2
+    assert model.requests[-1]['model']==model.refuse and len(model.requests)==count+3
     assert (await act(page,'chat'))['messages']==baseline['messages']
     await page.locator('#rerollModel').select_option('deepseek-v4-pro');await page.locator('#rerollApply').click()
     await page.wait_for_function('!document.getElementById("send").disabled')
@@ -216,6 +256,7 @@ async def main():
     tests=[]
     try:
         async with BrowserSession(listen=False) as server:
+            await check_refusal_actions(server);tests.append('Two refusals, dialog and message one-shot retries at 390px, default restored')
             await check_models(server,False);tests.append('B RP override, provider presets, capabilities, usage, versions, backup, next-turn default; desktop screenshot')
             await check_models(server,True);tests.append('B model reroll UI at 390px, version controls and labels; mobile screenshot')
             await check_failures(server);tests.append('B companion model reroll failure/refusal never falls back, retains fields and restores original; retry succeeds')

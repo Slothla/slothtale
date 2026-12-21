@@ -88,7 +88,7 @@ function markThemeSelection(){
 function bindThemePicker(save,initial){
  const panel=$('themePanel'),grid=$('themeGrid'),select=$('uiTheme'),fileInput=$('themeFile');
  const builtins=[...select.options];
- const colors={auto:'linear-gradient(120deg,#f5f1ea 50%,#171b23 50%) border-box no-repeat',light:'#f5f1ea',dark:'#171b23',berry:'#c8336b',wisteria:'#c8a6ff',neon:'#00eaff',ink:'#a8322a',deepsea:'#3964fe'};
+ const colors={auto:'linear-gradient(120deg,#f5f1ea calc(50% - .6px),#171b23 calc(50% + .6px)) border-box no-repeat',light:'#f5f1ea',dark:'#171b23',berry:'#c8336b',wisteria:'#c8a6ff',neon:'#00eaff',ink:'#a8322a',deepsea:'#3964fe',deepnight:'#283142'};
  function storeThemes(items){
   try{localStorage.setItem(slothThemesKey,JSON.stringify(items))}
   catch{throw appError('无法保存主题，请检查浏览器存储权限或删除不用的主题以释放空间。')}
@@ -127,7 +127,7 @@ function bindThemePicker(save,initial){
    if(item)swatch.style.backgroundColor=item.color||colors[item.base];
    else swatch.style.background=colors[option.value];
    wsEl(button,'span',item?option.text:option.text.split(' · ')[0]);
-   if(option.value==='deepsea')button.title=option.text.split(' · ')[1];
+   if(option.value==='deepsea'||option.value==='deepnight')button.title=option.text.split(' · ')[1];
    button.onclick=()=>save(option.value);
   }
   markThemeSelection();

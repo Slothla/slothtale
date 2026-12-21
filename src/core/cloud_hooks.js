@@ -19,6 +19,8 @@ const SlothCloud={
  async allowRestoreActiveChat(){return true;},
  async afterBootstrap(){},
  noteChatSave(){},
+ notePersonaSave(){},
+ renderPersonaSync(){},
  noteCompanionSave(){},
  async afterCreateChat(){},
  shouldAutoUploadDraft(){return false;},

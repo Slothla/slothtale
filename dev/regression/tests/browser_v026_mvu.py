@@ -136,6 +136,7 @@ async def desktop(server,checks):
     assert '〔MVU 变量 stat_data.Lina.体力[0]，见末尾“当前状态”〕' in request['messages'][0]['content']
     assert any('[当前状态 · 宏]' in m['content'] and '：79' in m['content'] and '：null' in m['content'] for m in request['messages'])
     _,actions=await message_menu(page,first['id']);await open_more(actions)
+    await expect(actions.locator('.menu-more-v024 > .mvu-report-v026 + .danger:last-child')).to_have_text('删除这条及之后')
     await actions.get_by_role('button',name='变量更新：成功 4 条，跳过 1 条',exact=True).click()
     report=page.locator('dialog[open]').filter(has=page.get_by_role('heading',name='变量更新记录',exact=True))
     await expect(report).to_contain_text('old_value_mismatch');await expect(report).to_contain_text('unsupported_command');await expect(report).to_contain_text('第 6 行')
@@ -177,7 +178,7 @@ async def desktop(server,checks):
     # edit to finish and the saved text to show before opening the next menu (stage 3.6a).
     await page.wait_for_function('()=>!v016.busy()');await expect(row.get_by_label('编辑完整消息原文')).to_have_count(0);await expect(row).to_contain_text('Lina 修改后的步行')
     last=(await act(page,'chat'))['messages'][-1]
-    _,actions=await message_menu(page,last['id']);await actions.get_by_role('button',name='删除这条及之后',exact=True).click();await page.wait_for_function("v016.chat().tavernVariables.stat_data.Lina['体力'][0]===42")
+    _,actions=await message_menu(page,last['id']);await open_more(actions);await actions.get_by_role('button',name='删除这条及之后',exact=True).click();await page.wait_for_function("v016.chat().tavernVariables.stat_data.Lina['体力'][0]===42")
     # Actual retained-history helper preserves the manually changed hp attached
     # to the second reply, while recalculating affinity after changing reply one.
     history=await act(page,'chat');at=next(i for i,m in enumerate(history['messages']) if m['id']==first['id'])
@@ -192,7 +193,7 @@ async def desktop(server,checks):
     checks.append('Reload/preview idempotence; real edit/delete rollback; retained-history MVU replay and explicit manual-write attachment semantics')
     print('PASS '+checks[-1],flush=True)
 
-    _,actions=await message_menu(page,first['id']);await open_more(actions);await actions.get_by_role('button',name='从这里分支',exact=True).click()
+    _,actions=await message_menu(page,first['id']);await actions.get_by_role('button',name='从这里分支',exact=True).click()
     await page.wait_for_function('(old)=>v016.chat().id!==old',arg=chat_id)
     await page.wait_for_function("document.querySelectorAll('#chatContent .bubble-row').length===v016.chat().messages.length && !v016.busy() && !document.getElementById('send').disabled")
     assert await hp(page)==70

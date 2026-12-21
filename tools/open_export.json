@@ -218,6 +218,18 @@
       "transform": "project"
     },
     {
+      "source": "src/shell/style_example_cards.html",
+      "target": "src/shell/style_example_cards.html",
+      "reason": "窄屏示范卡选择框",
+      "transform": "project"
+    },
+    {
+      "source": "src/shell/style_settings_model.html",
+      "target": "src/shell/style_settings_model.html",
+      "reason": "模型设置布局与勾选行点击范围",
+      "transform": "project"
+    },
+    {
       "source": "src/shell/00645_body_and_dialogs.html",
       "target": "src/shell/00645_body_and_dialogs.html",
       "reason": "客户端或站点 Worker 的源码；去除维护者专用分支",
@@ -302,6 +314,30 @@
       "transform": "project"
     },
     {
+      "source": "src/shell/style_action_suggestions.html",
+      "target": "src/shell/style_action_suggestions.html",
+      "reason": "客户端源码片段",
+      "transform": "project"
+    },
+    {
+      "source": "src/shell/style_mobile_card_frame.html",
+      "target": "src/shell/style_mobile_card_frame.html",
+      "reason": "客户端源码片段",
+      "transform": "project"
+    },
+    {
+      "source": "src/shell/style_rules_settings.html",
+      "target": "src/shell/style_rules_settings.html",
+      "reason": "客户端源码片段",
+      "transform": "project"
+    },
+    {
+      "source": "src/shell/style_card_blocks.html",
+      "target": "src/shell/style_card_blocks.html",
+      "reason": "客户端源码片段",
+      "transform": "project"
+    },
+    {
       "source": "src/content/theme_import.js",
       "target": "src/content/theme_import.js",
       "reason": "客户端源码片段",
@@ -323,6 +359,18 @@
       "source": "src/data/example_sola_vale.html",
       "target": "src/data/example_sola_vale.html",
       "reason": "客户端或站点 Worker 的源码；去除维护者专用分支",
+      "transform": "project"
+    },
+    {
+      "source": "src/data/builtin_avatar.html",
+      "target": "src/data/builtin_avatar.html",
+      "reason": "周迟示范卡头像",
+      "transform": "project"
+    },
+    {
+      "source": "src/data/example_neena.html",
+      "target": "src/data/example_neena.html",
+      "reason": "Neena 中英文示范卡",
       "transform": "project"
     },
     {
@@ -476,6 +524,12 @@
       "transform": "project"
     },
     {
+      "source": "src/content/card_blocks.js",
+      "target": "src/content/card_blocks.js",
+      "reason": "客户端源码片段",
+      "transform": "project"
+    },
+    {
       "source": "src/display/03101_safe_html_base.js",
       "target": "src/display/03101_safe_html_base.js",
       "reason": "客户端或站点 Worker 的源码；去除维护者专用分支",
@@ -512,8 +566,20 @@
       "transform": "project"
     },
     {
+      "source": "src/ui/usage_notice.js",
+      "target": "src/ui/usage_notice.js",
+      "reason": "客户端或站点 Worker 的源码；去除维护者专用分支",
+      "transform": "project"
+    },
+    {
       "source": "src/app/04432_od_tracker_runtime.js",
       "target": "src/app/04432_od_tracker_runtime.js",
+      "reason": "客户端或站点 Worker 的源码；去除维护者专用分支",
+      "transform": "project"
+    },
+    {
+      "source": "src/app/persona_profiles.js",
+      "target": "src/app/persona_profiles.js",
       "reason": "客户端或站点 Worker 的源码；去除维护者专用分支",
       "transform": "project"
     },
@@ -556,6 +622,12 @@
     {
       "source": "src/cloud/05153_account_sync_continued.js",
       "target": "src/cloud/05153_account_sync_continued.js",
+      "reason": "客户端或站点 Worker 的源码；去除维护者专用分支",
+      "transform": "project"
+    },
+    {
+      "source": "src/cloud/persona_sync.js",
+      "target": "src/cloud/persona_sync.js",
       "reason": "客户端或站点 Worker 的源码；去除维护者专用分支",
       "transform": "project"
     },
@@ -746,6 +818,12 @@
       "transform": "project"
     },
     {
+      "source": "src/scripts/card_risks.js",
+      "target": "src/scripts/card_risks.js",
+      "reason": "导入报告的静态脚本风险扫描",
+      "transform": "project"
+    },
+    {
       "source": "src/mvu/16006_data_interpreter.js",
       "target": "src/mvu/16006_data_interpreter.js",
       "reason": "客户端或站点 Worker 的源码；去除维护者专用分支",
@@ -932,6 +1010,12 @@
       "transform": "project"
     },
     {
+      "source": "src/app/card_blocks.js",
+      "target": "src/app/card_blocks.js",
+      "reason": "客户端源码片段",
+      "transform": "project"
+    },
+    {
       "source": "src/cloud/19624_role_identity_and_move.js",
       "target": "src/cloud/19624_role_identity_and_move.js",
       "reason": "客户端或站点 Worker 的源码；去除维护者专用分支",
@@ -1052,6 +1136,12 @@
       "transform": "project"
     },
     {
+      "source": "src/app/action_suggestions.js",
+      "target": "src/app/action_suggestions.js",
+      "reason": "客户端源码片段",
+      "transform": "project"
+    },
+    {
       "source": "src/ui/21291_model_region_hints.js",
       "target": "src/ui/21291_model_region_hints.js",
       "reason": "客户端或站点 Worker 的源码；去除维护者专用分支",
@@ -1061,6 +1151,12 @@
       "source": "src/cloud/install_hooks.js",
       "target": "src/cloud/install_hooks.js",
       "reason": "客户端或站点 Worker 的源码；去除维护者专用分支",
+      "transform": "project"
+    },
+    {
+      "source": "src/cloud/web_offline.js",
+      "target": "src/cloud/web_offline.js",
+      "reason": "公开站点离线缓存注册和更新提示",
       "transform": "project"
     },
     {
@@ -1522,14 +1618,14 @@
       "target": "dev/cloud-tests/github-ui.py",
       "reason": "公开测试输入适配：默认页面和截图目录改为公开构建路径；断言不变",
       "upstream": "dev/cloud-tests/github-ui.py",
-      "upstream_sha256": "b01cde2ba358ce482094d5128bb2303b29cc1ab9f5c4bac037ac8e0cdc026883"
+      "upstream_sha256": "d59b5588b24d497ffd9e2e9b4fdde5fa63a88f81cc8536190d39dcdbdf62ebcc"
     },
     {
       "source": "packaging/open/dev/cloud-tests/github-browser.py",
       "target": "dev/cloud-tests/github-browser.py",
       "reason": "公开测试输入适配：默认页面和截图目录改为公开构建路径；断言不变",
       "upstream": "dev/cloud-tests/github-browser.py",
-      "upstream_sha256": "c7cc155cbf967a61588990d7461d4578395e84a35c2fe528aac6149317c6deb2"
+      "upstream_sha256": "82633438138182d2c170d1ce9a7162d9d0158f27eb2e041a71bac95a66b95794"
     },
     {
       "source": "packaging/open/dev/regression/tests/actors-core.test.cjs",
@@ -1704,6 +1800,11 @@
       "reason": "公开测试的运行时依赖"
     },
     {
+      "source": "dev/regression/tests/fixtures/companion-memory-phrases.json",
+      "target": "dev/regression/tests/fixtures/companion-memory-phrases.json",
+      "reason": "公开测试的运行时依赖"
+    },
+    {
       "source": "dev/regression/tests/memory-v023.test.cjs",
       "target": "dev/regression/tests/memory-v023.test.cjs",
       "reason": "公开测试的运行时依赖"
@@ -1824,6 +1925,41 @@
       "source": "dev/regression/tests/v025-worldbook-lifecycle.test.cjs",
       "target": "dev/regression/tests/v025-worldbook-lifecycle.test.cjs",
       "reason": "公开测试的运行时依赖"
+    },
+    {
+      "source": "dev/regression/tests/tavern-compat-1.test.cjs",
+      "target": "dev/regression/tests/tavern-compat-1.test.cjs",
+      "reason": "合成角色卡和世界书的导入、编辑与导出往返测试"
+    },
+    {
+      "source": "dev/regression/tests/per-model-settings.test.cjs",
+      "target": "dev/regression/tests/per-model-settings.test.cjs",
+      "reason": "合成角色主模型生成设置、请求字节与备份恢复测试"
+    },
+    {
+      "source": "dev/regression/tests/official-keys.test.cjs",
+      "target": "dev/regression/tests/official-keys.test.cjs",
+      "reason": "合成 Lina 官方接口请求、流、用量和错误测试"
+    },
+    {
+      "source": "dev/regression/tests/browser_official_keys.py",
+      "target": "dev/regression/tests/browser_official_keys.py",
+      "reason": "无头 Chromium 连接和对话测试，拦截全部模型请求"
+    },
+    {
+      "source": "dev/regression/tests/reasoning-defaults.test.cjs",
+      "target": "dev/regression/tests/reasoning-defaults.test.cjs",
+      "reason": "合成角色思考强度默认值、模型能力提示与请求快照"
+    },
+    {
+      "source": "dev/regression/tests/thinking-head.test.cjs",
+      "target": "dev/regression/tests/thinking-head.test.cjs",
+      "reason": "合成角色 DeepSeek 思考开头、按模型设置与请求字节测试"
+    },
+    {
+      "source": "dev/regression/tests/tavern-compat-2.test.cjs",
+      "target": "dev/regression/tests/tavern-compat-2.test.cjs",
+      "reason": "合成角色采样参数、模型限制与降级重试测试"
     },
     {
       "source": "dev/regression/tests/v025-worldbook.test.cjs",
@@ -2070,6 +2206,11 @@
       "upstream_sha256": "8d243553264bde19db23129d8654c5947c0f4cdf974020c86c4165fdabbd47e5"
     },
     {
+      "source": "dev/regression/tests/refusal-diagnostics.test.cjs",
+      "target": "dev/regression/tests/refusal-diagnostics.test.cjs",
+      "reason": "拒答和空回复诊断的离线测试"
+    },
+    {
       "source": "dev/regression/tests/v030-o8-reply-hints.test.cjs",
       "target": "dev/regression/tests/v030-o8-reply-hints.test.cjs",
       "reason": "公开测试的运行时依赖"
@@ -2134,7 +2275,7 @@
       "target": "dev/regression/tests/v081-import-regression.test.cjs",
       "reason": "断言原样，引用迁入测试卡目录的合成资料",
       "upstream": "dev/regression/tests/v081-import-regression.test.cjs",
-      "upstream_sha256": "681e6b84f9edc111d1838d2d0f7321da1ae80a88cdfc3213bfb508ee315544ec"
+      "upstream_sha256": "dca90e355df4dc0af51273516ac0b61f21355216aec76ff50c4ae8b846c61938"
     },
     {
       "source": "packaging/open/dev/regression/tests/world-dice.test.cjs",
@@ -2160,7 +2301,7 @@
       "target": "dev/regression/tests/browser_common.py",
       "reason": "公开测试输入适配；保留用例断言及合成资料",
       "upstream": "dev/regression/tests/browser_common.py",
-      "upstream_sha256": "eb09cec1932e7a8f66f82aba43e8a5c1933d3a34e7b7429c52efb03dd3378970"
+      "upstream_sha256": "59622b851fa78dd784f07e705eecaf490a43b360e0c07e46338e6f229832cba3"
     },
     {
       "source": "dev/regression/tests/browser_t2.py",
@@ -2187,7 +2328,7 @@
       "target": "dev/regression/tests/browser_v014.py",
       "reason": "浏览器套件及其实际引用的辅助函数",
       "upstream": "dev/regression/tests/browser_v014.py",
-      "upstream_sha256": "cd4626d591af8741dc9b515c8f6948e972d587a81003a7d7a4fda849fbe72374"
+      "upstream_sha256": "b8f2ed28fc763aae07182dd90ec85167fee67fe58ac1ac393d656aacffff8b5e"
     },
     {
       "source": "dev/regression/tests/browser_v0141.py",
@@ -2204,7 +2345,7 @@
       "target": "dev/regression/tests/browser_v016.py",
       "reason": "浏览器套件及其实际引用的辅助函数",
       "upstream": "dev/regression/tests/browser_v016.py",
-      "upstream_sha256": "b1490cc60fbbaa04852555b4517761f150e5d29cb86aa73539f627e136dfc0b6"
+      "upstream_sha256": "2f3c6ce8e2ffd6f304aa74bd7577f3d425dc405559862c7b549ce80c1e865731"
     },
     {
       "source": "packaging/open/dev/regression/tests/browser_actors.py",
@@ -2282,7 +2423,7 @@
       "target": "dev/regression/tests/browser_v026_support.py",
       "reason": "公开测试输入适配；保留用例断言及合成资料",
       "upstream": "dev/regression/tests/browser_v026_support.py",
-      "upstream_sha256": "2c32fe150241cfb753105f2db49941f3ee06bdbe08c931656d202b2d07140fa6"
+      "upstream_sha256": "b8beb5f171b0a118785c6f830b8dd15b0c5e7a7af843a9b80a9885400039956c"
     },
     {
       "source": "dev/regression/tests/browser_v026_security.py",
@@ -2357,6 +2498,11 @@
       "reason": "浏览器套件及其实际引用的辅助函数"
     },
     {
+      "source": "dev/regression/tests/browser_mobile_card_frame.py",
+      "target": "dev/regression/tests/browser_mobile_card_frame.py",
+      "reason": "合成卡的手机交互框宽度和横向滚动回归"
+    },
+    {
       "source": "dev/regression/tests/browser_v0291_hotfix.py",
       "target": "dev/regression/tests/browser_v0291_hotfix.py",
       "reason": "浏览器套件及其实际引用的辅助函数"
@@ -2401,7 +2547,7 @@
       "target": "dev/regression/tests/browser_v030_stage3_5c_sync.py",
       "reason": "公开测试输入适配；保留用例断言及合成资料",
       "upstream": "dev/regression/tests/browser_v030_stage3_5c_sync.py",
-      "upstream_sha256": "2f6e0fa1af317061dffdba71248d0c060cf6833eb6d98dded50dafbdcc2d1154"
+      "upstream_sha256": "3bdba92f562dc848251d85bdd792faaa1b34b4a0927f1ba000d59372903a3f30"
     },
     {
       "source": "packaging/open/dev/regression/tests/browser_v030_stage3_5c_save.py",
@@ -2420,7 +2566,7 @@
       "target": "dev/regression/tests/browser_v030_workshop_import.py",
       "reason": "公开测试输入适配；保留用例断言及合成资料",
       "upstream": "dev/regression/tests/browser_v030_workshop_import.py",
-      "upstream_sha256": "72643b49af1ed33292c5f216bbe129a65b24b3773d6d335941bbd163ce42064d"
+      "upstream_sha256": "a0cb6c23c994c7bcb8d29285d2aceec337fff190f5114b8151ce18de932adc0f"
     },
     {
       "source": "dev/regression/tests/browser_launcher_process.py",
@@ -2432,21 +2578,21 @@
       "target": "dev/regression/tests/browser_v030_launcher.py",
       "reason": "公开测试输入适配；保留用例断言及合成资料",
       "upstream": "dev/regression/tests/browser_v030_launcher.py",
-      "upstream_sha256": "67d43bd184c5f9dbee39fab08629af1c43ea1844745e3d0a490c42320e3e7cca"
+      "upstream_sha256": "a961ec756fa872b095c7969c982a1ebde82c1bf05775f9ac5c5156409656720e"
     },
     {
       "source": "packaging/open/dev/regression/tests/browser_v030_o5_refusal_ask.py",
       "target": "dev/regression/tests/browser_v030_o5_refusal_ask.py",
       "reason": "公开测试输入适配；保留用例断言及合成资料",
       "upstream": "dev/regression/tests/browser_v030_o5_refusal_ask.py",
-      "upstream_sha256": "af5a465d758c976f1d88f86a52e11ada8f3186ebf2bceb51ddaf41247e87b0d1"
+      "upstream_sha256": "269bda40ef739e6f61f14f89213d95929e278a820b47874e0da52b661adcb3e0"
     },
     {
       "source": "packaging/open/dev/regression/tests/browser_v030_o1_builtin.py",
       "target": "dev/regression/tests/browser_v030_o1_builtin.py",
       "reason": "公开测试输入适配；保留用例断言及合成资料",
       "upstream": "dev/regression/tests/browser_v030_o1_builtin.py",
-      "upstream_sha256": "6f9ff76567e6e4c15eebc34d235aa9b339619fe7c9b16a09c0c742793185344d"
+      "upstream_sha256": "b9808e0f92bf7b39a1be19d51efa58e122b1159e48dfad087712d0c9898b68b5"
     },
     {
       "source": "packaging/open/dev/regression/tests/browser_v030_local.py",
@@ -2574,6 +2720,16 @@
       "source": "packaging/open/licenses/chat-demo.txt",
       "target": "licenses/chat-demo.txt",
       "reason": "公开树专用构建、校验、使用说明或授权文件"
+    },
+    {
+      "source": "tools/web_offline.py",
+      "target": "tools/web_offline.py",
+      "reason": "生成公开站点离线缓存版本文件"
+    },
+    {
+      "source": "tools/sw.js",
+      "target": "tools/sw.js",
+      "reason": "公开站点的离线缓存 Service Worker"
     },
     {
       "source": "packaging/open/tools/assemble.py",

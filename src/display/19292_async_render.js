@@ -88,11 +88,11 @@ function tavernDisplayResultV028(el,m,raw,parts,depth,reasoning=false){
     const live=currentChat?.id===chat.id&&currentChat.messages.find(x=>x.id===m.id);
     if(!live||!target.isConnected)continue;
     const count=displayRetries.get(target)||0;
-    if(count>=2){target.textContent=reasoning?live.reasoning:visibleReplyBody(live.content);tavernDiagnosticsV025(currentChat,result.diagnostics);continue;}
+    if(count>=2){target.textContent=reasoning?live.reasoning:visibleReplyBody(actionMessageBody(currentChat,live));tavernDiagnosticsV025(currentChat,result.diagnostics);continue;}
     displayRetries.set(target,count+1);
     if(reasoning)target.textContent=tavernReasoningV025(live,target);
     else{
-     const source=live.kind==='greeting'?nameSubs(odGreetingDisplay(live.content,currentCharacter)):live.content;
+     const source=live.kind==='greeting'?nameSubs(odGreetingDisplay(live.content,currentCharacter)):actionMessageBody(currentChat,live);
      if(!tavernRenderDisplayV028(target,live,source,Content.splitHidden(source)))renderText(target,source,Content.splitHidden(source));
     }
    }

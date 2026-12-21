@@ -66,6 +66,8 @@ function installSiteHooks(){
   },
   available(){return !!mzMe;},
   noteChatSave(id){noteSiteChatSave(id);},
+  renderPersonaSync(panel){renderPersonaSync(panel);},
+  notePersonaSave(){if(mzMe&&mzPrefs.syncPersonas){mzMaybeDirty=true;mzSchedule();}},
   noteCompanionSave(id){mzNoteCompanionSave(id);},
   async afterCreateChat(chat){if(mzMe&&mzDefaultCloud())await mzSetCloud(chat);},
   shouldAutoUploadDraft(chat,draft){return !!(draft&&mzMe&&mzDefaultCloud());},

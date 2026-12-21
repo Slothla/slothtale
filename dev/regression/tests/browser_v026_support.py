@@ -92,6 +92,8 @@ class V026BrowserSession:
             self.server.shutdown()
             self.server.server_close()
             raise
+        from browser_common import init_browser_preferences
+        init_browser_preferences(self.browser, quiet_cost=False)
         return self
 
     async def __aexit__(self, *exc):

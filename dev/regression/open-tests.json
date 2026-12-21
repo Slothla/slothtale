@@ -224,6 +224,7 @@
       ],
       "inputs": [
         "dev/memory-v023.js",
+        "dev/regression/tests/fixtures/companion-memory-phrases.json",
         "dev/regression/tests/app-harness.cjs",
         "dev/regression/测试卡/Lina_Hart/07_Tracker.json"
       ],
@@ -1746,6 +1747,32 @@
       ]
     },
     {
+      "suite": "browser_mobile_card_frame",
+      "file": "dev/regression/tests/browser_mobile_card_frame.py",
+      "kind": "browser",
+      "scope": "open",
+      "profiles": [
+        "public",
+        "local"
+      ],
+      "inputs": [
+        "dev/regression/tests/browser_common.py",
+        "dev/regression/tests/browser_mobile_card_frame.py",
+        "dev/regression/tests/browser_mock.py",
+        "dev/regression/tests/browser_v016.py",
+        "dev/regression/tests/browser_v025_cache.py",
+        "dev/regression/tests/browser_v026_host.py",
+        "dev/regression/tests/browser_v026_mvu.py",
+        "dev/regression/tests/browser_v026_plugins.py",
+        "dev/regression/tests/browser_v026_support.py",
+        "dev/regression/tests/browser_v028_shared.py",
+        "dev/regression/tests/browser_v028_ui.py",
+        "dev/regression/tests/fixture_v028_shared.py"
+      ],
+      "reason": "Lina 合成卡，手机气泡宽度、横向滚动和桌面布局",
+      "args": []
+    },
+    {
       "suite": "browser_v0291_hotfix",
       "file": "dev/regression/tests/browser_v0291_hotfix.py",
       "kind": "browser",
@@ -1836,6 +1863,56 @@
       "args": [],
       "screenshots": [
         "v029_prompt_regex_assembly_Lina.png"
+      ]
+    },
+    {
+      "suite": "thinking-head.test.cjs",
+      "file": "dev/regression/tests/thinking-head.test.cjs",
+      "kind": "node",
+      "scope": "open",
+      "profiles": [
+        "public",
+        "local"
+      ],
+      "inputs": [
+        "dev/regression/tests/thinking-head.test.cjs",
+        "dev/regression/tests/app-harness.cjs"
+      ],
+      "reason": "合成 Lina 思考开头、按模型设置与请求字节测试"
+    },
+    {
+      "suite": "official-keys.test.cjs",
+      "file": "dev/regression/tests/official-keys.test.cjs",
+      "kind": "node",
+      "scope": "open",
+      "profiles": [
+        "public",
+        "local"
+      ],
+      "inputs": [
+        "dev/regression/tests/official-keys.test.cjs",
+        "dev/regression/tests/app-harness.cjs"
+      ],
+      "reason": "合成 Lina 官方接口请求、流、用量和错误测试"
+    },
+    {
+      "suite": "browser_official_keys",
+      "file": "dev/regression/tests/browser_official_keys.py",
+      "kind": "browser",
+      "scope": "open",
+      "profiles": [
+        "public",
+        "local"
+      ],
+      "inputs": [
+        "dev/regression/tests/browser_official_keys.py"
+      ],
+      "reason": "无头 Chromium 连接和对话测试，拦截全部模型请求",
+      "args": [],
+      "screenshots": [
+        "official-anthropic-390.png",
+        "official-gemini-390.png",
+        "official-openai-390.png"
       ]
     },
     {

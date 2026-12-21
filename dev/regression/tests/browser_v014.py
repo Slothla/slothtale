@@ -34,6 +34,14 @@ BRIDGE="""
 window.v014={
  settings:settings=>Object.assign(state.settings,settings),
  active:()=>currentChat,
+ transcriptMenu:()=>{
+  const chat=currentChat;
+  currentChat={...chat,sourceTranscript:true};
+  try{
+   const actions=messageNode({id:'readonly',role:'user',content:'Lina 合成记录'}).querySelector('.message-actions');
+   return [...actions.children].map(el=>el.textContent);
+  }finally{currentChat=chat;}
+ },
  prompt:()=>promptMessages(currentChat,{showLore:false}),
  replay:()=>Dice.replay(worldTable(),currentChat.messages),
  migration:input=>normalizeSettings(input).hiddenFieldMode,
@@ -143,6 +151,26 @@ async def change_setting(page,selector,value):
 def latest_row(page):
     return page.locator('#chatContent .bubble-row:not(.user)').last
 
+async def check_message_menu(page,deletions):
+    row=latest_row(page)
+    await row.locator('.message-tools > summary').click()
+    actions=row.locator('.message-actions')
+    more=actions.locator('.menu-more-v024')
+    branch=actions.get_by_role('button',name='从这里分支',exact=True)
+    await expect(branch).to_be_visible()
+    assert await branch.evaluate("b=>b.parentElement.matches('.message-actions') && b.previousElementSibling.textContent==='编辑原文'")
+    await expect(actions.locator('.danger')).to_have_count(len(deletions))
+    if deletions:
+        await expect(more.locator('.danger').first).to_be_hidden()
+        await open_more(actions)
+        await expect(more.locator(':scope > .danger')).to_have_text(deletions)
+        assert await more.evaluate("m=>!m.querySelector('.danger ~ :not(.danger)')")
+        await expect(more.locator('.danger').last).to_be_visible()
+    elif await more.count():
+        assert await more.evaluate("m=>m.children.length>1")
+    await page.keyboard.press('Escape')
+    await expect(actions).to_be_hidden()
+
 async def menu(page,row=None):
     row=latest_row(page) if row is None else row
     await row.locator('.message-tools > summary').click()
@@ -167,14 +195,19 @@ async def main():
     try:
         async with BrowserSession() as server:
             page,model,errors=await initialize(server,False)
+            assert await hook(page,'transcriptMenu')==['复制原文']
+            await check_message_menu(page,[])
             await expect(page.locator('#send')).to_have_text('继续 ▸')
             assert await page.locator('#send').get_attribute('title')=='玩家不发言，让剧情继续'
             await page.locator('#messageBox').fill('检查灯塔 KEY=warehouse')
             await expect(page.locator('#send')).to_have_text('发送')
             await send(page,'检查灯塔 KEY=warehouse')
+            await check_message_menu(page,['删除这条及之后'])
             first=await active_chat(page);start=len(model.trace)
             await page.locator('#messageBox').fill('  \t ')
             second=await auto_send(page)
+            await check_message_menu(page,['删除这一轮','删除这条及之后'])
+            checks.append('开场、普通回复、自动续写与只读记录的消息菜单分层和顺序')
             assert [kind for kind,_,_ in model.trace[start:]]==['chat','tracker-character']
             assert second['tracker']['values']['clock']==first['tracker']['values']['clock']
             assert second['tracker']['values']['probe']==first['tracker']['values']['probe']=='warehouse'

@@ -26,11 +26,14 @@ const WorkshopImportBridge=(()=>{
   function parse(text){
     const raw=JSON.parse(text.replace(/^\uFEFF/,''));let count=0;
     let seeds=0;
-    for(const token of text.matchAll(/"(?:[^"\\]|\\.)*"/g)){
-      let next=token.index+token[0].length;
+    // JSON.parse already validated escapes. Scan strings without regex backtracking on large values.
+    for(let start=0,end;(start=text.indexOf('"',start))!==-1;start=end+1){
+      end=start+1;
+      while(text[end]!=='"')end+=text[end]==='\\'?2:1;
+      let next=end+1;
       while(/\s/.test(text[next]??''))next++;
       if(text[next]!==':')continue;
-      const key=JSON.parse(token[0]);
+      const key=JSON.parse(text.slice(start,end+1));
       if(/^slothtale_private_/i.test(key))count++;
       if(key==='relationshipSeed')seeds++;
     }
@@ -44,9 +47,10 @@ const WorkshopImportBridge=(()=>{
     const plans=new WeakMap();let generation=0;
     async function plan(text,choices={}){
       const version=++generation;
-      check(typeof text==='string'&&bytes(text)<=4194304,'个人卡超过 4 MiB 或不是文字');
+      check(typeof text==='string','卡片须为文字');
       const {raw,kind}=parse(text);check(kind!=='legacy','请从普通卡入口导入');
       const envelope=kind==='personal',card=envelope?raw.payload.card:raw;
+      if(envelope)check(bytes(text)<=4194304,'个人卡超过'+/*@if:site*/'上传到小站的'+/*@endif*/'上限（4 MiB），请精简个人卡副本。');
       s.validateCard(card);
       const data=card.data,ext=data.extensions||{},priv=ext[privateKey]||{},pub=ext[publicKey]||{};
       const mode=choices.mode??(envelope?raw.payload.intent?.mode:undefined)??'rp';
@@ -208,15 +212,17 @@ function workshopDispatchFile(file,context=workshopTakeImportContext()){
   const task=workshopImportQueue.then(async()=>{
     while(loading||operationBusy)await new Promise(r=>setTimeout(r,100));
     await runUI(async()=>{
-      let raw,kind,text;
+      let raw,kind,text,textBytes=file.size;
       if(/\.json$/i.test(file.name)){
-        if(file.size>Content.MAX_FILE_BYTES)throw appError('卡片超过文件上限');
         text=await file.text();({raw,kind}=WorkshopImportBridge.parse(text));
       }else{
-        const decoded=await Content.importCardFile(file,{openZip:Zip.open});
+        const decoded=await Content.importCardFile(file,{openZip:Zip.open,onTextSize:size=>{textBytes=size;}});
         raw=decoded.cardV2;kind=WorkshopImportBridge.classify(raw);
         if(kind!=='legacy')text=JSON.stringify(raw);
       }
+      if(kind!=='personal'&&textBytes>4*1024*1024&&!await siteConfirm(
+        '这张卡的文字约 '+(textBytes/1048576).toFixed(1)+' MB（一般在 1 MB 以内）。导入和打开会比较慢。'+/*@if:site*/'如果开着云同步，它可能超出云端单条上限，只留在本机。'+/*@endif*/'继续吗？',
+        '导入大卡','继续导入'))return;
       if(kind==='legacy')return workshopLegacyImport(file,context);
       if(context.target)throw appError('工坊卡仅可新建，请从新建入口导入。');
       const bridge=workshopImportHost(),first=await bridge.plan(text,context.purpose?{mode:context.purpose}:{});

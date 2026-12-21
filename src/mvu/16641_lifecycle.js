@@ -237,13 +237,20 @@ function mvuShowDiagnosticsV026(m){
  dialog.showModal();
 }
 const mvuLegacyMessageCommonV026=addMessageCommonV024;
+function placeMvuReport(high,report){
+ high.insertBefore(report,high.querySelector(':scope > .danger'));
+}
 function refreshMvuReportButton(actions,tools,m){
  const button=actions.querySelector('button.mvu-report-v026'),report=m.mvuReportV026;
  if(!mvuAvailableV026()||!report||(m.kind==='greeting'&&!/<UpdateVariable\b/i.test(m.tavernArchived?.source||m.content))){button?.remove();return;}
  const label='变量更新：成功 '+report.success+' 条，跳过 '+report.skipped+' 条';
  const open=()=>{tools.open=false;mvuShowDiagnosticsV026(currentChat?.messages.find(row=>row.id===m.id)||m);};
  if(button)button.textContent=label;
- else wsButton(actions.querySelector('.menu-more-v024')||actions,label,open,'mvu-report-v026');
+ else{
+  const high=actions.querySelector('.menu-more-v024');
+  const reportButton=wsButton(actions,label,open,'mvu-report-v026');
+  if(high)placeMvuReport(high,reportButton);
+ }
 }
 addMessageCommonV024=function(actions,tools,m){mvuLegacyMessageCommonV026(actions,tools,m);refreshMvuReportButton(actions,tools,m);};
 const mvuMenuRecordV027=addMessageCommonV024;
@@ -265,7 +272,7 @@ function mvuSourceHasUpdateV027(text){return /<UpdateVariable(?:\s[^>]*)?>/i.tes
 const mvuLegacySplitMessageV026=splitMessageMenuV024;
 splitMessageMenuV024=function(actions){
  mvuLegacySplitMessageV026(actions);const button=actions.querySelector('.mvu-report-v026');if(!button)return;
- let high=actions.querySelector('.menu-more-v024');if(!high){high=wsEl(actions,'details',null,'menu-more-v024');wsEl(high,'summary','更多 · 调试与高级');}high.append(button);
+ let high=actions.querySelector('.menu-more-v024');if(!high){high=wsEl(actions,'details',null,'menu-more-v024');wsEl(high,'summary','更多 · 调试与高级');}placeMvuReport(high,button);
 };
 
 

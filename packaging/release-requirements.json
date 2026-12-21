@@ -59,6 +59,8 @@
       "public/index.html",
       "public/sandbox-v026.html",
       "public/_headers",
+      "public/sw.js",
+      "public/version.json",
       "public/plugins/LICENSE.txt",
       "public/plugins/README.md",
       "public/plugins/THIRD_PARTY_NOTICES.txt",

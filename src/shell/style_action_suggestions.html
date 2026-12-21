@@ -1,0 +1,17 @@
+<style>
+#chatContent .action-suggestions {
+ display:flex;flex-wrap:wrap;gap:8px;margin-top:12px;min-width:0;
+}
+#chatContent .action-suggestions button {
+ min-width:0;max-width:100%;min-height:36px;padding:7px 13px;
+ white-space:normal;overflow-wrap:anywhere;text-align:start;line-height:1.5;
+ color:var(--text);background:var(--surface);border:1px solid var(--active-line);
+ border-radius:12px;cursor:pointer;
+}
+#chatContent .action-suggestions button:is(:hover,:focus-visible) {
+ background:var(--active-bg);border-color:var(--accent);
+}
+html:root[data-skin="deepsea"] #chatContent .action-suggestions button {
+ border-radius:20px;
+}
+</style>

@@ -3,7 +3,7 @@ const RoleDraftC6=(()=>{
  const sessions=new Map(), F=RoleFieldsC1;
  // Only fields with a C6 editor are accepted. Paths and labels come from C1.
  const fields=new Map([...F.fields.filter(f=>['F01','F02','F03','F04','F05','F06','F07','F13','F14'].includes(f.id)),
-  ...F.fields.filter(f=>f.path==='tracker.enabled'),...F.localFields.filter(f=>['hideOdGreetingTitle','tavern.worldBudgetChars'].includes(f.path))].map(f=>[f.path,f]));
+  ...F.fields.filter(f=>f.path==='tracker.enabled'),...F.localFields.filter(f=>['hideOdGreetingTitle','tavern.worldBudgetChars','generationParams','useCardGenerationParams','hiddenLatestOnly','replyLengthPref'].includes(f.path))].map(f=>[f.path,f]));
  function editBase(role){
   return role.builtIn&&!role.od&&roleOD(role)?{...role,od:roleOD(role)}:role;
  }
@@ -29,6 +29,12 @@ const RoleDraftC6=(()=>{
   return sessions.get(role.id);
  }
  function check(s){if(sessions.get(s?.id)!==s)throw Error('草稿会话已切换');}
+ function syncReplyLength(s,saved){
+  if(sessions.get(s.id)!==s)return;
+  const path=['replyLengthPref'],cell=F.read(saved,path);
+  F.write(s.base,path,cell);
+  F.write(s.formBase,path,cell);
+ }
  function independent(s,latest){
   check(s);if(s.busy||latest.id!==s.id)throw Error('草稿正在提交或角色不匹配');
   const current=view(s),next=editBase(latest),overlap=[];
@@ -140,6 +146,6 @@ const RoleDraftC6=(()=>{
   s.introReview=null;s.generation++;s.inputEpoch++;
   if(row)set(s,path,row.cell.value);
  }
- return {open,close,check,set,view,note,file,cancelFile,rebase,independent,dirty,stage,settleLists,trackerEnabled,resolveIntro,fields};
+ return {open,close,check,set,view,note,file,cancelFile,rebase,independent,syncReplyLength,dirty,stage,settleLists,trackerEnabled,resolveIntro,fields};
 })();
 

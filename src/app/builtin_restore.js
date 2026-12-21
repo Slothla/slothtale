@@ -7,7 +7,7 @@ const builtinRestoreFieldsO1=['name','displayName','intro','od','cardV2','tracke
 // A record without OD data (an older built-in) or with user edits is never "current":
 // absent fields on both sides must not count as equal content.
 function builtinCardCurrentO1(role,fresh=defaultCharacter()){
- if(!role||role.id!=='mizuki'||role.cardEdited||!role.od||!role.cardV2||!role.tracker)return false;
+ if(!role||role.id!=='mizuki'||!role.avatar||role.cardEdited||!role.od||!role.cardV2||!role.tracker)return false;
  return builtinRestoreFieldsO1.every(key=>RoleFieldsC1.stable(role[key])===RoleFieldsC1.stable(fresh[key]));
 }
 async function restoreBuiltinCard(){
@@ -57,6 +57,7 @@ async function restoreBuiltinCard(){
  draftUnchanged();
  const next=clone(before);
  for(const key of builtinRestoreFieldsO1)next[key]=clone(fresh[key]);
+ if(!next.avatar)next.avatar=fresh.avatar;
  delete next.cardEdited;
  const saved=await roleSave(before,next,'导入更新','恢复内置示范卡',{expectedRole:before});
  try{RoleDraftC6.independent(draft,saved);}catch{}

@@ -119,6 +119,7 @@ class CheckoutControls(unittest.TestCase):
         ignore=shutil.ignore_patterns('node_modules','.wrangler','__pycache__')
         for name in ('src','tools','site-template','plugins-v026'):shutil.copytree(ROOT/name,tree/name,ignore=ignore)
         (tree/'dev').mkdir();shutil.copyfile(ROOT/'dev/script-sandbox-v0291.js',tree/'dev/script-sandbox-v0291.js')
+        shutil.copyfile(ROOT/'dev/test-version.json',tree/'dev/test-version.json')
         return tree
     def verifier(self,tree):
         return subprocess.run([sys.executable,'-B',str(tree/'tools/verify_source.py')],capture_output=True,text=True,cwd=tree)

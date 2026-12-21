@@ -142,6 +142,7 @@ let cloudSourceBadgeV024;
 function cardPhotoBytesV024(body){return new TextEncoder().encode(JSON.stringify(body)).length;}
 function photoPublicationV024(character,visibility,sharePhotos=false,shareAppearance=sharePhotos){
  const result=clone(character);delete result.cloudSource;delete result.cardImportReport;
+ delete result.personaProfileId;delete result.personaModified;
  delete result.appearanceSharingV027;
  return result;
 }

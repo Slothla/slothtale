@@ -5,6 +5,7 @@ import json
 from pathlib import Path
 import re
 import shutil
+from web_offline import write_offline
 
 ROOT=Path(__file__).resolve().parents[1]
 SRC=ROOT/'src'
@@ -59,6 +60,7 @@ def build(profile,output):
     page.write_bytes(stamp_build(b''.join(fragment_bytes(n,profile) for n in profile_files(profile,manifest))))
     shutil.copyfile(SRC/'sandbox-v026.html',web/'sandbox-v026.html')
     shutil.copytree(ROOT/'plugins-v026',web/'plugins')
+    if profile=='public':write_offline(web)
     return page
 
 if __name__=='__main__':

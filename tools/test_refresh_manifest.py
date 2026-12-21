@@ -153,6 +153,7 @@ class CheckoutFlow(unittest.TestCase):
         ignore=shutil.ignore_patterns('node_modules','.wrangler','__pycache__')
         for name in ('src','tools','site-template','plugins-v026'):shutil.copytree(ROOT/name,tree/name,ignore=ignore)
         (tree/'dev').mkdir();shutil.copyfile(ROOT/'dev/script-sandbox-v0291.js',tree/'dev/script-sandbox-v0291.js')
+        shutil.copyfile(ROOT/'dev/test-version.json',tree/'dev/test-version.json')
         return tree
     def run_tool(self,tree,script,*args):
         return subprocess.run([sys.executable,'-B',str(tree/'tools'/script),*args],capture_output=True,text=True,cwd=tree)

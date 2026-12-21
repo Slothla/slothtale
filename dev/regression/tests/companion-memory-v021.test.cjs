@@ -34,7 +34,11 @@ async function check(name,run){await run();passed++;console.log('PASS '+name);}
 const plain=value=>JSON.parse(JSON.stringify(value));
 (async()=>{
  const env=await createEnv({htmlPath:injected,trackerEnabled:false}),m=env.context.MemoryTest;
- const today=m.companionDate(new Date());
+ // CET 00:30 is still the previous UTC day. Keep the fixture and VM on one clock.
+ const now=Date.parse('2026-12-16T23:30:00Z');
+ env.context.Date=class extends Date{constructor(...a){super(...(a.length?a:[now]));}static now(){return now;}};
+ const zone=Intl.DateTimeFormat().resolvedOptions().timeZone;
+ const at=new Date(now).toISOString(),today=m.companionDate(at,zone);
  await check('manual day revision keeps raw storage isolated and marks linked history stale',async()=>{
   const base=m.emptyCompanionArchive(),date='2026-01-02';
   base.days[date]={date,summary:'Lina before',history:[]};
@@ -119,10 +123,11 @@ const plain=value=>JSON.parse(JSON.stringify(value));
  await check('same-call daily extraction, work compression and no work quotes/voice',async()=>{
   const calls=[],a=m.emptyCompanionArchive();a.settings.emotion=true;
   m.mergeCompanionOpen(a,[{op:'add',text:'复诊',kind:'life'}],today);
-  a.days[today]={agentLog:[{at:new Date().toISOString(),kind:'web',text:'查了：天气要下雨'}]};
-  m.setAsk(async(kind,prompt,data)=>{calls.push({kind,prompt,data:plain(data)});return {summary:'一起改了简历。\n确定下一步。',quotes:[{id:'u',text:'私密工作原话'}],tags:['工作'],points:{工作:'改简历'},voice_samples:[{id:'r',text:'任务细节'}],open:[{op:'add',text:'发送简历'}],emotion:2,emotionNote:'一般的工作日'};});
-  const rows=[{id:'u',chatId:'test',role:'user',content:'私密工作原话',kind:'work',createdAt:new Date().toISOString()},{id:'r',chatId:'test',role:'assistant',content:'任务细节',kind:'work',createdAt:new Date().toISOString()}];
-  const record=await m.writeCompanionDay(today,rows,undefined,'UTC',true,a);
+  a.days[today]={agentLog:[{at,kind:'web',text:'查了：天气要下雨'}]};
+  m.setAsk(async(kind,prompt,data)=>{calls.push({kind,prompt,data:plain(data)});return {facts:[{id:'f',text:'改简历',tag:'工作',kind:'event',subject:'user',durable:false,assertion:'stated',change:'new',evidence:{id:'u',text:'一起改简历'}}],
+   summaryUnits:[{text:'一起改了简历。\n确定下一步。',factIds:['f']}],quotes:[{id:'u',text:'私密工作原话'}],voice_samples:[{id:'r',text:'任务细节'}],open:[{op:'add',text:'发送简历',factIds:['f']}],emotion:2,emotionNote:'一般的工作日'};});
+  const rows=[{id:'u',chatId:'test',role:'user',content:'私密工作原话，一起改简历。',kind:'work',createdAt:at},{id:'r',chatId:'test',role:'assistant',content:'任务细节',kind:'work',createdAt:at}];
+  const record=await m.writeCompanionDay(today,rows,undefined,zone,true,a);
   assert.equal(calls.length,1);assert.match(calls[0].prompt,/1 ordinary routine/);assert.match(calls[0].prompt,v023?/只看两人之间发生了什么/:/只看这一天里两人之间/);
   assert.deepEqual(Object.keys(calls[0].data.open[0]).sort(),['awaiting','id','kind','repeat','text']);assert.equal(calls[0].data.agentLog[0].kind,'web');
   assert.equal(record.kind,'work');assert.equal(record.quotes.length,0);assert.equal(record.voice.length,0);assert.ok(!record.summary.includes('\n'));assert.equal(record.emotion,2);
@@ -150,7 +155,7 @@ const plain=value=>JSON.parse(JSON.stringify(value));
   await m.setCompanionArchiveSetting('emotion-test','emotion',false);assert.equal(Object.values((await m.getCompanionArchive('emotion-test')).days).filter(row=>row.emotion===4).length,41);
  });
  await check('prompt preview does not count; actual packing counts hits once/day and work once/lifetime',async()=>{
-  const chat=env.api.chat;chat.companion={language:'zh',tail:[],relationship:'',met:'',anniversaries:[]};chat.messages=[{id:'last',role:'assistant',content:'上次的谈话',createdAt:new Date(Date.now()-7*3600000).toISOString()},{id:'new',role:'user',content:'我回来了',createdAt:new Date().toISOString()}];
+  const chat=env.api.chat;chat.companion={language:'zh',tail:[],relationship:'',met:'',anniversaries:[]};chat.messages=[{id:'last',role:'assistant',content:'上次的谈话',createdAt:new Date(now-7*3600000).toISOString()},{id:'new',role:'user',content:'我回来了',createdAt:at}];
   await m.changeCompanionArchive('lina',a=>{
    a.open=[];a.days={[today]:{date:today,summary:'一起喝茶。',quotes:[],tags:[]}};a.settings.workOpening=false;
    m.mergeCompanionOpen(a,[{op:'add',text:'明天看牙',kind:'life'},{op:'add',text:'完成报告',kind:'work'}],today);
@@ -167,15 +172,15 @@ const plain=value=>JSON.parse(JSON.stringify(value));
   assert.equal((await m.getCompanionArchive('lina')).open[0].shown,2,'a new user message gets its own accounting');
  });
  await check('agent logs: successful facts, web daily cap, photo prompt cap and summarizable day',async()=>{
-  for(let i=0;i<5;i++)await m.recordCompanionAgent('agent-test','web','天气结果 '+i,['example.org'],new Date().toISOString(),'web-'+i);
-  await m.recordCompanionAgent('agent-test','photo','p'.repeat(100),[],new Date().toISOString(),'photo-1');
-  await m.recordCompanionAgent('agent-test','photo','p'.repeat(100),[],new Date().toISOString(),'photo-1');
+  for(let i=0;i<5;i++)await m.recordCompanionAgent('agent-test','web','天气结果 '+i,['example.org'],at,'web-'+i);
+  await m.recordCompanionAgent('agent-test','photo','p'.repeat(100),[],at,'photo-1');
+  await m.recordCompanionAgent('agent-test','photo','p'.repeat(100),[],at,'photo-1');
   const a=await m.getCompanionArchive('agent-test'),day=a.days[today];
   assert.equal(day.agentLog.filter(row=>row.kind==='web').length,3);assert.equal(day.agentLog.filter(row=>row.kind==='photo').length,1);assert.equal(day.agentLog.at(-1).text,'发了一张照片：'+'p'.repeat(60));assert.equal(day.pendingSummary,true);
  });
  await check('actual generation path logs used web results once across refusal fallback',async()=>{
   const chat=env.api.chat;await env.api.setChat(chat);
-  const data={fetchedAt:new Date().toISOString(),timezone:'UTC',items:[{title:'Lina 灯塔公告',summary:'灯塔今天从东门进入。',date:today,url:'https://example.test/lina'}]};
+  const data={fetchedAt:at,timezone:zone,items:[{title:'Lina 灯塔公告',summary:'灯塔今天从东门进入。',date:today,url:'https://example.test/lina'}]};
   m.setWebResult(data);env.chatResponses.push({refusal:'synthetic refusal',text:''},{text:'Lina 告诉你今天从东门进去。'});
   const before=env.calls.length;await env.api.generate();
   assert.equal(env.calls.length-before,2);assert.equal(env.errors.length,0);

@@ -8,6 +8,7 @@ import os
 
 from pathlib import Path
 
+from browser_common import USAGE_ACCEPTED
 from playwright.sync_api import sync_playwright
 
 ROOT = Path(__file__).resolve().parents[3]
@@ -103,6 +104,7 @@ def main():
         browser = pw.chromium.launch(executable_path=os.environ.get('MIZUKI_CHROME') or None)
         context = browser.new_context(service_workers='block')
         page = context.new_page()
+        page.add_init_script(USAGE_ACCEPTED)
         page.set_default_timeout(12000)
         def local(route):
             if route.request.url == 'https://workshop.test/':

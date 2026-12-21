@@ -82,6 +82,125 @@ function roleOD(c){
  return {version:1,header:{name:c.name},fields:{apd:CARD.apd,ed:CARD.ed,scenario:CARD.scenario,intro:c.intro||CARD.intro,notes:''},
   greetings:[{language:'en',text:CARD.greeting_en},{language:'zh',text:CARD.greeting_zh}],sources:[],mapping:{}};
 }
+function replyLengthEditor(host,scope,save){
+ const local=scope==='chat',label=wsEl(host,'label',null,'field');
+ wsEl(label,'span',local?'本段回复长度':'角色回复长度');
+ const select=wsEl(label,'select');
+ select.id=scope+'ReplyLength';
+ wsEl(select,'option',local?'跟随角色':'跟随全局').value='';
+ for(const [key,text] of Object.entries(replyLengthLabels))wsEl(select,'option',text).value=key;
+ const custom=wsEl(host,'textarea');
+ custom.id=scope+'CustomLength';custom.rows=2;
+ custom.setAttribute('aria-label','自定义长度要求');
+ custom.placeholder='例如：3–4 段，约 500 字';
+ const hint=wsEl(host,'small',null,'help');
+ hint.setAttribute('role','status');
+ let role;
+ function describe(pref){
+  custom.hidden=select.value!=='custom';
+  const effective=local?replyLengthFor(role,{replyLengthPref:pref}):replyLengthFor({replyLengthPref:pref});
+  hint.textContent=state.settings.minReplyTokens>0?'全局已设最少 token，档位不生效':
+   '当前：'+replyLengthLabels[effective.pref.replyLength]+'（来自'+effective.source+'）';
+ }
+ select.onchange=custom.onchange=()=>{
+  const pref=select.value?{replyLength:select.value,customLength:select.value==='custom'?custom.value:''}:undefined;
+  describe(pref);
+  return save(pref).catch(showError);
+ };
+ return (character,chat)=>{
+  role=character;
+  const pref=(local?chat:role).replyLengthPref;
+  select.value=pref?.replyLength||'';
+  if(document.activeElement!==custom)custom.value=pref?.customLength||'';
+  describe(pref);
+ };
+}
+function roleSamplingEditor(parent,next,draft){
+ const host=wsEl(parent,'div');host.id='roleReplyLengthField';
+ const render=replyLengthEditor(host,'role',async pref=>{
+  const saved=await roleWriteV027(next.id,role=>{
+   if(pref)role.replyLengthPref=pref;
+   else delete role.replyLengthPref;
+   role.updatedAt=iso();
+  });
+  // Only advance the autosaved field. Other edits still need their original conflict checks.
+  if(draft)RoleDraftC6.syncReplyLength(draft,saved);
+  await reloadCharacters();
+ });
+ render(next);
+ wsEl(host,'p','自动保存，下一轮生效。无需开启角色采样参数。','help');
+ const panel=wsEl(parent,'details',null,'advanced');
+ wsEl(panel,'summary','角色采样参数');
+ const body=wsEl(panel,'div',null,'advanced-body');
+ const toggle=wsEl(body,'label',null,'check'),enabled=wsEl(toggle,'input');
+ enabled.type='checkbox';enabled.id='useCardGenerationParams';enabled.checked=next.useCardGenerationParams===true;
+ wsEl(toggle,'span','使用角色采样参数');
+ wsEl(body,'p','仅用于这个角色的扮演回复。留空沿用全局设置，保存后生效。导入预设不会自动开启。','help');
+ function change(key,value){
+  if(draft)RoleDraftC6.set(draft,key,value);
+  else{next[key]=value;wsDirty=true;}
+ }
+ enabled.onchange=()=>change('useCardGenerationParams',enabled.checked);
+ const inputs={},grid=wsEl(body,'div',null,'grid');
+ function collect(){
+  const {values,ignored}=API.generationParams(Object.fromEntries(Object.entries(inputs).map(([k,input])=>[k,input.value])));
+  change('generationParams',Object.keys(values).length?values:undefined);
+  status.textContent=ignored.length?'无效或超出范围，保存时忽略：'+ignored.join('、'):'';
+ }
+ for(const [key,,min,max,integer,label] of API.generationFields){
+  const wrap=wsEl(grid,'label',null,'field');
+  wsEl(wrap,'span',label);
+  const input=inputs[key]=wsEl(wrap,'input');
+  input.type='number';input.min=min;input.max=max;input.step=integer?'1':'any';
+  input.placeholder=min+' – '+max;input.value=next.generationParams?.[key]??'';
+  input.oninput=collect;
+ }
+ const file=wsEl(body,'input');file.type='file';file.accept='.json,application/json';file.hidden=true;
+ wsButton(body,'从酒馆预设 JSON 导入采样参数',()=>file.click());
+ const status=wsEl(body,'p','','help');status.setAttribute('role','status');
+ file.onchange=async()=>{
+  const selected=file.files[0];file.value='';if(!selected)return;
+  const read=async()=>API.generationParams(JSON.parse(await selected.text()),true);
+  const apply=({values,ignored})=>{
+   const keys=Object.keys(values);
+   for(const key of keys)inputs[key].value=values[key];
+   if(keys.length)collect();
+   status.textContent=(keys.length?'已填入 '+keys.length+' 项，保存后生效。':'没有可导入的采样参数。')+
+    (ignored.length?'无效或超出范围，已忽略：'+ignored.join('、'):'');
+  };
+  try{
+   if(draft)await RoleDraftC6.file(draft,'generationParams',read,apply);
+   else apply(await read());
+  }catch{
+   if(draft)RoleDraftC6.cancelFile(draft,'generationParams');
+   status.textContent='无法读取预设，请选择有效的 JSON 文件。';
+  }
+ };
+}
+function ruleSwitch(parent,label,enabled,change){
+ const row=wsEl(parent,'label',null,'check'),input=wsEl(row,'input');
+ input.type='checkbox';input.checked=enabled!==false;
+ wsEl(row,'span',label);
+ input.onchange=()=>change(input.checked);
+ return input;
+}
+function renderRpRules(parent,next,name,draft){
+ wsEl(parent,'h3','默认规则');
+ const rules={...next.rpRules};
+ for(const [key,label] of [['identity','告诉模型它在扮演谁'],['agency','不替玩家写台词和选择']]){
+  ruleSwitch(parent,label,rules[key],value=>{
+   rules[key]=value;
+   if(draft)RoleEditorsC6.value(draft,'rpRules.'+key,value,true);
+   else{next.rpRules=rules;wsDirty=true;}
+   refresh();
+  });
+ }
+ const preview=wsEl(parent,'p',null,'rp-rule-preview');
+ wsEl(parent,'p','关闭「不替玩家写台词和选择」后，每轮输出要求也会移除对代写玩家决定、台词和内心活动的限制。空发、续写、补写、拒答重试和世界事件提示也会移除同类限制。','help');
+ const refresh=()=>{preview.textContent=rpDefaultRules(name.value.trim(),rules);};
+ name.addEventListener('input',refresh);refresh();
+ wsEl(parent,'p','下方系统提示词非空时会整条替换默认规则；写 {{original}} 可以把默认规则嵌回','help');
+}
 function roleEditor(container,c,draft=null,photoEditor=null){
  if(draft)c=RoleDraftC6.view(draft);
  const od=roleOD(c),next=clone(c),data=next.cardV2.data;
@@ -117,6 +236,26 @@ function roleEditor(container,c,draft=null,photoEditor=null){
  }else{
   for(const [k,label] of Object.entries(roleV2Fields))if(k!=='first_mes')bind(data,k,label);
  }
+ const advanced=wsEl(container,'details',null,'advanced');
+ wsEl(advanced,'summary','高级');
+ const prompts=wsEl(advanced,'div',null,'advanced-body');
+ if(c.mode!=='companion')renderRpRules(prompts,next,name,draft);
+ for(const [key,label] of [['system_prompt','系统提示词 · system_prompt'],['post_history_instructions','历史后指令 · post_history_instructions']]){
+  const field=input(prompts,label,data[key]);
+  if(draft)RoleEditorsC6.text(draft,field,'cardV2.data.'+key);
+  else field.addEventListener('input',()=>{data[key]=field.value;});
+ }
+ if(c.mode!=='companion'&&state.settings.includeHiddenFields){
+  const label=wsEl(container,'label',null,'check'),latest=wsEl(label,'input');
+  latest.type='checkbox';latest.id='hiddenLatestOnly';latest.checked=next.hiddenLatestOnly===true;
+  wsEl(label,'span','只发送最新一条回复的隐藏字段');
+  wsEl(container,'p','开启后，只有最新一条回复会带上状态块、画面标签等隐藏字段，更早的回复不再重发这些字段。适合每条回复都写完整状态的卡，能节省 token，也能减少模型反复描写相同的外形和衣着。如果卡里写的是增量（例如“+1”），或需要回看更早的隐藏记录，请不要开启。','help');
+  latest.onchange=()=>{
+   if(draft)RoleDraftC6.set(draft,'hiddenLatestOnly',latest.checked||undefined);
+   else{if(latest.checked)next.hiddenLatestOnly=true;else delete next.hiddenLatestOnly;wsDirty=true;}
+  };
+ }
+ if(c.mode!=='companion')roleSamplingEditor(container,next,draft);
  const greetings=draft?.greetings?structuredClone(draft.greetings):od?od.greetings:roleGreetings({...c,mode:'rp'});
  editRoleGreetings(container,greetings,(parent,label,value,_limit,lines)=>input(parent,label,value,lines),0,c,next,draft);
  const note=input(container,'版本备注（可选）',draft?.note||'',0);
@@ -182,19 +321,7 @@ async function roleImport(c){
  const matches=found?[found]:library.filter(it=>it.name.trim().toLowerCase()===c.name.trim().toLowerCase());
  const chosen=target&&found?{mode:'update',id:found.id}:matches.length?await roleChooseImport(matches):{mode:'new'};
  if(!chosen)return null;
- if(chosen.mode==='update'){
-  const prev=matches.find(it=>it.id===chosen.id);
-  const next={...prev,...c,id:prev.id,builtIn:prev.builtIn,cardEdited:true,createdAt:prev.createdAt,avatar:prev.avatar,lore:prev.lore,supplement:prev.supplement,mode:prev.mode||'rp',companionSettings:prev.companionSettings,sourceId:source||prev.sourceId};
-  if(next.tracker&&prev.tracker)next.tracker.enabled=prev.tracker.enabled;
-  next.photoAppearance=prev.photoAppearance;next.photoReferenceStamp=prev.photoReferenceStamp;
-  next.voiceSamples=prev.voiceSamples;next.referenceSettings=prev.referenceSettings;next.worldBookImports=prev.worldBookImports;
-  if(worldBookSource(next))await addWorldBook(next,worldBookSource(next),tavernWorldBookTitleV027(next),true);
-  const summary=roleDiff(prev,next);
-  const saved=await roleSave(prev,next,'导入更新',roleVersionNote(c));
-  await wsSelectRoleAfterImport(saved.id);diceAnalyze(saved);
-  $('wsChangeText').textContent=summary;$('wsChanges').showModal();
-  return saved;
- }
+ if(chosen.mode==='update')return updateImportedRole(matches.find(it=>it.id===chosen.id),c,roleVersionNote(c));
  if(matches.length)c.copyOfV028=matches[0].id;
  c.mode=purpose||(await chooseRoleMode())||null;if(!c.mode)return null;
  c.sourceId=source||null;c.cardVersion=1;c.versionSource='初次导入';
@@ -202,8 +329,20 @@ async function roleImport(c){
  if(c.mode!=='companion'&&!(await cacheReviewImportV029(c)))return null;
  const saved=await saveNewImportedRole(c);diceAnalyze(c);return saved;
 }
-async function saveNewImportedRole(c){
- const note=roleVersionNote(c);
+async function updateImportedRole(prev,c,note){
+  const source=c.sourceId||c.cardV2.data.extensions?.mizuki_source_id;
+  const next={...prev,...c,id:prev.id,builtIn:prev.builtIn,cardEdited:true,createdAt:prev.createdAt,avatar:prev.avatar,lore:prev.lore,supplement:prev.supplement,mode:prev.mode||'rp',companionSettings:prev.companionSettings,sourceId:source||prev.sourceId};
+  if(next.tracker&&prev.tracker)next.tracker.enabled=prev.tracker.enabled;
+  next.photoAppearance=prev.photoAppearance;next.photoReferenceStamp=prev.photoReferenceStamp;
+  next.voiceSamples=prev.voiceSamples;next.referenceSettings=prev.referenceSettings;next.worldBookImports=prev.worldBookImports;
+  if(worldBookSource(next))await addWorldBook(next,worldBookSource(next),tavernWorldBookTitleV027(next),true);
+  const summary=roleDiff(prev,next);
+  const saved=await roleSave(prev,next,'导入更新',note);
+  await wsSelectRoleAfterImport(saved.id);diceAnalyze(saved);
+  $('wsChangeText').textContent=summary;$('wsChanges').showModal();
+  return saved;
+}
+async function saveNewImportedRole(c,note=roleVersionNote(c)){
  await db.putRoleVersion(c,roleHistoryKey(c.id),[{...roleInitial(c,'初次导入'),note}],'card-import');
  await reloadCharacters();await wsSelectRoleAfterImport(c.id);return c;
 }
@@ -243,7 +382,7 @@ function roleChooseImport(matches){
  dialog.returnValue='cancel';dialog.showModal();$('wsImportUpdate').focus();
  return new Promise(resolve=>dialog.addEventListener('close',()=>resolve(dialog.returnValue==='cancel'?null:{mode:dialog.returnValue,id:select.value}),{once:true}));
 }
-async function roleCreate(template,name,purpose,field=null){
+async function roleCreate(template,name,purpose,field=null,rules=null){
  name=name.trim();if(!name)throw fieldError('请输入角色名字。',field);
  const mode=purpose||await chooseRoleMode();if(!mode)return;
  const c={id:uid(),name,displayName:name,avatar:'',intro:'',supplement:'',lore:[],createdAt:iso(),cardVersion:1,versionSource:'新建空白',mode,...(mode==='companion'?{referenceSettings:{...newCompanionMemoryModes}}:{})};
@@ -252,6 +391,8 @@ async function roleCreate(template,name,purpose,field=null){
   c.cardV2=ODImport.toV2(c.od);
  }else c.cardV2={spec:'chara_card_v2',spec_version:'2.0',data:{name,description:'',personality:'',scenario:'',first_mes:'',mes_example:''}};
  await db.putRoleVersion(c,roleHistoryKey(c.id),[roleInitial(c,'新建空白')],'card-create');
+ if(mode==='companion'&&rules&&(rules.override!==undefined||Object.keys(rules.general).length))
+  await saveCompanionAssembly(c.id,value=>applyCompanionRules(value,companionLanguage(c),rules));
  await reloadCharacters();await wsSelectRoleAfterImport(c.id,'已创建角色');diceAnalyze(c);
 }
 function roleHistoryView(container,c,entries){
@@ -341,8 +482,8 @@ function roleHistoryView(container,c,entries){
   });
  }
 }
-function roleCurrentOD(c){
- const {fields,greetings,header}=c.od;
+function currentODFields(c){
+ const {fields,greetings}=c.od;
  const entries=[{name:'01_APD.txt',text:fields.apd}];
  for(const [k,n] of [['ed','02_ED'],['scenario','03_Scenario'],['intro','04_Intro'],['notes','06_Notes']])if(fields[k])entries.push({name:n+'.txt',text:fields[k]});
  for(const [index,g] of greetings.entries()){
@@ -350,6 +491,10 @@ function roleCurrentOD(c){
   entries.push({name:'05_Greeting_'+String(index+1).padStart(4,'0')+'_'+language+'.txt',text:g.text});
  }
  if(c.tracker)entries.push({name:'07_State_Tracker.txt',text:JSON.stringify(c.tracker.definition,null,2)});
+ return entries;
+}
+function roleCurrentOD(c){
+ const entries=currentODFields(c),header=c.od.header;
  entries.push({name:'mizuki-card-info.json',text:JSON.stringify({sourceId:c.id,header,version:roleVersionNote(c),mes_example:c.cardV2.data.mes_example})});
  return ODImport.zip(entries);
 }
@@ -571,6 +716,8 @@ function wsRoleActions(parent,c){
  wsButton(menu,'合并到……',()=>openRoleMergeV028(c));
  wsButton(menu,'酒馆兼容',()=>wsGo(tavernRolePathV027(c)));
  wsButton(menu,'导出 Chub V2 JSON',()=>exportCharacter(c));
+ wsButton(menu,'导出整卡文本',()=>exportCardText(c));
+ wsButton(menu,'导出酒馆 PNG 角色卡',()=>exportCharacter(c,'png'));
  wsButton(menu,'复制为新角色',async()=>{
   const copy={...clone(c),id:uid(),name:c.name,copyOfV028:c.id,builtIn:false,avatar:c.avatar,cardVersion:1,versionSource:'复制',sourceId:c.id,createdAt:iso()};
   copy.displayName=c.displayName||copy.name;
@@ -693,8 +840,12 @@ async function wsRolePage(root,c,tab,all,draft=null){
  }
  const body=wsEl(root,'section',null,'ws-role-body');
  wsEl(body,'p',roleTabs.find(row=>row[0]===tab)?.[2]||ROLE_TABS[0][2],'help');
- if(c.cardImportReport&&(tab==='overview'||tab==='transfer'))wsButton(body,'查看酒馆卡导入报告',()=>showCardImportReportV024(c.cardImportReport,c));
+ if(c.cardImportReport&&(tab==='overview'||tab==='transfer'))wsButton(body,'查看酒馆卡导入报告',async()=>{
+  const role=c.cardImportReport.scriptRisks?c:await roleWriteV027(c.id,ensureCardScriptRisks);
+  if(role)showCardImportReportV024(role.cardImportReport,role);
+ });
  if(tab==='card'||tab==='overview')renderRoleMode(body,c);
+ if(tab==='overview'&&state.settings.personaProfiles)renderRolePersonaSelect(body,c);
  if(tab==='memory'&&c.mode==='companion')await renderCompanionArchive(body,c);
  else if(tab==='compat')tavernRenderRoleTabV027(body,c);
  else if(tab==='assembly'){if(c.mode==='companion')await renderCompanionAssembly(body,c);else await tavernRenderAssemblyV025(body,c);}
@@ -705,7 +856,7 @@ async function wsRolePage(root,c,tab,all,draft=null){
   roleEditor(body,c,draft,wsPhotoEditor);
  }
  else if(tab==='history')roleHistoryView(body,c,history);
- else if(tab==='supplement'){roleSupplementTab(body,draft);if(!draft)renderWorldBookActions(body,c);renderReferenceSettings(body,c,draft);}
+ else if(tab==='supplement'){roleSupplementTab(body,draft);if(!draft)renderWorldBookActions(body,c);if(c.mode!=='companion')renderReferenceSettings(body,c,draft);}
  else if(tab==='tracker')roleTrackerTab(body,c);
  else if(tab==='tools'){
   const grid=wsEl(body,'div',null,'dice-role-grid'),world=wsEl(grid,'section'),items=wsEl(grid,'section');
@@ -715,6 +866,8 @@ async function wsRolePage(root,c,tab,all,draft=null){
   wsButton(body,'导入更新 · OD 包',()=>wsStartOD(c.id));
   wsButton(body,'导入更新 · Chub V2 JSON / PNG',()=>wsStartV2(c.id));
   wsButton(body,'导出 Chub V2 JSON',()=>exportCharacter(c));
+  wsButton(body,'导出整卡文本',()=>exportCardText(c));
+  wsButton(body,'导出酒馆 PNG 角色卡',()=>exportCharacter(c,'png'));
   if(c.od){
    wsButton(body,'导出 OD 原始文件',()=>exportOD(true));
    wsButton(body,'导出 OD 当前版本',()=>exportOD(false));
@@ -741,7 +894,7 @@ async function wsSettings(){
  document.querySelectorAll('.settings-return-v030').forEach(button=>button.remove());
  if(settingsReturnChatV030&&currentChat?.id===settingsReturnChatV030){const id=settingsReturnChatV030;$('wsSettingsPage').prepend(wsButton($('wsSettingsPage'),'← 回到刚才的对话',()=>wsGo('chat/'+encodeURIComponent(id)),'assembly-return settings-return-v030'))}
 }
-async function wsRender(){
+async function wsRender({archiveRefresh=false}={}){
  if(RoleEditorsC6.refreshAvatar())return;
  const seq=++wsRendering,path=wsPath(),[route,id,tab]=path.split('/');
  if(route==='chat'){
@@ -754,6 +907,8 @@ async function wsRender(){
  if(!settingsReturnChatV030)discardDraft();
  const root=$('wsPage'),all=route==='chats'?await cleanedChatList():await db.listChats();
  if(seq!==wsRendering||path!==wsPath())return;
+ // An edit can arrive while a background archive refresh is awaiting listChats().
+ if(archiveRefresh&&root.querySelector('[data-reference-edited]'))return;
  rolePanels();
  if($('characterPanel').parentNode!==$('wsParking'))$('wsParking').append($('characterPanel'));
   root.replaceChildren();wsPhotoEditor=null;wsShell(path);setHome(true);
@@ -822,13 +977,25 @@ async function wsInit(){
   const label=wsEl(backup,'label',null,'check'),input=wsEl(label,'input');
   input.type='checkbox';input.id=id;label.append(text);
  }
+ const actions=wsEl(common,'div',null,'ws-chat-action');
+ const label=wsEl(actions,'label',null,'check'),suggestions=wsEl(label,'input');
+ suggestions.type='checkbox';suggestions.id='actionSuggestions';label.append('行动推荐');
+ wsEl(actions,'small','在最新回复下显示下一步建议。点击可填入输入框，编辑后再发送。','help');
+ common.prepend(actions);
+ suggestions.onchange=()=>runUI(async()=>{
+  const chat=currentChat;
+  if(!chat||chat.companion||chat.sourceTranscript)return;
+  chat.actionSuggestions=suggestions.checked;
+  renderActionSuggestions($('chatContent'),chat);
+  await persistChat(chat);
+ });
  const section=wsEl(common,'div',null,'ws-chat-action');
  const chapters=wsButton(section,'章节',()=>{$('wsChatOptions').close();renderRPChapters(currentChat);});chapters.id='rpChaptersOpen';
  wsEl(section,'small','管理故事模式的章节和摘要，供记忆检索使用。','help');
  const persona=wsEl(common,'details',null,'advanced ws-chat-persona');
- wsEl(persona,'summary','本段人设');
+ wsEl(persona,'summary','本段人设').id='chatPersonaSummary';
  const personaBody=wsEl(persona,'div',null,'advanced-body');
- wsEl(personaBody,'p','玩家人设只对这段对话生效，全局人设保持原样。','help');
+ wsEl(personaBody,'p','跟随默认时，优先使用角色绑定的人设。','help');
  personaBody.append($('personaOverride').closest('label'),$('chatPersonaFields'),$('saveChatPersona'));
  const more=wsEl(options,'details',null,'menu-more-v024');wsEl(more,'summary','高级');
  const preview=wsButton(more,'预览本轮请求',()=>openCompanionRequestPreview());preview.id='wsCompanionPreview';preview.hidden=true;
@@ -848,6 +1015,9 @@ async function wsInit(){
  }
  $('wsOptionsOpen').onclick=()=>{
   const draft=isDraft(currentChat),source=!!currentChat.sourceTranscript,isCompanion=!!currentChat.companion;
+  actions.hidden=isCompanion||source;
+  suggestions.checked=actionsEnabled(currentChat);
+  suggestions.disabled=loading||operationBusy;
   preview.hidden=!isCompanion||source;
   continuation.hidden=!isCompanion||draft;
   renderCompanionChatKindOptions();

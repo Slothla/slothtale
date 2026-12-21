@@ -201,7 +201,10 @@ const TavernMacrosV025 = (() => {
   }
   function lastMessage(ctx, role) {
     const messages = ctx.messages || ctx.chat?.messages || [];
-    for (let i = messages.length - 1; i >= 0; i--) if (messages[i] && (!role || messages[i].role === role)) return messages[i];
+    for (let i = messages.length - 1; i >= 0; i--) if (messages[i] && (!role || messages[i].role === role)) {
+      const row = messages[i];
+      return ctx.messageBody ? {...row, content: ctx.messageBody(row)} : row;
+    }
     return null;
   }
   function readableIdle(ctx, now) {

@@ -263,8 +263,8 @@ function cacheStatisticsV029(host,chat=currentChat){
 const cacheOldBreakdownV029=showCacheBreakdown;
 showCacheBreakdown=function(){cacheOldBreakdownV029();cacheStatisticsV029($('cacheBreakdownBody'));};
 const cacheOldReportV029=showCardImportReportV024;
-showCardImportReportV024=function(report,c){
- cacheOldReportV029(report,c);const item=c?.cacheImportV029;if(!item)return;
+showCardImportReportV024=function(report,c,focusRisks){
+ cacheOldReportV029(report,c,focusRisks);const item=c?.cacheImportV029;if(!item)return;
  const body=$('v016DetailsBody');
  wsEl(body,'p','缓存布局：已接受“'+cacheModeNameV029(item.acceptedMode)+'”；估算每轮触发 '+item.recommendation.triggerChars+' 字。','help');
  const usage=item.classification?.tokens;

@@ -11,6 +11,7 @@
 - `cloud/04869_account_sync_workspace.js`
 - `cloud/card_sync.js`
 - `cloud/05153_account_sync_continued.js`
+- `cloud/persona_sync.js`（用户单独开启后同步人设和云端角色绑定，使用账号私有记录）
 - `cloud/chat_capacity.js`
 - `cloud/companion_sync.js`
 - `cloud/companion_fields.js`

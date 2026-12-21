@@ -23,7 +23,7 @@ if len(sys.argv) > 1:
 os.environ.setdefault('MIZUKI_HTML', str(PROJECT / 'build/local/index.html'))
 
 from playwright.async_api import async_playwright
-from browser_common import APP, finish_report, ready
+from browser_common import USAGE_ACCEPTED, APP, finish_report, ready
 from browser_v026_support import ENHANCED_ARGS
 from browser_launcher_process import ORIGIN, launcher_process, mapped_launcher_origin
 
@@ -61,6 +61,7 @@ async def visit(browser):
     # Playwright's own blocker script then throws inside the sandboxed frames.
     context = await browser.new_context(viewport={'width': 1366, 'height': 860})
     try:
+        await context.add_init_script(USAGE_ACCEPTED)
         page = await context.new_page()
         page.set_default_timeout(20000)
         errors = []

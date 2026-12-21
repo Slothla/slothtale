@@ -12,6 +12,8 @@ function cachePriceV029(p=profile()){
  const own=state.settings.cachePricesV029?.[cachePriceKeyV029(p)];
  if(own&&['input','read','write'].every(k=>Number.isFinite(own[k])&&own[k]>=0))return {...own,source:'用户填写'};
  const model=p.model,flavor=p.apiFlavor||p.id;
+ if(API.isHelium(p))return {input:1.5,read:.075,write:1.5,source:'Gemini Helium 隐式缓存参考价'};
+ if(flavor==='openrouter'&&model==='google/gemini-4-argon')return {input:4,read:.2,write:4,source:'Google Vertex Argon 参考价'};
  if(flavor==='deepseek'&&/^deepseek-(?:flash|v4-flash(?:-vision-exp)?)$/.test(model))return {input:.3,read:.006,write:.3,source:'DeepSeek 高峰参考价；实际价格以账单为准'};
  if(flavor==='deepseek'&&model==='deepseek-v4-pro')return {input:1.32,read:.044,write:1.32,source:'DeepSeek 高峰参考价；实际价格以账单为准'};
  if(flavor==='openrouter'&&/^anthropic\//.test(model)&&eventEstimateRates[model]){
@@ -195,11 +197,20 @@ function cacheBoundariesForV029(chat,messages,assembly){
   historyStart:Math.max(0,start),historyEnd:Math.max(0,end),historyMessageIds:history,
   blockIds:blocks.map(({index,id,layer})=>({index,id,layer}))};
 }
+// Native wire formats merge turns and lift system blocks. The preview's layer
+// indices still address the original messages. The complete JSON stays native.
+const previewAssemblyV029=previewCompanionRequest;
+previewCompanionRequest=async function(options){
+ const result=await previewAssemblyV029(options);
+ if(result.sourceMessages)result.messages=result.sourceMessages;
+ return result;
+};
 const cachePreviousRequestMessagesV029=companionRequestMessages;
 companionRequestMessages=async function(chat,options={}){
  if(!options.preview){const local=await cacheLoadLocalV029(chat);local.record=null;await cachePrepareV029(chat,options);}
  const messages=await cachePreviousRequestMessagesV029(chat,options);
  const assembly=tavernAssemblyV025.get(chat)||companionAssemblyResults.get(chat);
+ if(options.preview&&chat.companion&&assembly&&['anthropic','gemini'].includes(profile().id))assembly.sourceMessages=messages;
  cacheMessagesV029.set(messages,{chat,options,assembly,boundaries:cacheBoundariesForV029(chat,messages,assembly)});
  return messages;
 };
@@ -210,8 +221,9 @@ window.cacheRequestObservedV029=function(config,options){
  const {chat}=context,prepared=cachePreparedV029.get(chat);
  const local=prepared?.local||cacheLocalV029.get(chat.id);
  if(!local)return;
- const text=CacheLayoutV029.serialize(config.payload.messages),common=CacheLayoutV029.prefix(local.last,text);
- const record={at:iso(),mode:chat.cacheSceneV029?.mode||'history',model:config.payload.model,
+ const native=['anthropic','gemini'].includes(config.budgetInfo?.flavor);
+ const text=CacheLayoutV029.serialize(native?options.messages:config.payload.messages),common=CacheLayoutV029.prefix(local.last,text);
+ const record={at:iso(),mode:chat.cacheSceneV029?.mode||'history',model:config.payload.model??options.profile.model,
   chars:common.chars,tokens:common.tokens,available:common.available,totalChars:Array.from(text).length,
   totalTokens:CacheLayoutV029.tokens(text),previousAt:local.at,previousModel:local.lastModel,alternatives:{}};
  const clock=cacheClockV029,deadline=clock()+Math.max(0,50-(prepared?.simulationMs||0));

@@ -7,7 +7,27 @@ const vm=require('node:vm');
 const {HTML}=require('./app-harness.cjs');
 
 const start=HTML.indexOf('const eventEmotionGuide=');
-const source=fs.readFileSync(require.resolve('../../memory-v023.js'),'utf8');
+let source=fs.readFileSync(require.resolve('../../memory-v023.js'),'utf8');
+const phrases=require('./fixtures/companion-memory-phrases.json');
+for(const [old,current] of [...Object.values(phrases.intro),...Object.values(phrases.log)]){
+ assert.equal(source.split(old).length,2);
+ source=source.replace(old,current);
+}
+// Map only the approved speaker labels and position tracking onto the frozen script.
+source=source.replace("zh:{quote:", "zh:{day:'共同回忆',user:'用户：',character:name=>'角色 '+name+'：',quote:")
+ .replace("en:{quote:", "en:{day:'Past',user:'User: ',character:name=>'Character '+name+': ',quote:")
+ .replace('function sourceMemoryItem(item,labels){','function sourceMemoryItem(item,labels,track){')
+ .replace(" if(item.sources)return item.sources.map(([kind,value])=>sourceMemoryLines(value,labels[kind])).filter(Boolean).join('\\n');",` if(item.sources){
+  let text='',index=0;
+  for(const [kind,value] of item.sources){
+   const line=sourceMemoryLines(value,labels[kind]),q=kind==='quote'&&item.quotes?.[index++];
+   if(!line)continue;
+   if(text)text+='\\n';
+   if(q?.id)track?.(q,text.length,line.length);
+   text+=line;
+  }
+  return text;
+ }`);
 assert.equal(HTML.slice(start,start+source.trim().length),source.trim());
 const context=vm.createContext({
  safe:text=>typeof text==='string'?text:'',
@@ -41,7 +61,8 @@ test('scores events independently and preserves legacy scores until backfill',()
 test('each source has the right prefix and estimated costs are never rounded down to zero',()=>{
  const fields=[['summary','下雨\n天冷'],['quote','喝茶吧'],['log','查了天气']];
  const labels=m.memorySourceLabels.zh;
- assert.equal(m.sourceMemoryItem({sources:fields},labels),'整理：下雨\n整理：天冷\n原话：喝茶吧\n记录：查了天气');
+ assert.equal(m.sourceMemoryItem({sources:fields},labels),'整理：下雨\n整理：天冷\n原话：喝茶吧\n当时：查了天气');
+ assert.equal(m.sourceMemoryItem({sources:fields},m.memorySourceLabels.en),'Summary: 下雨\nSummary: 天冷\nQuote: 喝茶吧\nThen: 查了天气');
  assert.equal(m.sourceMemoryItem({kind:'资料库',text:'灯塔建于 1900 年'},labels),'灯塔建于 1900 年');
  assert.equal(m.sourceMemoryItem({kind:'月度记忆',text:'两人开始一起散步'},labels),'整理：两人开始一起散步');
  assert.match(m.emotionEstimate({input:10,output:1,rate:[1,1]}),/不到 US\$0\.0001/);

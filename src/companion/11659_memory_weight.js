@@ -18,7 +18,6 @@ function normalizeCompanionArchive(archive) {
  for(const item of archive.open)if(item.status==='open'){
   item.lastSeen??=item.since;item.shown??=0;
  }
- cleanCompanionRepeats(archive);
  archive.settings={...(archive.settings||{}),...companionSettings(archive)};
  for(const key of ['corrections','voice']) {
   if(!archive[key]||typeof archive[key]!=='object'||Array.isArray(archive[key]))archive[key]={};
@@ -68,61 +67,42 @@ function companionCalendar(date,language){
  const first=companionShiftDay(date,-7-(new Date(date+'T12:00Z').getUTCDay()+6)%7);
  return {today:entry(date),days:Array.from({length:28},(_,i)=>entry(companionShiftDay(first,i)))};
 }
-function companionCalendarNumbers(text){
- const number=s=>{
-  const digit=d=>'零一二三四五六七八九'.indexOf(d);
-  if(/^\d+$/u.test(s))return Number(s);
-  if(!s.includes('十'))return digit(s);
-  const [tens,ones]=s.split('十');
-  return (tens?digit(tens):1)*10+(ones?digit(ones):0);
- };
- return text.replace(/(\d{1,2}|[一二三四五六七八九十]{1,3})月(\d{1,2}|[一二三四五六七八九十]{1,3})[日号]/gu,
-  (_,month,day)=>number(month)+'月'+number(day)+'日');
+function companionCivilDate(value){
+ return typeof value==='string'&&/^\d{4}-\d\d-\d\d$/u.test(value)&&Number.isFinite(Date.parse(value))&&companionShiftDay(value,0)===value;
 }
 function companionTargetDate(value,today,weekday){
- if(typeof value!=='string'||!/^\d{4}-\d\d-\d\d$/u.test(value)||!Number.isFinite(Date.parse(value))||
-    companionShiftDay(value,0)!==value||value<companionShiftDay(today,-365)||value>companionShiftDay(today,365*5))return '';
- if(weekday!==undefined&&weekday!==companionWeekday(value)&&
+ if(!companionCivilDate(value)||value<companionShiftDay(today,-365)||value>companionShiftDay(today,365*5))return '';
+ if(typeof weekday==='string')weekday=weekday.replace('星期','周');
+ if(weekday!==undefined&&weekday!==new Date(value).getUTCDay()&&weekday!==companionWeekday(value)&&
     weekday!==new Intl.DateTimeFormat('en',{weekday:'long',timeZone:'UTC'}).format(new Date(value)))return '';
  return value;
 }
 function companionNextRepeat(rule,start){
  // Skip nonexistent civil dates (including Feb 29), never roll the 31st into the next month.
- if(!/^\d{4}-\d\d-\d\d$/u.test(start)||!Number.isFinite(Date.parse(start)))return '';
- if(rule.unit==='day')return start;
- if(rule.unit==='week')return companionShiftDay(start,(rule.weekday-new Date(start+'T12:00Z').getUTCDay()+7)%7);
+ if(!companionCivilDate(start))return '';
+ const within=date=>rule.endDate&&date>rule.endDate?'':date;
+ if(rule.unit==='day')return within(start);
+ if(rule.unit==='week')return within(companionShiftDay(start,(rule.weekday-new Date(start+'T12:00Z').getUTCDay()+7)%7));
  const y=+start.slice(0,4),m=+start.slice(5,7);
  for(let i=0;i<=8;i++){
   const year=rule.unit==='year',date=new Date(Date.UTC(y+(year?i:0),year?rule.month-1:m-1+i,rule.day));
-  if(date.getUTCDate()===rule.day&&date.toISOString().slice(0,10)>=start)return date.toISOString().slice(0,10);
+  const next=date.toISOString().slice(0,10);
+  if(date.getUTCDate()===rule.day&&next>=start)return within(next);
  }
  return '';
 }
-function companionSeriesKey(rule){
- return JSON.stringify([rule.unit,rule.month,rule.day,rule.weekday,rule.time]);
-}
-function cleanCompanionRepeats(archive){
- const latest=new Map(),discard=new Set();
- for(const item of archive.open){
-  if(!item.repeat||!companionInFlight(item)&&item.status!=='lapsed'||item.superseded||item.dateHistory)continue;
-  const key=item.since+companionOpenText(item.text)+companionSeriesKey(item.repeat);
-  const old=latest.get(key);
-  if(!old||old.status!=='lapsed'&&item.status!=='lapsed'){latest.set(key,item);continue;}
-  const [keep,drop]=item.repeat.next>=old.repeat.next?[item,old]:[old,item];
-  latest.set(key,keep);discard.add(drop);
-  const from='open:'+drop.id,to='open:'+keep.id;
-  archive.pins=[...new Set(archive.pins.map(k=>k===from?to:k))];
-  if(archive.hits[from]){
-   if(!archive.hits[to]||archive.hits[to].last<archive.hits[from].last)archive.hits[to]=archive.hits[from];
-   delete archive.hits[from];
-  }
- }
- if(discard.size)archive.open=archive.open.filter(o=>!discard.has(o));
-}
 // Model operations carry a calendar rule. The client owns the occurrence date.
-function companionRepeatFields(value){
+function companionRepeatPatch(value){
  if(!value||typeof value!=='object'||Array.isArray(value))return;
- const {unit,weekday,month,day,time}=value;
+ const fields=['unit','weekday','month','day','time','endDate'].filter(k=>value[k]!==undefined);
+ if(fields.length)return Object.fromEntries(fields.map(k=>[k,value[k]]));
+}
+function companionRepeatFields(value,previous){
+ if(!value)return;
+ const {unit=previous?.unit,time=previous?.time,endDate=previous?.endDate,
+  weekday=unit==='week'?previous?.weekday:undefined,
+  month=unit==='year'?previous?.month:undefined,
+  day=unit==='year'||unit==='month'?previous?.day:undefined}=value;
  if(!['day','week','month','year'].includes(unit))return;
  const valid=(n,min,max)=>Number.isInteger(n)&&n>=min&&n<=max;
  if(unit==='week'?!valid(weekday,0,6):weekday!==undefined)return;
@@ -131,7 +111,8 @@ function companionRepeatFields(value){
   if(!valid(day,1,new Date(Date.UTC(2000,month||1,0)).getUTCDate()))return;
  }else if(day!==undefined)return;
  if(time!==undefined&&(typeof time!=='string'||!/^(?:[01]?\d|2[0-3]):[0-5]\d$/u.test(time)))return;
- return {unit,...(weekday!==undefined?{weekday}:{}),...(month?{month}:{}),...(day?{day}:{}),...(time?{time}:{})};
+ if(endDate!==undefined&&!companionCivilDate(endDate))return;
+ return companionRepeatPatch({unit,weekday,month,day,time,endDate});
 }
 const companionVagueHabit=/每(?:天|日|周|月|年|星期)|经常|常常|习惯|总是|\b(?:every|often|usually|weekly|monthly|daily)\b/iu;
 function companionOpenDue(item){
@@ -170,7 +151,12 @@ function companionGraceDays(archive,today){
  }
  return [...days].filter(d=>d<today).sort().slice(-3);
 }
+function companionRepeatEnded(item,today){
+ const end=item.repeat?.endDate;
+ return end&&(today>end||companionOpenDue(item)>end);
+}
 function companionOpenLive(item,archive,today,days){
+ if(companionRepeatEnded(item,today))return false;
  const due=companionOpenDue(item);
  if(due){
   if(due>=today||item.remind||companionOpenPinned(item,archive))return true;
@@ -185,28 +171,24 @@ function expireCompanionOpen(archive,today){
  let changed=false;
  const days=companionGraceDays(archive,today);
  for(const item of archive.open||[]){
-  if(item.awaiting?.rolled){
-   if(!companionOpenLive(item,archive,today,days)){
-    item.status='lapsed';delete item.awaiting;changed=true;
-   }
+  if(!companionInFlight(item)&&!item.awaiting?.rolled)continue;
+  const live=companionOpenLive(item,archive,today,days);
+  if(item.awaiting?.rolled||companionRepeatEnded(item,today)){
+   if(!live){item.status='lapsed';delete item.awaiting;changed=true;}
    continue;
   }
-  if(!companionInFlight(item))continue;
   const due=companionOpenDue(item);
   if(due&&due<today){
    // Advance the series once, even after several missed occurrences.
    const rollover=item.repeat&&companionNextRepeat(item.repeat,companionShiftDay(due,1));
-   if(!companionOpenLive(item,archive,today,days)){
+   if(!live||rollover&&rollover<=today){
     companionFinishOpen(archive,item,'lapsed',today);changed=true;
-   }else if(rollover&&rollover<=today){
-    companionAdvanceRepeat(archive,item,today);
-    changed=true;
    }else if(!item.awaiting){
     item.awaiting={shown:false};
     if(!companionOpenPinned(item,archive))item.status='dropped';
     changed=true;
    }
-  }else if(!companionOpenLive(item,archive,today,days)){
+  }else if(!live){
    item.status='dropped';changed=true;
   }
  }
@@ -215,78 +197,267 @@ function expireCompanionOpen(archive,today){
 function companionOpenText(text) {
  return safe(text).normalize('NFKC').toLowerCase().replace(/[\p{P}\p{Z}\s]/gu,'');
 }
-function companionEventKey(text){
- return companionTopicKey(companionOpenText(text));
-}
 function companionOpenInput(archive,date){
  return (archive.open||[]).filter(row=>companionCanAnswer(row,date)&&companionOpenLive(row,archive,date))
   .map(item=>({id:item.id,text:item.text,kind:item.kind,...(companionOpenDue(item)||item.targetDate===null?{targetDate:companionOpenDue(item)||null}:{}),
-   ...(item.remind?{remind:true}:{}),...(item.dateHistory?.length?{retiredDates:[...new Set(companionRetiredDates(item).map(old=>old.previous))]}:{}),awaiting:!!item.awaiting,repeat:!!item.repeat}));
+   ...(item.outcome?{outcome:item.outcome}:{}),...(item.dependsOn?{dependsOn:item.dependsOn}:{}),
+   ...(item.remind?{remind:true}:{}),...(item.dateHistory?.length?{retiredDates:[...new Set(companionRetiredDates(item).map(old=>old.previous))]}:{}),awaiting:!!item.awaiting,repeat:companionRepeatPatch(item.repeat)||false}));
 }
-function companionOpenOps(result,existing,date){
- const known=new Set(existing.map(item=>item.id)),ops=[];
+// Verified spans are local to the operation, never fields on an open item.
+const companionOpenProofs=new WeakMap();
+// Parse only calendar fields. Which event changed, and which text
+// states the new date, are supplied by the extractor.
+function companionCalendarEvidence(text,today){
+ const number=s=>{
+  if(!s||/^\d+$/u.test(s))return Number(s);
+  const digit=n=>'零一二三四五六七八九'.indexOf(n);
+  if(!s.includes('十'))return Number([...s].map(digit).join(''));
+  const [a,b]=s.split('十');
+  return (a?digit(a):1)*10+(b?digit(b):0);
+ };
+ let date='',time='';
+ const rest=text.normalize('NFKC').replaceAll('两','二')
+  .replace(/\b\d{4}-\d\d-\d\d\b|(?:(\d{4})年)?(?:([0-9一二三四五六七八九十]{1,3})月)?([0-9一二三四五六七八九十]{1,3})[日号]|下(?:周|星期)([一二三四五六日天])/gu,(raw,y,m,d,w)=>{
+   if(w)date=companionShiftDay(today,7-(new Date(today).getUTCDay()+6)%7+'一二三四五六日天'.indexOf(w.replace('天','日')));
+   else if(d)date=(y?y+'-':'')+(m?String(number(m)).padStart(2,'0')+'-':'')+String(number(d)).padStart(2,'0');
+   else date=raw;
+   return '';
+  })
+  .replace(/(上午|下午|早上|晚上|中午|凌晨)?([0-9零一二三四五六七八九十]{1,3})(?:点(?:([0-9零一二三四五六七八九十]{1,3})分|半)?|:(\d\d))/gu,(raw,period,h,m,mm)=>{
+   let hour=number(h);
+   if(hour<12&&['下午','晚上','中午'].includes(period))hour+=12;
+   if(hour===12&&period==='凌晨')hour=0;
+   time=String(hour).padStart(2,'0')+':'+String(raw.endsWith('半')?30:number(mm||m||'0')).padStart(2,'0');
+   return '';
+  }).trim();
+ return {date,time,rest};
+}
+function companionScheduleEvidence(quote,value,today,targetDate,time){
+ if(value&&typeof value!=='string'||time!==undefined&&typeof time!=='string')return false;
+ const literal=value&&quote.includes(value);
+ const stated=companionCalendarEvidence(quote,today),field=value&&companionCalendarEvidence(value,today);
+ const matches=(a,b)=>a.endsWith(b)||b.endsWith(a);
+ if(value&&!literal&&(field.rest||!field.date&&!field.time||
+  field.date&&(!stated.date||!matches(stated.date,field.date))||field.time&&field.time!==stated.time))return false;
+ const date=literal&&field.date||stated.date,clock=literal&&field.time||stated.time;
+ return (!targetDate||(!date||matches(targetDate,date))&&(!field?.date||matches(targetDate,field.date)))&&
+  (!time||!clock||time.padStart(5,'0')===clock);
+}
+// A whole-item certificate must cover the goal itself, in order. A shared
+// object or project name cannot certify a different handoff or a subtask.
+function companionCompletedGoal(quote,item,source){
+ const goal=companionOpenText(item.outcome||item.text);
+ const before=source.slice(0,source.indexOf(quote)).split(/[,，;；。.!！?？\n]/u).at(-1);
+ const clause=companionOpenText(before+quote);
+ let at=0;
+ for(const ch of goal){
+  at=clause.indexOf(ch,at);
+  if(at<0)return false;
+  at++;
+ }
+ return !!goal;
+}
+function companionOpenEvidence(row,proofs){
+ const first=proofs?.[0];
+ return {text:row?.text||first?.text,quote:first?.evidence?.text??first?.quote??row?.quote,value:row?.value??first?.value};
+}
+function companionOpenOps(result,existing,date,rejectedOps,proofs){
+ const known=new Set(),duplicates=new Set(),ops=[];
+ for(const {id} of existing)if(id){
+  if(known.has(id))duplicates.add(id);
+  known.add(id);
+ }
+ for(const id of duplicates)known.delete(id);
  for(const row of Array.isArray(result?.open)?result.open:[]){
   const op=row?.op;
+  const occurrence=row?.occurrence!==undefined?{occurrence:row.occurrence}:{};
+  const reject=(reason,ids,details,source=proofs)=>companionReject(rejectedOps,{op,id:row?.id,ids,factIds:row?.factIds,reason,...details},companionOpenEvidence(row,source));
+  // Only an explicit user span about this item may change it. For done,
+  // the span must belong to the very fact certifying completion.
+  const matches=(id,text)=>{
+   if(!proofs)return true;
+   const item=existing.find(o=>o.id===id);
+   let cited=op==='done'?proofs.filter(f=>f.completedIds?.includes(id)||f.whole===true):proofs;
+   if(!cited.length){reject('missing_completion',[id]);return false;}
+   const span=f=>f.evidence?.text??f.quote;
+   const move=op==='reschedule'||op==='update'&&(row.targetDate!==undefined||row.repeat?.time!==undefined);
+   if(text&&!companionOverlap(text,item.text)){reject('different_event',[id],undefined,cited);return false;}
+   let reason='different_event';
+   const other=s=>existing.some(o=>o.id!==id&&companionOverlap(s,o.text));
+   for(const f of cited){
+    const quote=span(f);
+    const sentences=quote.split(/[。;；！!?\n]/u).filter(s=>companionOverlap(s,item.text));
+    const statement=sentences.length===1?sentences[0]:quote;
+    const clauses=statement.split(/[，,]/u);
+    const named=clauses.filter(s=>companionOverlap(s,item.text));
+    const separate=clauses.some(s=>!named.includes(s)&&other(s))&&!named.some(other);
+    if(move){
+     const scoped=separate&&named.length?named.join('，'):statement;
+     if(!f.value&&f.assistantId||!companionScheduleEvidence(scoped,f.value,date,row.targetDate,row.repeat?.time)){
+      reason='value_mismatch';continue;
+     }
+    }else if(f.value&&!f.evidence&&!quote.includes(f.value)){
+     reason='value_mismatch';continue;
+    }
+    if(companionOverlap(quote,item.text)){
+     // Shared names and weekday labels cannot identify a second booking
+     // when only the other booking has distinct evidence on that date.
+     if(existing.some(o=>o.id!==id&&companionOpenDue(o)===companionOpenDue(item)&&
+      quote.includes(o.text)&&companionOverlap(quote,o.text,item.text)&&!companionOverlap(quote,item.text,o.text))){
+      reason='ambiguous_event';continue;
+     }
+     const jointlyCompleted=op==='done'&&f.completedIds?.length>1&&
+      existing.every(o=>!companionOverlap(quote,o.text)||f.completedIds.includes(o.id));
+     if(!move&&!jointlyCompleted&&(separate||statement!==quote&&other(quote)&&!other(statement))){
+      reason='ambiguous_event';continue;
+     }
+     if(op==='done'&&!item.repeat&&(item.outcome||companionOpenDue(item)>date)&&!companionCompletedGoal(quote,item,f.source)){
+      reason='missing_completion';continue;
+     }
+     if(f.evidence&&other(quote)&&!companionOverlap(f.text,item.text))continue;
+     return true;
+    }
+    // An isolated topic immediately before a date may name the event.
+    // Never use a different clause as proof of completion or cancellation.
+    if(!move||other(quote))continue;
+    const prefix=f.source.slice(0,f.source.indexOf(quote)).trim().replace(/[,，]$/u,'');
+    if(prefix&&item.text.includes(prefix)&&companionOverlap(prefix,item.text)&&!other(prefix))return true;
+    if(existing.some(o=>companionOverlap(f.source,o.text)))continue;
+    if(!f.assistant||!companionOverlap(f.assistant,item.text))continue;
+    if(!other(f.assistant))return true;
+    reason='ambiguous_event';
+   }
+   reject(reason,[id],undefined,cited);return false;
+  };
   if(op==='done'||op==='cancel'){
-   if(!Array.isArray(row.ids))continue;
-   const ids=[...new Set(row.ids.filter(id=>known.has(id)))];
-   if(ids.length)ops.push({op,ids});
+   if(!Array.isArray(row.ids)||!row.ids.length){reject('missing_ids',row.ids);continue;}
+   const ids=[],invalid=[];
+   for(const id of new Set(row.ids))(known.has(id)?ids:invalid).push(id);
+   if(invalid.length)reject('invalid_ids',invalid);
+   const matched=ids.filter(id=>matches(id));
+   if(matched.length)ops.push({op,ids:matched,...occurrence});
    continue;
   }
-  if(op!=='add'&&(!['reschedule','update'].includes(op)||!known.has(row.id)))continue;
-  const targetDate=op==='update'&&row.targetDate===null?null:companionTargetDate(row.targetDate,date,row.weekday);
-  if(op==='reschedule'&&!targetDate)continue;
+  if(!['add','reschedule','update'].includes(op)){reject('invalid_op');continue;}
+  if(op!=='add'&&!known.has(row.id)){reject('invalid_id');continue;}
+  const targetDate=op!=='add'&&(row.targetDate===null||row.targetDate==='待定')?null:companionTargetDate(row.targetDate,date,row.weekday);
+  if((op==='reschedule'||proofs&&op==='update'&&row.targetDate!==undefined)&&targetDate===''){
+   reject('invalid_target_date',undefined,{targetDate:row.targetDate,weekday:row.weekday});continue;
+  }
   const text=typeof row.text==='string'?Array.from(row.text.trim()).slice(0,200).join(''):'';
-  if(op==='add'&&!text)continue;
-  const repeat=companionRepeatFields(row.repeat);
-  ops.push({op,...(op==='add'?{kind:row.kind,...(row.awaiting===true?{awaiting:true}:{}),
-   ...(typeof row.point==='string'?{point:row.point.slice(0,40)}:{})}:{id:row.id}),
+  if(op==='add'&&(!text||row.id!==undefined)){
+   reject(!text?'missing_text':'unexpected_id');
+   continue;
+  }
+  if(op!=='add'&&!matches(row.id,text))continue;
+  const patch=companionRepeatPatch(row.repeat);
+  const repeat=op==='update'?patch:op==='reschedule'?
+   (patch?.time!==undefined?{time:patch.time}:undefined):companionRepeatFields(patch);
+  if(op==='add'&&row.replaces!==undefined){
+   if(!known.has(row.replaces)){reject('invalid_id',[row.replaces]);continue;}
+   if(!matches(row.replaces))continue;
+   ops.push({op:'cancel',ids:[row.replaces],...occurrence});
+  }
+  ops.push({op,...(op==='add'?{kind:row.kind,...(row.awaiting===true?{awaiting:true}:{})}:{id:row.id}),
+   ...(op==='add'&&Number.isInteger(row.dependsOn)?{dependsOn:row.dependsOn}:{}),
+   ...(op==='add'&&typeof row.outcome==='string'&&row.outcome.trim()&&text.includes(row.outcome)?{outcome:row.outcome}:{}),
+   ...(typeof row.point==='string'&&row.point.length<=40?{point:row.point}:{}),
    ...(typeof row.remind==='boolean'?{remind:row.remind}:{}),...(repeat?{repeat}:{}),
-   ...(text&&op!=='reschedule'?{text}:{}),...(targetDate!==''?{targetDate}:{})});
+   ...(text?{text}:{}),...(targetDate!==''?{targetDate}:{})});
  }
  return ops;
 }
 function companionAuditDay(archive,date){
  return archive.days[date]??={date,at:iso(),summary:'',quotes:[],tags:[],points:{},refs:[],history:[],pendingSummary:true};
 }
-function mergeCompanionOpen(archive,updates,date,kind='life') {
+function mergeCompanionOpen(archive,updates,date,kind='life',input) {
  normalizeCompanionArchive(archive);
- const existing=archive.open.filter(item=>companionCanAnswer(item,date));
- const byId=new Map(existing.map(item=>[item.id,item]));
- const key=text=>safe(text).replace(/[\p{P}\p{Z}\s]/gu,'');
- for(const row of companionOpenOps({open:updates},existing,date)){
-  const {op,text,remind,repeat,targetDate}=row;
-  const first=repeat&&companionNextRepeat(repeat,date);
+ const existing=archive.open.filter(item=>companionCanAnswer(item,date)&&(!input||
+  input.some(row=>row.id===item.id&&row.text===item.text&&(row.targetDate||'')===companionOpenDue(item))));
+ const byId=new Map(existing.map(item=>[item.id,item])),links=new Map();
+ const dependencies=[];
+ const link=(row,item,cited,cancelled=false)=>{
+  const keys=cited?cited.filter(f=>Number.isInteger(f.factId)&&(cited.length===1||companionOverlap(f.text,item.text)))
+   .map(f=>f.factId):row.point?[row.point]:[];
+  for(const key of keys){
+   const prior=links.get(key);
+   const event=cancelled?{cancelledId:item.id}:{openId:item.id,targetDate:companionOpenDue(item)};
+   links.set(key,links.has(key)&&(prior?.openId||prior?.cancelledId)!==item.id?null:event);
+  }
+ };
+ const errors=[];
+ const normalized=(Array.isArray(updates)?updates:[]).flatMap(update=>{
+  const cited=companionOpenProofs.get(update);
+  return companionOpenOps({open:[update]},existing,date,cited?errors:null,cited).map(row=>({row,cited}));
+ });
+ for(const {row,cited} of normalized){
+  const reject=(reason,id,targetDate)=>companionReject(errors,{op:row.op,id,targetDate,reason},
+   companionOpenEvidence(row,cited||[byId.get(id)]));
+  const {op,text,remind,targetDate}=row;
   if(op==='add'){
-   const due=targetDate||first||'';
-   if(archive.open.some(item=>item.since===date&&companionOpenDue(item)===due&&key(item.text)===key(text)))continue;
-   if(due&&archive.open.some(item=>[...companionRetiredDates(item),item.superseded].some(old=>
-    old?.previous===due&&(key(old.text||item.text)===key(text)||row.point&&old.point===row.point))))continue;
-   archive.open.push({id:uid(),text,kind:['life','work'].includes(row.kind)?row.kind:kind,
+   // A replacement may cite both the cancelled item and its successor.
+   // The cancellation alone cannot supply evidence for a new agreement.
+   if(cited?.length&&cited.every(f=>archive.open.some(o=>o.superseded?.action==='cancelled'&&o.superseded.date===date&&
+    (links.get(f.factId)?.cancelledId===o.id||o.superseded.messageId&&o.superseded.messageId===f.evidence?.id)&&
+    companionOverlap(text,o.text)))){
+    reject('cancelled_evidence');continue;
+   }
+   const repeat=row.repeat,due=targetDate||(repeat&&companionNextRepeat(repeat,date))||'';
+   if(repeat?.endDate&&(!due||due>repeat.endDate)){reject('after_end',undefined,due);continue;}
+   const category=['life','work'].includes(row.kind)?row.kind:kind;
+   const duplicate=cited&&repeat&&archive.open.find(o=>companionInFlight(o)&&o.text===text&&companionOpenDue(o)===due&&
+    o.kind===category&&o.point===row.point&&JSON.stringify(companionRepeatPatch(o.repeat))===JSON.stringify(repeat));
+   if(duplicate){
+    if(remind)duplicate.remind=true;
+    link(row,duplicate,cited);continue;
+   }
+   const item={id:uid(),text,kind:category,
+    ...(row.outcome?{outcome:row.outcome}:{}),
     ...(repeat?{repeat:{...repeat,next:due}}:{}),...(due?{targetDate:due}:{}),...(row.point?{point:row.point}:{}),
     ...(row.awaiting?{awaiting:{shown:false}}:{}),...(remind?{remind}:{}),
-    since:date,lastSeen:date,shown:0,status:'open',source:'day:'+date});
+    since:date,lastSeen:date,shown:0,status:'open',source:'day:'+date};
+   archive.open.push(item);link(row,item,cited);
+   if(row.dependsOn!==undefined)dependencies.push({item,parent:row.dependsOn});
    continue;
   }
   for(const id of row.ids||[row.id]){
    const item=byId.get(id);
-   if(!item||!companionCanAnswer(item,date))continue;
+   if(!item||!companionCanAnswer(item,date)){if(cited)reject('invalid_id',id);continue;}
    const due=companionOpenDue(item);
-   if(op==='done'&&due>date){
-    const day=companionAuditDay(archive,date);
-    (day.rejectedOps??=[]).push({op,id,targetDate:due,reason:'future'});
+   // A close aimed at the previous occurrence must not consume a move
+   // applied earlier in this batch or by live OPEN before daily archival.
+   if((op==='cancel'||op==='done')&&(row.occurrence!==undefined||input&&item.dateHistory?.at(-1)?.date===date)&&
+    row.occurrence!==(due||null)){
+    reject('occurrence_mismatch',id,due);
+    continue;
+   }
+   if(op==='done'&&item.repeat&&due>date){
+    reject('future',id,due);
     continue;
    }
    if(op==='done'||op==='cancel'){
-    if(op==='cancel')item.superseded=companionRetireDate(archive,item,date,'cancelled');
+    if(op==='cancel'){
+     item.superseded=companionRetireDate(archive,item,date,'cancelled');
+     link(row,item,cited,true);
+     const proof=cited?.find(f=>f.messageId);
+     if(proof)item.superseded.messageId=proof.messageId;
+     for(const child of existing)if(child.dependsOn===id&&companionInFlight(child)&&companionOpenDue(child)===due){
+      child.superseded=companionRetireDate(archive,child,date,'cancelled');
+      child.lastSeen=date;
+      companionFinishOpen(archive,child,'dropped',date);
+     }
+    }
     item.lastSeen=date;
     companionFinishOpen(archive,item,op==='done'?'done':'dropped',date);
     continue;
    }
+   const repeat=companionRepeatFields(row.repeat,item.repeat);
+   const end=repeat?.endDate??item.repeat?.endDate;
+   if(end&&(targetDate===undefined?due:targetDate)>end){reject('after_end',id,targetDate);continue;}
    if(targetDate!==undefined&&targetDate!==(due||null)){
-    if(item.repeat&&item.advancedOn>=date&&due>date)continue;
+    if(item.repeat&&item.advancedOn>=date&&due>date){reject('future',id,due);continue;}
     if(item.dateHistory?.some(old=>old.previous===targetDate)){
-     if(op!=='reschedule')continue;
+     if(op!=='reschedule'){reject('retired_date',id,targetDate);continue;}
      companionRestoreDate(archive,id,targetDate);
     }
     if(due)(item.dateHistory??=[]).push(companionRetireDate(archive,item,date,'rescheduled'));
@@ -295,15 +466,32 @@ function mergeCompanionOpen(archive,updates,date,kind='life') {
     item.status='open';item.shown=0;
     delete item.awaiting;delete item.dueShown;delete item.followedOn;
    }
-   if(text)item.text=text;
+   if(text){
+    item.text=text;
+    if(item.outcome&&!text.includes(item.outcome))delete item.outcome;
+   }
    if(remind!==undefined)item.remind=remind;
+   // Apply patches in order, against the rule as it stands at this operation.
    if(repeat){
+    const first=item.repeat?null:companionNextRepeat(repeat,date);
     item.targetDate=targetDate===undefined?due||first:targetDate;
     item.repeat={...repeat,next:item.targetDate};
    }
-   companionMention(item,date);
+   companionMention(item,date);link(row,item,cited);
   }
  }
+ // Resolve same-batch fact references only after all new IDs are assigned.
+ for(const {item,parent} of dependencies){
+  const id=links.get(parent)?.openId;
+  const owner=archive.open.find(o=>o.id===id&&o!==item&&o.since===date&&!dependencies.some(d=>d.item===o));
+  if(owner&&companionOpenDue(owner)===companionOpenDue(item))item.dependsOn=id;
+  else companionReject(errors,{op:'add',id:item.id,reason:'invalid_dependency'},item);
+ }
+ if(errors.length){
+  const day=companionAuditDay(archive,date);
+  day.rejectedOps=[...(day.rejectedOps||[]),...errors].slice(-COMPANION_REJECTION_LIMIT);
+ }
+ return links;
 }
 function companionElapsedHours(chat,now=new Date()) {
  const history=[...(chat.companion?.tail||[]),...chat.messages];
@@ -319,9 +507,9 @@ function companionOpeningCandidates(chat,archive,now=new Date()) {
  const today=companionDate(now),prefs=companionSettings(archive),cooling=companionReminderFilter(chat);
  const due=[],optional=[],opening=companionElapsedHours(chat,now)>=COMPANION_OPENING_HOURS;
  for(const item of archive.open||[]){
-  if(!companionInFlight(item)||!companionCanRemind(item,chat,today,true))continue;
+  if(!companionInFlight(item)||companionOpenDue(item)>today||!companionOpenLive(item,archive,today)||!companionCanRemind(item,chat,today,true))continue;
   if(companionDueReminder(item,today)){due.push({...item,dueRequest:true});continue;}
-  if(cooling(item)||!companionOpenLive(item,archive,today))continue;
+  if(cooling(item))continue;
   if(item.awaiting){
    if((opening||chat.messages.length===1)&&(item.remind||item.kind!=='work'||prefs.workOpening))optional.push({...item,followUp:true});
   }
@@ -333,24 +521,45 @@ function companionOpeningCandidates(chat,archive,now=new Date()) {
  return [...due,...optional.slice(0,Math.max(0,2-due.length)).map(item=>({...item}))];
 }
 function companionMemoryArchive(chat) {
- return companionReferences.get(chat)||(currentChat?.id===chat.id&&currentChat?.characterId===chat.characterId?companionReferences.get(currentChat):null);
+ const archive=companionReferences.get(chat)||(currentChat?.id===chat.id&&currentChat?.characterId===chat.characterId?companionReferences.get(currentChat):null);
+ return companionScheduleView(archive,chat);
 }
 function companionMemoryTurn(chat) {
- return companionMemoryTurns.get(chat)||(currentChat?.id===chat.id&&currentChat?.characterId===chat.characterId?companionMemoryTurns.get(currentChat):null);
+ const turn=companionMemoryTurns.get(chat)||(currentChat?.id===chat.id&&currentChat?.characterId===chat.characterId?companionMemoryTurns.get(currentChat):null);
+ return turn?.date&&turn.date!==companionDate(new Date())?null:turn;
+}
+function companionDueText(item,today,en){
+ const date=companionOpenDue(item);
+ if(!date)return '';
+ const days=companionAge(today,date),{time,endDate}=item.repeat||{};
+ const relative=date<today?'':en?(days===0?'today':days===1?'tomorrow':'in '+days+' days'):
+  days===0?'今天':days===1?'明天':days+'天后';
+ return date+(relative?(en?' ('+relative+')':'（'+relative+'）'):'')+(time?' '+time:'')+
+  (endDate?(en?' through '+endDate:' 截止 '+endDate):'');
 }
 function companionOpeningBlock(chat) {
  const archive=companionMemoryArchive(chat);
  if(!archive)return '';
  const turn=companionMemoryTurn(chat);
- const rows=turn?turn.opening.filter(row=>!turn.sent||!row.followUp&&!row.dueRequest):companionOpeningCandidates(chat,archive);
+ const rows=turn?turn.opening.filter(row=>(!turn.sent||!row.followUp&&!row.dueRequest)&&
+  archive.open.some(o=>o.id===row.id&&companionInFlight(o))):companionOpeningCandidates(chat,archive);
  if(!rows.length)return '';
- const en=chat.companion.language==='en';
- return (rows.some(row=>row.dueRequest)?(en?'[Requested reminders due today]':'【用户要求今天提醒】'):
-  en?'[Things you may naturally ask about] (You may ask about some, or none.)':'【可以自然问起的事】（不必都问，也可以不问）')+
-  '\n'+rows.map(row=>'· '+(row.dueRequest?(en?'Requested reminder due today, even if recently mentioned: ':'用户要求今天提醒，近期提过也请提醒：'):
-   row.followUp?(en?'Past due, ask once without assuming the outcome: ':'已过期，只自然问一次近况，不预设结果：'):'')+row.text+
-   (companionOpenDue(row)?' ('+companionOpenDue(row)+')':'')+(row.kind==='work'&&!row.dueRequest?(en?' (work, background)':'（工作，背景）'):'')+
-   (en?' (mentioned '+row.since.slice(5)+')':'（'+row.since.slice(5)+' 提到）')).join('\n');
+ const en=chat.companion.language==='en',today=companionDate(new Date());
+ const lines=[];
+ for(const required of [true,false]){
+  const group=rows.filter(row=>!!row.dueRequest===required);
+  if(!group.length)continue;
+  lines.push(required?(en?'[Requested reminders due today]':'【用户要求今天提醒】'):
+   en?'[Things you may naturally ask about] (You may ask about some, or none.)':'【可以自然问起的事】（不必都问，也可以不问）');
+  for(const row of group){
+   const date=companionDueText(row,today,en);
+   const cue=required?(en?'Requested reminder due today, even if recently mentioned: ':'用户要求今天提醒，近期提过也请提醒：'):
+    row.followUp?(en?'Past due, ask once without assuming the outcome: ':'已过期，只自然问一次近况，不预设结果：'):'';
+   lines.push('· '+cue+row.text+(date?' · '+date:(en?' (mentioned '+row.since+')':'（'+row.since+' 提到）'))+
+    (row.kind==='work'&&!required?(en?' (work, background)':'（工作，背景）'):''));
+  }
+ }
+ return lines.join('\n');
 }
 async function setCompanionArchiveSetting(id,key,value) {
  if(!['emotion','workOpening','ownLife'].includes(key))throw appError('未知的陪伴设置。');
@@ -378,6 +587,9 @@ async function setCompanionOpenKind(id,openId,kind) {
  if(!['life','work'].includes(kind))throw appError('请选择生活或工作。');
  return changeCompanionArchive(id,a=>{const row=a.open.find(item=>item.id===openId);if(row)row.kind=kind;});
 }
+function companionOpenMentioned(text,terms){
+ return terms.some(k=>k.length>=2&&text.toLowerCase().includes(k));
+}
 function companionWeightedCatalog(chat,archive,days,topics) {
  const today=companionDate(new Date()),opening=new Set((companionMemoryTurn(chat)?.opening||companionOpeningCandidates(chat,archive)).map(row=>row.id));
  const cooling=companionReminderFilter(chat);
@@ -386,23 +598,25 @@ function companionWeightedCatalog(chat,archive,days,topics) {
  // A direct weekly lookup may retrieve work already reminded once. Keep
  // proactive openings, comfort, and recent-message cooldowns unchanged.
  const week=schedule&&/这周|本周|这星期|这礼拜|\bthis week\b/iu.test(query);
- const sunday=week&&companionShiftDay(today,(7-new Date(today+'T12:00Z').getUTCDay())%7);
- const inWeek=due=>week&&due>=today&&due<=sunday;
+ const nextWeek=week&&companionShiftDay(today,7);
+ const inWeek=due=>week&&due>=today&&due<nextWeek;
  const open=(companionNeedsComfort(chat)?[]:archive?.open||[]).filter(row=>companionInFlight(row)&&!cooling(row)&&!opening.has(row.id)&&
-  (!row.awaiting||terms.some(k=>k.length>=2&&row.text.toLowerCase().includes(k)))&&
+  (!row.awaiting||companionOpenMentioned(row.text,terms))&&
   (companionCanRemind(row,chat,today,false)||inWeek(companionOpenDue(row)))&&
   companionOpenLive(row,archive,today))
   .map(row=>({id:'open:'+row.id,kind:'没做完的事',title:row.text,
-   text:row.text+(row.kind==='work'?'（工作，背景）':'')+' · '+row.since+
-    (row.awaiting?'（已过期，只自然问一次近况，不预设结果）':row.repeat?'（下次 '+companionOpenDue(row)+'）':row.targetDate?'（到期 '+row.targetDate+'）':''),
+   text:row.text+(row.kind==='work'?'（工作，背景）':'')+' · '+
+    (companionOpenDue(row)?(row.awaiting?'已过期，只自然问一次近况，不预设结果 ':row.repeat?'下次 ':'到期 ')+
+     companionDueText(row,today,chat.companion.language==='en'):row.since),
    preview:row.text+(row.kind==='work'?'（工作，背景）':''),keys:[row.text,...row.text.match(/[\p{L}\p{N}]{2,}/gu)||[]],
    since:row.since,source:row.source,point:row.point,targetDate:companionOpenDue(row)}));
  // Retired occurrences are reference data only for an explicit lookup, never opening material.
- const past=(archive?.open||[]).filter(row=>['lapsed','unconfirmed'].includes(row.status)&&
-  terms.some(k=>k.length>=2&&row.text.toLowerCase().includes(k))&&
-  !companionAgedSummary(archive.days?.[row.source?.startsWith('day:')?row.source.slice(4):row.since],archive,'detailed',today))
+ const past=(archive?.open||[]).filter(row=>(['lapsed','unconfirmed'].includes(row.status)||row.superseded?.action==='cancelled')&&
+  terms.some(k=>k.length>=2&&row.text.toLowerCase().includes(k)))
   .map(row=>({
-   id:'past:'+row.id,kind:'历史事项',title:row.text,text:row.text+' · '+companionOpenDue(row)+'（结果未知，不再提醒）',
+   id:'past:'+row.id,kind:'历史事项',title:row.text,text:row.text+' · '+companionOpenDue(row)+
+    (row.superseded?.action==='cancelled'?'（已取消）'+(row.dateHistory||[]).flatMap(move=>
+     (archive.days[move.date]?.facts||[]).filter(f=>f.openId===row.id).map(f=>' '+f.text+'（已取消）')).join(''):'（结果未知，不再提醒）'),
    keys:[row.text],since:row.since,source:row.source}));
  const months=companionMonths(archive).map(([month,{summary}])=>{
   const [year,monthNumber]=month.split('-').map(Number);
@@ -427,18 +641,66 @@ function companionWeightedCatalog(chat,archive,days,topics) {
  return entries.map((item,index)=>({...item,preview:(companionItemPinned(item,archive)?'[⭐] ':index<8?'[常] ':'')+
   (item.id.startsWith('day:')?item.preview:safe(item.preview||item.text).replace(/\s+/gu,' ').slice(0,160))}));
 }
-function companionCatalogDirectory(items,budget) {
- const directory=[];let used=2;
- for(const {id,title,keys,kind,preview} of items) {
-  const row={id,title,kind,...(preview?{preview}:kind==='章节'?{keys}:{} )};
-  const remaining=Math.max(500,budget)-used;
-  let size=chars(JSON.stringify(row))+(directory.length?1:0);
-  if(!directory.length&&id.startsWith('day:')&&size>remaining){
-   row.preview=companionPreviewText(preview,chars(preview)+remaining-size);
-   size=chars(JSON.stringify(row));
+function companionWindowDiary(item,today){
+ return item.id.startsWith('day:')&&companionAge(item.date,today)<=COMPANION_DIARY_DAYS;
+}
+function companionCatalogDirectory(items,budget,ranked=[],{archive,prior=new Set(),truncated}={}) {
+ const today=companionDate(new Date());
+ const project=({id,title,keys,kind,preview})=>({id,title,kind,...(preview?{preview}:kind==='章节'?{keys}:{})});
+ const days=[],priority=[],rest=[];
+ let topics=0,open=0;
+ for(const item of items){
+  const {id}=item;
+  if(prior.has(id)||companionWindowDiary(item,today))days.push(item);
+  else if(id.startsWith('month:')||companionItemPinned(item,archive)||item.important||
+   id.startsWith('day:')&&companionImportantDay(item,archive)||
+   id.startsWith('topic:')&&topics++<2||id.startsWith('open:')&&open++<2)priority.push(item);
+  else rest.push(item);
+ }
+ // 每行连同一个逗号计费，数组两端合计再占一字。小预算也先留出每个日号。
+ const rows=new Map(),full=days.map(project),cost=row=>companionDirectorySize(row)+1;
+ const reserve=days.length?Math.min(budget-1,companionDirectorySize(companionGroupedDays(days))-1+5*days.length):0;
+ let remaining=budget-1-reserve;
+ function add(row){
+  const size=cost(row);
+  if(size>remaining)return;
+  remaining-=size;
+  rows.set(row.id,row);
+ }
+ function addForeign(item){
+  const row=project(item);
+  if(cost(row)>remaining&&row.preview){
+   const room=remaining-cost({...row,preview:''});
+   if(room<=Math.max(4,chars(item.work||'')+3))return;
+   row.preview=companionDirectoryPreview(row.preview,room);
   }
-  if(size>remaining)break;
-  used+=size;directory.push(row);
+  add(row);
+ }
+ if(ranked.length)addForeign(ranked[0]);
+ // 目录拥挤时去掉重复标题，并限制单条保底预览，避免长置顶日独占预算。
+ const preferred=priority.map(project);
+ if(priority.length&&companionDirectorySize([...preferred,...full])>remaining+reserve+1){
+  const fixed=priority.reduce((n,{id})=>n+cost({id,preview:''}),0);
+  const width=Math.min(96,Math.max(0,Math.floor((remaining-fixed)/priority.length)));
+  for(const item of priority)add({id:item.id,preview:companionDirectoryPreview(item.preview||item.title,width)});
+ }else preferred.forEach(add);
+ remaining+=reserve;
+ const diary=companionDiaryDirectory(days,remaining+1,{today,full,truncated,prior});
+ remaining-=companionDirectorySize(diary)-1;
+ for(const item of rest)add(project(item));
+ for(const item of ranked.slice(1))addForeign(item);
+ // 保持原排名和跨对话首条的位置，按月合并时每组只列一次。
+ const groups=new Map();
+ for(const row of diary)if(row.month)groups.set(row.month,row);else rows.set(row.id,row);
+ const ordered=ranked.length?[ranked[0],...items,...ranked.slice(1)]:items;
+ const directory=[];
+ for(const item of ordered){
+  if(rows.has(item.id))directory.push(rows.get(item.id));
+  else if(groups.size&&days.includes(item)){
+   const month=item.date.slice(0,7);
+   if(groups.has(month))directory.push(groups.get(month));
+   groups.delete(month);
+  }
  }
  return directory;
 }
@@ -465,8 +727,8 @@ async function runCompanionLiveOps(chat,signal){
  const deadline=deadlineSignal(signal,8000),usage=Usage.collect();
  let result;
  try{
-  result=await companionAsk('OPEN','Return {open:[]} for changes to existing items ONLY from the last user message. Use the preceding reply only as context. Never add. '+companionOpenGuide,
-   {calendar:companionCalendar(date,chat.companion.language),open,messages:chat.messages.slice(-3,-1).map(({role,content})=>
+  result=await companionAsk('OPEN','Return {open:[]} for changes. Copy quote verbatim from the last user statement. Never add. If replaced by a different event, only cancel the old id. Leave the new event to L4. Use the final assistant reply only to detect a clarification awaiting user confirmation, never as evidence. '+companionOpenGuide,
+   {calendar:companionCalendar(date,chat.companion.language),open,messages:chat.messages.slice(-3).map(({role,content})=>
     ({role,content:Content.stripHidden(safe(content))}))},deadline.signal,700,true,()=>usage.begin('librarian'));
  }catch{ /* L4 can process the same report when the day is finalized. */
  }finally{deadline.close();}
@@ -479,10 +741,27 @@ async function runCompanionLiveOps(chat,signal){
   if(reply.review)reply.usage=Usage.total(reply.usageRequests);
   await persistChat(latest);
  }
- const ops=companionOpenOps(result,open,date).filter(row=>row.op!=='add');
- if(ops.length&&!deadline.signal.aborted)await changeCompanionArchive(chat.characterId,a=>{
+ const source=Content.stripHidden(content),prior=latest.messages[index-1];
+ const assistant=prior?.role==='assistant'?Content.stripHidden(safe(prior.content)):'';
+ const errors=[],changes=[];
+ for(const row of Array.isArray(result?.open)?result.open:[]){
+  const reject=reason=>companionReject(errors,{op:row?.op,id:row?.id,ids:row?.ids,reason},row);
+  if(!row||typeof row!=='object'||row.op==='add'){reject('invalid_op');continue;}
+  if(row.op==='done'&&!(row.whole===true&&row.ids?.length===1)){reject('missing_completion');continue;}
+  const end=companionStatementEnd(source,row.quote);
+  if(end===null){reject(row.quote&&source.includes(row.quote)?'question':'quote_missing');continue;}
+  if(row.value&&typeof row.value!=='string'){reject('value_mismatch');continue;}
+  companionOpenProofs.set(row,[{quote:row.quote,value:row.value,whole:row.whole,text:row.text,source,assistant,messageId:id}]);
+  changes.push(row);
+ }
+ if((changes.length||errors.length)&&!deadline.signal.aborted)await changeCompanionArchive(chat.characterId,a=>{
   const row=latest.messages[index];
-  if(row?.id===id&&row.content===content)mergeCompanionOpen(a,ops,date);
+  if(row?.id!==id||row.content!==content)return;
+  if(errors.length){
+   const day=companionAuditDay(a,date);
+   day.rejectedOps=[...(day.rejectedOps||[]),...errors].slice(-COMPANION_REJECTION_LIMIT);
+  }
+  mergeCompanionOpen(a,changes,date,'life',open);
  });
 }
 async function prepareCompanionMemory(chat,{preview=false}={}) {
@@ -496,17 +775,25 @@ async function prepareCompanionMemory(chat,{preview=false}={}) {
   archive=await getCompanionArchive(chat.characterId);
  }
  companionReferences.set(chat,archive);
- const opening=sameTurn?previous.opening.filter(row=>!companionNeedsComfort(chat)&&row.kind!=='work'&&archive.open.some(item=>item.id===row.id&&companionInFlight(item)&&companionOpenLive(item,archive,today)&&companionCanRemind(item,chat,today,false))):
+ const opening=sameTurn?previous.opening.filter(row=>!companionNeedsComfort(chat)&&row.kind!=='work'&&archive.open.some(item=>
+  item.id===row.id&&companionOpenDue(item)===companionOpenDue(row)&&companionInFlight(item)&&companionOpenLive(item,archive,today)&&companionCanRemind(item,chat,today,false))):
   companionOpeningCandidates(chat,archive);
- companionMemoryTurns.set(chat,{chatId:chat.id,userId,opening,sent:sameTurn?previous.sent:false});
+ companionMemoryTurns.set(chat,{chatId:chat.id,userId,date:today,opening,sent:sameTurn?previous.sent:false});
  // Reroll reuses retrieval, but a work reminder already sent must not reappear.
  const packed=librarianResults.get(chat);
  if(packed?.selected?.some(item=>item.id.startsWith('open:'))) {
   const ids=new Set(packed.selected.map(item=>item.id));
-  const catalog=catalogFor(chat,archive,currentCharacter);
+  const months=sameTurn&&chat.messages.findLast(row=>row.role==='user')?.companionRecall?.months;
+  let catalog=catalogFor(chat,archive,currentCharacter);
+  if(months){
+   const diaries=companionDiaryItems(chat,archive,'exhaustive',today,companionLifeReminderFilter(chat),{months});
+   const expanded=new Set(diaries.map(row=>row.id));
+   catalog=[...diaries,...catalog.filter(row=>!expanded.has(row.id))];
+  }
   const refreshed=packMemoryItems(catalog.filter(item=>ids.has(item.id)),referenceSettings(currentCharacter,chat).budget,chat,catalog);
+  if(refreshed.quoteSpans)await trackArchiveQuotes(refreshed,archive,companionExcerptContext(chat),chat,currentCharacter,preview);
   const foreign=packed.selected.filter(item=>item.id.startsWith('xchat:'));
-  if(foreign.length){
+  if(foreign.length||months){
    const sources=packed.excerptSources||[],picks=packed.excerptCheck?.recipe.chosen||[];
    const emitted=new Set(picks.filter(p=>sources.some(s=>s.chatId===p.chatId&&p.ids.includes(s.id))).map(p=>p.id));
    refreshed.selected.push(...foreign.filter(item=>emitted.has(item.id)));
@@ -541,7 +828,7 @@ async function companionRequestMessages(chat,options={}) {
  if(!chat.companion||options.preview)return messages;
  const archive=companionMemoryArchive(chat)||await getCompanionArchive(chat.characterId);
  let turn=companionMemoryTurn(chat);
- if(!turn){turn={chatId:chat.id,userId:chat.messages.findLast(row=>row.role==='user')?.id||'',opening:companionOpeningCandidates(chat,archive),sent:false};companionMemoryTurns.set(chat,turn);}
+ if(!turn){turn={chatId:chat.id,userId:chat.messages.findLast(row=>row.role==='user')?.id||'',date:companionDate(new Date()),opening:companionOpeningCandidates(chat,archive),sent:false};companionMemoryTurns.set(chat,turn);}
  const packed=selectedMemories(chat),included=packed?.text&&messages.some(row=>typeof row.content==='string'&&row.content==='[Reference library · selected memories]\n'+packed.text);
  const ids=included?packed.selected.map(row=>row.id):[];
  const opening=companionOpeningBlock(chat);
@@ -637,7 +924,6 @@ function companionLifeReminderFilter(chat){
  if(!cooled.size)return text=>text;
  const asks=question.test(latest);
  return text=>safe(text).split(/(?<=[。！？!?；;\n])/u).filter(s=>{
-  if(companionHardAttribute(s))return true;
   const hits=foreignSearchKeys(s,[]).filter(k=>cooled.has(k));
   if(!hits.length||asks&&hits.some(k=>latest.includes(k)))return true;
   // Avoid dropping an unrelated fact for one shared pair (e.g. a name).
@@ -677,7 +963,7 @@ function companionEmotionResult(result) {
  return Number.isInteger(score)&&score>=1&&score<=5?
   {emotion:score,emotionNote:Array.from(safe(result.emotionNote??result.note).replace(/\s+/gu,' ').trim()).slice(0,20).join('')}:{};
 }
-const eventEstimateRates={"google/gemini-4-hydrogen": [1.5, 7.5], "google/gemini-4-carbon": [4.0, 20.0], "google/gemini-4-neon": [3.0, 15.0], "openai/gpt-5.6-sol": [5.0, 30.0], "openai/gpt-6.2-sol": [2.0, 10.0], "anthropic/claude-opus-5.5": [4.0, 20.0], "anthropic/claude-sonnet-5.5": [2.0, 10.0], "anthropic/claude-sonnet-4.6": [3.0, 15.0]};
+const eventEstimateRates={"gemini-helium": [1.5, 7.5], "google/gemini-helium": [1.5, 7.5], "google/gemini-4-argon": [4.0, 20.0], "google/gemini-4-hydrogen": [1.5, 7.5], "google/gemini-4-carbon": [4.0, 20.0], "google/gemini-4-neon": [3.0, 15.0], "openai/gpt-5.6-sol": [5.0, 30.0], "openai/gpt-6.2-sol": [2.0, 10.0], "anthropic/claude-opus-5.5": [4.0, 20.0], "anthropic/claude-sonnet-5.5": [2.0, 10.0], "anthropic/claude-sonnet-4.6": [3.0, 15.0]};
 function emotionBackfillPlan(archive) {
  const days=Object.values(archive.days||{}).filter(row=>safe(row.summary).trim()&&eventScoresMissing(row)).map(row=>row.date).sort();
  const batches=Math.ceil(days.length/20),model=auxProfile().model;
@@ -1254,6 +1540,7 @@ function reclassifyCompanionDays(archive,chats,changedIds=null){
   if(allWork){
    record.summary=companionWorkSummary(sources[0]);record.quotes=[];record.tags=[];record.points={};
    record.personaSummary='';record.workSummary=record.summary;delete record.voice;
+   delete record.facts;delete record.summaryUnits;
    for(const item of archive.open||[])if(item.source==='day:'+record.date)item.kind='work';
   }else if(kind==='mixed'){
    record.personaSummary='';record.workSummary='一起处理了工作事项。';
@@ -1264,7 +1551,7 @@ function reclassifyCompanionDays(archive,chats,changedIds=null){
   for(const [key,topic] of Object.entries(archive.topics||{})){
    topic.points=(topic.points||[]).filter(point=>archive.days?.[point.date]?.kind!=='work'&&!archive.days?.[point.date]?.needsKindRefresh);
    if(!topic.points.length)delete archive.topics[key];
-   else companionTopicAttributes(topic);
+   else companionTopicAttributes(topic,archive.days);
   }
   for(const month of Object.values(archive.months||{}))if(!month.sources?.length||(month.sources||[]).some(date=>affected.has(date)))month.stale=true;
   if(archive.relationship)archive.relationship.stale=true;

@@ -1,20 +1,20 @@
 <style>
-html:root[data-skin="deepsea"] #app[data-ws-page=chat] #chatContent {
+html:root:is([data-skin="deepsea"],[data-skin="deepnight"]) #app[data-ws-page=chat] #chatContent {
  gap:clamp(24px,3vw,32px);
 }
-html:root[data-skin="deepsea"] #chatContent .bubble-row>.role-icon,
-html:root[data-skin="deepsea"] #chatContent .bubble-row>.bubble>.meta:not(:has(>*)) {
+html:root:is([data-skin="deepsea"],[data-skin="deepnight"]) #chatContent .bubble-row>.role-icon,
+html:root:is([data-skin="deepsea"],[data-skin="deepnight"]) #chatContent .bubble-row>.bubble>.meta:not(:has(>*)) {
  display:none;
 }
 /* Names are bare text. Keep status tags, stars and feedback buttons usable. */
-html:root[data-skin="deepsea"] #chatContent .bubble-row>.bubble>.meta {
+html:root:is([data-skin="deepsea"],[data-skin="deepnight"]) #chatContent .bubble-row>.bubble>.meta {
  font-size:0;
  gap:0;
 }
-html:root[data-skin="deepsea"] #chatContent .bubble-row>.bubble>.meta>.important-star {
+html:root:is([data-skin="deepsea"],[data-skin="deepnight"]) #chatContent .bubble-row>.bubble>.meta>.important-star {
  font-size:calc(11px * var(--fs));
 }
-html:root[data-skin="deepsea"] #chatContent .bubble-row:not(.user)>.bubble {
+html:root:is([data-skin="deepsea"],[data-skin="deepnight"]) #chatContent .bubble-row:not(.user)>.bubble {
  max-width:100%;
 }
 </style>

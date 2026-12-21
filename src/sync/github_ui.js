@@ -1,6 +1,6 @@
 const syncGithubSettingsText = {
   title:'GitHub 同步',
-  privacy:'云端内容保存在你自己的 GitHub 私有仓库里。API Key 和设置永远只保存在这台设备上。',
+  privacy:'云端内容保存在你自己的 GitHub 私有仓库里。API Key 和连接设置只保存在这台设备上。人设档案可单独开启同步。',
   intro:'同步数据保存在你自己的 GitHub 私有仓库里。应用直接连接 GitHub，作者无法查看仓库。令牌只保存在这台设备上。',
   setup:[
     '在 GitHub 新建 Private 仓库，勾选「Add a README」。',

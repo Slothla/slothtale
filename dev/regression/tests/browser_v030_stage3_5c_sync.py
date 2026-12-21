@@ -9,6 +9,31 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parents[3]
 
 BRIDGE = r"""
+window.personaPassTest=async()=>{
+ db=await MizukiStore.open({name:'synthetic-persona-pass'});
+ mzMe={email:'synthetic@example.test'};
+ const requests=[];
+ syncAdapterV030=()=>({
+  list:async(kind,cursor)=>({rows:[],cursor}),
+  get:async(kind,id)=>{requests.push(['get',kind,id]);throw Object.assign(Error('missing'),{status:404});},
+  put:async(kind,id,data)=>{requests.push(['put',kind,id,data.body.kind]);}
+ });
+ // A saved opt-in alone cannot create a book while restoring legacy data.
+ mzPrefs.syncPersonas=true;
+ await mzPass();
+ if(state.settings.personaProfiles||requests.length)throw Error('synced an absent book');
+ state.settings=normalizeSettings({userName:'Lina 合成',userPersona:'旧人设'});
+ const original=JSON.stringify(state.settings.personaProfiles);
+ for(const prefs of [{},{syncPersonas:false}]){
+  mzPrefs=prefs;
+  await mzPass();
+  if(requests.length||JSON.stringify(state.settings.personaProfiles)!==original)throw Error('persona sync without consent');
+ }
+ mzPrefs.syncPersonas=true;
+ await mzPass();
+ const key='mz_personas_v1_'+await mzDigest(mzMe.email);
+ if(JSON.stringify(requests)!==JSON.stringify([['get','cards',key],['put','cards',key,'persona-v1']]))throw Error('first sync after opt-in');
+};
 window.c1Test=async function(stage,state={}){
  const check=(value,msg)=>{if(!value)throw Error(msg);};
  const account='synthetic@example.test',id='synthetic-lina',remoteId='synthetic-card';
@@ -462,6 +487,8 @@ def main():
         concurrent_tabs(browser,html)
         for late in ('create','update'):
             concurrent_tabs(browser,html,late)
+        device().evaluate('personaPassTest()')
+        print('PASS absent persona book, default off, explicit off and first opt-in on legacy cloud')
         owner=device()
         state=owner.evaluate("()=>c1Test('owner',{device:'owner'})")
         owner.reload()

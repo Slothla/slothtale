@@ -28,20 +28,22 @@ class QuietHandler(http.server.SimpleHTTPRequestHandler):
 
 # Suites use synthetic model IDs that have no known price. The unknown-price cost reminder would open a modal
 # before every first send, so it starts switched off (its own "以后不再提示" key) unless a suite opts back in.
+USAGE_ACCEPTED = "if(window.top===window){localStorage.setItem('sloth-usage-notice','1')}"
 COST_REMINDER_OFF = "if(window.top===window){try{localStorage.setItem('sloth-cost-reminder:disabled','1')}catch{}}"
 
 
-def quiet_cost_reminder(browser):
-    if os.environ.get('MIZUKI_COST_REMINDER') == '1':
-        return
+def init_browser_preferences(browser, *, quiet_cost=True):
+    script = USAGE_ACCEPTED
+    if quiet_cost and os.environ.get('MIZUKI_COST_REMINDER') != '1':
+        script += COST_REMINDER_OFF
     new_context, new_page = browser.new_context, browser.new_page
     async def context(*args, **kwargs):
         created = await new_context(*args, **kwargs)
-        await created.add_init_script(COST_REMINDER_OFF)
+        await created.add_init_script(script)
         return created
     async def page(*args, **kwargs):
         created = await new_page(*args, **kwargs)
-        await created.context.add_init_script(COST_REMINDER_OFF)
+        await created.context.add_init_script(script)
         return created
     browser.new_context, browser.new_page = context, page
 
@@ -68,7 +70,7 @@ class BrowserSession:
                 self.server.shutdown()
                 self.server.server_close()
             raise
-        quiet_cost_reminder(self.browser)
+        init_browser_preferences(self.browser)
         return self
     async def __aexit__(self, *exc):
         await self.browser.close()
@@ -164,6 +166,11 @@ async def configure(page):
     await page.dispatch_event('#apiKey', 'change')
     await pin_legacy_content_fallbacks(page)
     await pin_legacy_reply_language(page)
+    # Historical request fixtures use the saved DeepSeek off setting on both pages.
+    effort = page.locator('#reasoning')
+    if await effort.count() and await effort.input_value() == 'high':
+        await effort.select_option('off', force=True)
+        await page.wait_for_selector('#reasoning:enabled', state='attached')
     await close_dialogs(page)
 
 async def choose_rp(page):

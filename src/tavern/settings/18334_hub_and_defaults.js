@@ -30,6 +30,7 @@ let tavernInstallDefaultsV027;
 async function tavernPrepareRoleV027(c,dialog){
  const installed=await tavernInstallDefaultsV027();
  const latest=await roleWriteV027(c.id,role=>{
+  ensureCardScriptRisks(role);
   if(role.mode!=='companion'&&TavernWorldbookV025.hasAdvancedRules(role.cardV2?.data?.character_book))role.tavern={...role.tavern,worldMode:'tavern'};
   if(installed)role.scriptPluginsV026=[...new Set([...(role.scriptPluginsV026||[]),...tavernPluginIdsV027])];
  });
@@ -39,7 +40,11 @@ async function tavernPrepareRoleV027(c,dialog){
  if(hasScripts){
   const hasTrust=typeof scriptSaveTrustV027==='function';
   const warning=hasTrust?'若浏览器未通过增强隔离，将使用信任模式。'+scriptTrustWarningV027:'脚本会先检查浏览器的增强隔离能力。';
-  if(await siteConfirm(warning,'允许运行这张卡的脚本吗？','允许运行')){
+  const report=latest.cardImportReport,summary=cardScriptRiskSummary(report.scriptRisks);
+  const answer=await askChoice('允许运行这张卡的脚本吗？',warning,[['cancel','取消'],['yes','允许运行']],{
+   help:summary,details:summary?()=>showCardImportReportV024(report,latest,true):null
+  });
+  if(answer.value==='yes'){
    if(hasTrust)await scriptSaveTrustV027(latest,true);
    await scriptSavePermissionV026(latest,{run:true});
   }

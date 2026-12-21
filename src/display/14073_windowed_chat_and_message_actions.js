@@ -107,9 +107,9 @@ function splitMessageMenuV024(actions){
  for(const el of [...actions.children]){
   if(el===high)continue;
   if(el.classList.contains('danger'))danger.push(el);
-  else if(el.matches('.usage-details,.message-model-note,.message-turn-origin')||el.tagName==='P'&&!el.textContent.includes('重要')&&!/^(这条很重要|取消重要标记)/.test(el.previousElementSibling?.textContent||'')||el.tagName==='BUTTON'&&/^(从这里分支|查看隐藏字段|本轮调出的条目|改成我的发言)/.test(el.textContent))high.append(el);
+  else if(el.matches('.usage-details,.message-model-note,.message-turn-origin')||el.tagName==='P'&&!el.textContent.includes('重要')&&!/^(这条很重要|取消重要标记)/.test(el.previousElementSibling?.textContent||'')||el.tagName==='BUTTON'&&/^(查看隐藏字段|本轮调出的条目|改成我的发言)/.test(el.textContent))high.append(el);
  }
- if(high.children.length===1)high.remove();for(const el of danger)actions.append(el);
+ high.append(...danger);if(high.children.length===1)high.remove();
 }
 function splitChatMenuV024(options){
  if(options.dataset.layered)return;options.dataset.layered='true';

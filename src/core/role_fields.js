@@ -14,6 +14,7 @@ const RoleFieldsC1=(()=>{
   groups('F12','导入材料',root,'sources mapping version');
  }
  groups('F04','卡文',data,'description personality mes_example creator_notes system_prompt post_history_instructions');
+ groups('F04','RP 默认规则','rpRules','identity agency');
  groups('F05','场景与开场白',data,'scenario first_mes alternate_greetings');groups('F05','开场白语言',ext,'mizuki_greeting_languages');
  groups('F06','补充与形象','','supplement avatar voiceSamples');groups('F06','补充',pack,'supplement');
  groups('F07','检索设置','referenceSettings','mode companionMode workMode mixedMode showCompanionCitations budget excerptBudget timeout chapterEvery companionWindow dayDraft crossChat review reviewPrefilter reviewFix dayDraftTuning');
@@ -36,6 +37,9 @@ const RoleFieldsC1=(()=>{
   local('F26','共享运行域','authorization',root,'sharedRealmV028');
  }
  local('F17','显示偏好','local','','hideOdGreetingTitle statusSidebarCollapsedV028 cacheImportV029');
+ local('F17','历史隐藏字段','local','','hiddenLatestOnly');
+ local('F17','角色回复长度','local','','replyLengthPref');
+ local('F17','角色采样参数','local','','generationParams useCardGenerationParams');
  local('F18','本机脚本与插件选择','local','','scriptControlsV026.disabledScripts scriptPluginsV026 scriptToastModeV030');
  local('F19','版本与运行状态','metadata','','tracker.revision photoReferenceStamp companionFieldStamps cardVersion updatedAt');
  local('F19','版本与运行状态','metadata',pack+'.tracker','revision');
@@ -340,6 +344,7 @@ const RoleFieldsC1=(()=>{
    if(legacy&&!cell.present||!appearance&&field.id==='F13'||stable(cell)===stable(old))continue;
    if(before&&field.id==='F08'&&field.parts.at(-1)!=='enabled'){add('tracker','追踪器定义变更需与对话恢复点一起保存');continue;}
    if(before&&field.id==='F12'&&field.parts[0]==='cardV2'&&field.parts.length===2){if(old.present&&cell.present)add('format','卡片格式变更需单独导入');if(old.present||!cell.present)continue;}
+   if(field.parts[0]==='rpRules'&&cell.present&&typeof cell.value!=='boolean'){add('settings','请核对 RP 默认规则开关');continue;}
    if(field.id==='F07'&&cell.present){
     const key=field.parts.at(-1),v=cell.value;
     const limits={budget:[500,16000],excerptBudget:[1,16000],timeout:[1,30],chapterEvery:[5,200]};

@@ -1,6 +1,6 @@
 let mzMe = null;
 let mzPrefs = {};
-const mzPrivacy = ()=>mzMe?.github?syncGithubSettingsText.privacy:'云端内容保存在你部署的服务器上，服务器管理员技术上可以看到。API Key 和设置永远只保存在这台设备上。';
+const mzPrivacy = ()=>mzMe?.github?syncGithubSettingsText.privacy:'云端内容保存在你部署的服务器上，服务器管理员技术上可以看到。API Key 和连接设置只保存在这台设备上。人设档案可单独开启同步。';
 async function mzApi(path, method='GET', payload) {
   if (typeof mzMe !== 'undefined' && mzMe?.github) throw Object.assign(Error('站点接口不可用。'),{status:503,code:'BindingUnavailable'});
   if (!path.startsWith('/') || path.includes('..')) throw Error('小站接口地址无效。');
@@ -28,7 +28,7 @@ function mzUpdateStatus(){
   $('mzSiteBtn').textContent=mzMe.email+' · '+mzSyncStatus();
 }
 async function mzExportData(){
-  const result={version:'v0.33.1',email:mzMe.email,chats:[],cards:[],companion:[]};
+  const result={version:'v0.34.0',email:mzMe.email,chats:[],cards:[],companion:[]};
   for(const name of ['chats','cards','companion']){
     for(const item of (await syncAdapterV030().list(name)).rows){
       if(!item.deleted&&!item.withdrawn) result[name].push(await syncAdapterV030().get(name,item.id));

@@ -7,7 +7,7 @@ _version_sys.path.insert(0,str(_VersionPath(__file__).resolve().parents[2]))
 from test_version import at_least,version_of,history_count,CURRENT_VERSION
 import asyncio, json
 from browser_common import install_dialog_answers, open_settings, BrowserSession, ready, configure, import_lina, close_dialogs, send, active_chat, REPORTS, finish_report, start_role_chat, confirm_reroll
-from browser_mock import handle, LOG, FAIL, CACHE, FINISH
+from browser_mock import handle, LOG, FAIL, CACHE, FINISH, CORS, usage
 
 def abc(messages):
     boundary=next(i for i,m in enumerate(messages) if m['role']=='system' and (m['content'].startswith('[Reference library') or "'s current state —" in m['content']))
@@ -27,6 +27,195 @@ async def settings(page, values):
 async def update_fixture(page):
     await page.evaluate("""async()=>{const r=indexedDB.open('mizuki_smallpack_v06');const db=await new Promise((a,b)=>{r.onsuccess=()=>a(r.result);r.onerror=()=>b(r.error)});await new Promise((a,b)=>{const t=db.transaction('characters','readwrite'),s=t.objectStore('characters'),q=s.getAll();q.onsuccess=()=>{for(const c of q.result)if(c.name==='Lina Hart'){c.od.fields.apd+='\\nTEST_PROBE={Probe}';c.lore=[{id:'prefix-lore',title:'Tide reference',content:'Changing lore marker',keys:['evenword'],constant:false,enabled:true,priority:10}];s.put(c)}};t.oncomplete=a;t.onerror=()=>b(t.error)});db.close()}""")
     await page.reload();await ready(page);await configure(page)
+
+async def background_summary(server, checks):
+    """Synthetic Lina only. Hold the model response while using the real chat UI."""
+    ctx=await server.browser.new_context(viewport={'width':1366,'height':860})
+    page=await ctx.new_page()
+    errors=[]
+    page.on('pageerror',lambda e:errors.append(str(e)))
+    await install_dialog_answers(page)
+    calls=[]
+    gate=asyncio.Event()
+    started=asyncio.Event()
+    mode='hold'
+
+    async def model(route):
+        if route.request.method=='OPTIONS':
+            return await handle(route)
+        packet=route.request.post_data_json
+        system=packet['messages'][0]['content']
+        if 'continuity archivist' not in system and 'Compress this factual summary' not in system:
+            return await handle(route)
+        calls.append(packet)
+        started.set()
+        if mode=='hold':
+            await gate.wait()
+        if mode=='delay':
+            await asyncio.sleep(3)
+        content={'empty':'','long':'灯'*550,'longer':'灯'*591,'near':'灯'*1098}.get(mode,'合成灯塔摘要')
+        message={'role':'assistant','content':content}
+        if mode=='refusal':
+            message['refusal']='synthetic refusal'
+        finish='content_filter' if mode=='filter' else 'stop'
+        await route.fulfill(headers=CORS,json={'choices':[{'message':message,'finish_reason':finish}],'usage':usage()})
+
+    async def start(text):
+        count=len(calls)
+        started.clear()
+        await send(page,text)
+        await asyncio.wait_for(started.wait(),5)
+        await page.wait_for_function("!document.querySelector('#stopSummary').hidden")
+        assert len(calls)==count+1
+        assert await page.is_visible('#send') and await page.is_enabled('#send') and not await page.is_visible('#stop')
+
+    async def done():
+        await page.wait_for_function("document.querySelector('#stopSummary').hidden && !document.querySelector('#send').disabled")
+        return await active_chat(page)
+
+    await page.route('**/api.deepseek.com/**',model)
+    await page.route('**/openrouter.ai/**',model)
+    await page.goto(server.origin)
+    await ready(page)
+    await configure(page)
+    await settings(page,{'contextFloor':2,'contextCeiling':10,'autoMemoryInterval':'10','autoMemoryMaxChars':500,'diceAutoAnalyze':False})
+    await import_lina(page)
+    for i in range(9):
+        await send(page,f'合成灯塔记录 {i}')
+    await start('删除这一轮')
+    row=page.locator('#chatContent .bubble-row.user').last
+    await row.locator('.message-tools > summary').click()
+    await row.locator('.menu-more-v024 > summary').click()
+    await row.get_by_role('button',name='删除这条及之后',exact=True).click()
+    await page.wait_for_function("document.querySelectorAll('#chatContent .bubble-row.user').length===9")
+    gate.set()
+    deleted=await done()
+    assert not deleted['memory'].get('prepared') and not deleted['memory']['summary']
+    checks.append('整理中删除最后一轮，丢弃旧结果')
+
+    mode='delay'
+    await start('保留这一轮')
+    first=await active_chat(page)
+    await send(page,'整理期间的新一轮')
+    during=await active_chat(page)
+    assert len(calls)==2 and not during['memory'].get('prepared')
+    assert during['contextWindow']['deferred'] and during['contextWindow']['startId']==first['contextWindow']['startId']
+    assert '整理期间的新一轮' not in str(calls[-1])
+    after=await done()
+    prepared=after['memory']['prepared']
+    assert prepared['throughTurns']==10 and prepared['throughId']==first['messages'][-1]['id']
+    assert after['messages'][-2:]==during['messages'][-2:] and after['tracker']==during['tracker']
+    assert await page.locator('#replyUsage-'+prepared['throughId']+' [data-kind="summary"] .usage-entry').count()==1
+    await send(page,'使用准备好的摘要')
+    active=await active_chat(page)
+    assert active['memory']['summary']=='合成灯塔摘要' and not active['contextWindow'].get('deferred') and len(calls)==2
+    checks.append('合成摘要延迟 3 秒，发送可用、窗口延后、无重复请求，原锚点和新增一轮均保留，下一轮启用')
+
+    await settings(page,{'contextCeiling':26,'contextFloor':16})
+    for i in range(7):
+        await send(page,f'合成灯塔后续 {i}')
+    mode='hold'
+    gate.clear()
+    await start('整理期间修改原文')
+    row=page.locator('#chatContent .bubble-row:not(.user)').last
+    await row.locator('.message-tools > summary').click()
+    await row.get_by_role('button',name='编辑原文',exact=True).click()
+    await row.locator('.message-edit textarea').fill('合成的修订原文')
+    await row.get_by_role('button',name='保存原文',exact=True).click()
+    await page.wait_for_selector('#chatContent .message-edit',state='detached')
+    gate.set()
+    edited=await done()
+    assert '合成的修订原文' in edited['messages'][-1]['content'] and not edited['memory'].get('prepared')
+    gate.clear()
+    await start('整理期间重写')
+    before=(await active_chat(page))['messages'][-1]['id']
+    await confirm_reroll(page)
+    await page.wait_for_function("!document.querySelector('#reroll').disabled && !document.querySelector('#streamRow')")
+    gate.set()
+    rewritten=await done()
+    assert rewritten['messages'][-1]['id']!=before and not rewritten['memory'].get('prepared')
+    checks.append('同 ID 修改原文或重写回复后，丢弃整理结果')
+    gate.clear()
+    await start('停止这次整理')
+    await page.click('#wsOptionsOpen')
+    await page.click('#memoryPanel > summary')
+    for width in (1366,390):
+        await page.set_viewport_size({'width':width,'height':780})
+        await page.locator('#stopSummary').scroll_into_view_if_needed()
+        assert await page.is_visible('#stopSummary') and '正在整理回忆' in await page.inner_text('#autoMemoryStatus')
+        await page.screenshot(path=str(REPORTS/f'summary_lina_{width}.png'),animations='disabled')
+    for manual in (False,True):
+        if manual:
+            started.clear()
+            await page.click('#summarizeNow')
+            await asyncio.wait_for(started.wait(),5)
+            await page.wait_for_selector('#stopSummary:visible')
+            assert await page.is_visible('#send') and not await page.is_visible('#stop')
+        await page.click('#stopSummary')
+        stopped=await done()
+        assert stopped['memory']['lastError']=='整理已取消' and '回忆暂未整理成功' not in await page.text_content('#toast')
+        assert not await page.is_visible('#errorDialog')
+    gate.set()
+    await page.keyboard.press('Escape')
+    checks.append('自动和手动整理均可在记忆面板单独停止，取消不报失败')
+    for mode,reason in [('refusal','拒答'),('empty','空回复'),('filter','内容过滤'),('long','超过 500 字上限')]:
+        await settings(page,{'autoMemoryMaxChars':1000 if mode in ('refusal','filter') else 500})
+        count=len(calls)
+        await send(page,'合成异常 '+mode)
+        await page.wait_for_function("reason=>document.querySelector('#toast').textContent.includes(reason)",arg=reason)
+        failed=await done()
+        toast=await page.inner_text('#toast')
+        assert len(calls)==count+(3 if mode=='long' else 1)
+        assert toast.startswith('回忆暂未整理成功：') and '旧摘要与原文都保留。再完成 10 轮后重试。' in toast
+        assert ('「辅助和生图」' in toast)==(mode!='long') and reason in failed['memory']['lastError']
+        assert failed['memory']['summary']==active['memory']['summary'] and not failed['memory'].get('prepared')
+    assert not errors,errors
+    checks.append('拒答、空回复、过滤和精简后超长均说明原因，前三种提示换辅助模型')
+    first,compress,again=[packet['messages'][0]['content'] for packet in calls[-3:]]
+    assert 'at most 500 Unicode' in compress and 'at most 375 Unicode' in again
+    assert 'one line per scene: the outcome and what it changed' in first
+    assert 'Keep older scenes shortest and the latest scene a little fuller' in first
+    assert all('with a count and the latest change' in prompt for prompt in (first,compress,again))
+    for prompt in (compress,again):
+        assert 'Keep the six headings' in prompt and 'Shorten older scenes first' in prompt
+        assert 'Keep only the outcome and change per scene' in prompt
+        assert 'Remove step-by-step actions, descriptions and quoted dialogue' in prompt
+        assert 'Do not add, change or reinterpret facts' in prompt
+    assert len(failed['memory']['lastUsageRequests'])==3
+    count=len(calls)
+    mode='longer'
+    await settings(page,{'contextFloor':2,'contextCeiling':3})
+    for i in range(9):
+        await send(page,f'合成退避 {i+1}')
+        deferred=await done()
+        assert len(calls)==count and deferred['contextWindow']['deferred']
+        assert deferred['memory']['summary']==active['memory']['summary']
+    await send(page,'合成第十轮')
+    await page.wait_for_function("document.querySelector('#autoMemoryStatus').textContent.includes('已暂停')")
+    paused=await done()
+    assert len(calls)==count+3 and '591' in paused['memory']['lastError']
+    await send(page,'合成暂停后')
+    assert (await done())['contextWindow']['deferred'] and len(calls)==count+3
+    await page.click('#wsOptionsOpen')
+    if not await page.locator('#memoryPanel').evaluate('e=>e.open'):
+        await page.click('#memoryPanel > summary')
+    status=page.locator('#autoMemoryStatus')
+    await status.scroll_into_view_if_needed()
+    status_text=await status.inner_text()
+    assert await status.is_visible() and all(t in status_text for t in ('591','调大上限','现在整理'))
+    await page.screenshot(path=str(REPORTS/'summary_pause_390.png'),animations='disabled')
+    await page.keyboard.press('Escape')
+    checks.append('500 字上限精简目标 500/375，550 字拒收，9 轮窗口延后零请求，第 10 轮再发 3 次，591 字同因暂停')
+    mode='near'
+    await settings(page,{'autoMemoryMaxChars':1000})
+    await send(page,'合成改上限')
+    resumed=await done()
+    assert len(calls)==count+6 and resumed['memory']['summary']=='灯'*1098
+    assert not resumed['memory'].get('summaryRetry') and not resumed['contextWindow'].get('deferred')
+    assert '略超上限' in await page.text_content('#autoMemorySizeStatus')
+    assert not errors,errors
+    checks.append('调大上限恢复，1098 字完整采用并标注略超上限')
+    await ctx.close()
 
 async def main():
     checks=[]
@@ -68,9 +257,15 @@ async def main():
             await send(pg,'summary failure fourth');assert (await active_chat(pg))['contextWindow']['startId']==start
             assert '保留' in await pg.inner_text('#toast');assert not await pg.locator('#errorDialog[open]').count()
             sequence=LOG['all'][count:];summary_index=next(i for i,b in enumerate(sequence) if 'archivist' in b['messages'][0]['content']);chat_index=next(i for i,b in enumerate(sequence) if b in LOG['chat']);assert summary_index<chat_index
-            FAIL['summary']=False;await send(pg,'summary retry fifth');chat=await active_chat(pg)
+            FAIL['summary']=False
+            await send(pg,'summary deferred fifth')
+            deferred=await active_chat(pg)
+            assert deferred['contextWindow']['startId']==start and deferred['contextWindow']['deferred']
+            assert sum('archivist' in b['messages'][0]['content'] for b in LOG['all'][count:])==1
+            await settings(pg,{'autoMemoryMaxChars':6000})
+            await send(pg,'summary retry sixth');chat=await active_chat(pg)
             assert chat['contextWindow']['startId']!=start;assert chat['contextWindow']['startId']==[m for m in chat['messages'] if m['role']=='user'][-2]['id']
-            checks.append('强制摘要先于正文；失败不裁剪且聊天继续；下一轮重试成功裁到保底')
+            checks.append('强制摘要先于正文；失败不裁剪且聊天继续；下一轮退避，调大上限后重试成功裁到保底')
             for mode,label in [('deepseek','90%'),('openrouter','85%'),('none','接口未返回缓存数据')]:
                 CACHE['mode']=mode;await send(pg,'usage '+mode)
                 await pg.locator('#chatContent .message-tools > summary').last.click()
@@ -98,6 +293,7 @@ async def main():
             await pg.reload();await ready(pg);await configure(pg);await open_settings(pg);assert await pg.input_value('#contextFloor')=='9';assert await pg.input_value('#contextCeiling')=='19';await close_dialogs(pg)
             checks.append('实际旧字段 IndexedDB 数据刷新迁移 historyLimit18→9/19，原消息仍可读')
             assert not errors,errors;checks.append('浏览器无 pageerror')
+            await background_summary(s,checks)
         finish_report('browser_v082',checks)
     except Exception as e:
         finish_report('browser_v082',checks,str(e));raise

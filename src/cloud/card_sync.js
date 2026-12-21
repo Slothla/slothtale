@@ -547,7 +547,7 @@ async function cardRefreshDirtyV035(id,scope,visibility,sharePhotos,shareAppeara
 }
 async function cardOutgoingV035(id,remoteId,payload){
  const serialized=JSON.parse(await syncSerializeV030(mzCardURL(remoteId),payload));
- if(cardPhotoBytesV024(serialized.body)>16*1024*1024)throw appError('云端卡超过 16 MiB 上限，请减少参考照或缩小图片。');
+ if(cardPhotoBytesV024(serialized.body)>16*1024*1024)throw appError('角色卡超过云端单条上限（16 MiB），本次未上传，本机数据已保留。','CARD_TOO_LARGE');
  return {transport:await cardTransportV035(serialized.body),fields:await cardFactsV035(cardCellsV035(serialized.body)),digest:await cardWireHashV035(serialized)};
 }
 /* One local transaction confirms the accepted content and its account-scoped association. */

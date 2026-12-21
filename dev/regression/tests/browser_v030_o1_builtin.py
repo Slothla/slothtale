@@ -139,7 +139,8 @@ async def main():
     async def first_round(page):
         """Start a new chat with the Chinese greeting, send one line, return the raw request bodies."""
         await start_role_chat(page, language='zh')
-        greeting = await page.locator('#chatContent .bubble-row').first.inner_text()
+        # Compare the entire bubble separately from the portrait or fallback initial.
+        greeting = await page.locator('#chatContent .bubble-row').first.locator('.bubble').inner_text()
         start = len(raw)
         await send(page, FIRST_LINE)
         # The character-side tracker call follows the reply; poll with a limit instead of sleeping blindly.
@@ -170,11 +171,13 @@ async def main():
             checks.append('启动时读取的旧版 localStorage 键仍是 ' + LOCKED_STORAGE_KEY)
 
             builtin = await read(page, 'characters', 'mizuki')
-            assert builtin['builtInRev'] == 'zhou-chi-v0.3'
+            assert builtin['builtInRev'] == 'zhou-chi-v0.5.1'
             assert builtin['displayName'] == '周迟 · Zhou Chi' and builtin['name'] == 'Zhou Chi' and builtin['builtIn'] is True
             assert len(builtin['tracker']['definition']['fields']) == 4 and builtin['tracker']['enabled'] is True
             assert [s['name'] for s in builtin['od']['sources']] == sorted(p.name for p in STARTER.iterdir())
             assert builtin['od']['fields']['apd'] == (STARTER / '01_APD.txt').read_text(encoding='utf-8')
+            assert builtin['intro'] == (STARTER / '04_Intro.txt').read_text(encoding='utf-8')
+            assert 'Zhou Chi, 23,' in builtin['intro']
             assert builtin['cardV2']['data']['tags'] == ['OD']
             checks.append('新安装写入的内置角色是周迟，带 OD 字段和 4 字段追踪器')
 
@@ -187,6 +190,10 @@ async def main():
 
             await role_page(page, '周迟')
             built_greeting, built_bodies = await first_round(page)
+            assert builtin['avatar'].startswith('data:image/webp;base64,')
+            portrait = page.locator('#chatContent .bubble-row').first.locator('.role-icon img')
+            await expect(portrait).to_be_visible()
+            assert await portrait.get_attribute('src') == builtin['avatar']
             tracked = [c for c in await read(page, 'chats') if c.get('characterId') == 'mizuki' and len(c['messages']) >= 3]
             assert len(tracked) == 1 and sorted(tracked[0]['tracker']['values']) == ['arc', 'on_mind', 'stay', 'time'], tracked
 
@@ -214,6 +221,7 @@ async def main():
             assert all(after_import[key] == builtin[key] for key in CARD_KEYS) and 'cardEdited' not in after_import, 'importing a same-named card changed the built-in'
             import_greeting, import_bodies = await first_round(page)
 
+            await expect(page.locator('#chatContent .bubble-row').first.locator('.role-icon')).to_have_text('Z')
             assert built_greeting == import_greeting
             kinds = lambda bodies: ['state' if 'external fictional state tracker' in b else 'chat' for b in bodies]
             assert kinds(built_bodies) == kinds(import_bodies) and kinds(built_bodies).count('chat') == 1 and 'state' in kinds(built_bodies), (kinds(built_bodies), kinds(import_bodies))
@@ -270,6 +278,7 @@ async def main():
             await expect(page.locator('#toast')).to_contain_text('已换成当前版本的内置示范卡')
             assert not await page.locator('#errorDialog[open]').count(), await page.locator('#errorDialog').text_content()
             saved = await read(page, 'characters', 'mizuki')
+            assert saved['avatar'] == builtin['avatar']
             for key in CARD_KEYS:
                 assert saved[key] == builtin[key], key
             assert saved['builtIn'] is True and saved['createdAt'] == legacy['createdAt'] and saved['supplement'] == legacy['supplement'] and 'cardEdited' not in saved

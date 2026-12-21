@@ -611,7 +611,7 @@
       ]);
       const archives = (await Promise.all(characters.map(async c=>[c.id,await this.getMeta('companion:'+c.id)]))).filter(([,value])=>value);
       return {
-        format: 'mizuki-local-chat-backup', version: 2, appVersion: 'v0.33.1', exportedAt: now(),
+        format: 'mizuki-local-chat-backup', version: 2, appVersion: 'v0.34.0', exportedAt: now(),
         settings: withoutCredentials(settingsRecord?.value || {}),
         activeId: activeRecord?.value || null, activeCharacterId: activeCharacterRecord?.value || null,
         characters, chats, recoverySnapshots:recoverySnapshots.filter(record=>record.kind!=='companion'),
@@ -758,7 +758,7 @@
       if(!Array.isArray(rawArchiveSnapshots))throw new Error('备份中的档案恢复点格式不正确，已停止导入');
       const importedArchiveSnapshots=[];
       for(const record of rawArchiveSnapshots){
-        // 旧单段文件可能夹带未导出角色的档案恢复点。
+        // 旧版单段备份混入了未随文件导出的其他角色的档案恢复点。
         if(data.backupScope==='chat'&&record?.kind==='companion'&&typeof record.characterId==='string'&&
            record.characterId&&!characterIdMap[record.characterId])continue;
         if(!object(record)||record.kind!=='companion'||!characterIdMap[record.characterId]||!object(record.archive))

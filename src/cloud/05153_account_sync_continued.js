@@ -54,7 +54,13 @@ async function mzSetCloud(chat,options) {
   await mzExclusive(async()=>{
     await mzLoadManifest();
     if (mzChatCloud(chat.id)) return;
-    const characterRef = await mzEnsureCard(chat.characterId,options);
+    let characterRef;
+    try { characterRef = await mzEnsureCard(chat.characterId,options); }
+    catch (error) {
+      if (error.code !== 'CARD_TOO_LARGE') throw error;
+      showToast(error.message,true);
+      return;
+    }
     if (!characterRef) return;
     const next = clone(mzManifest), remoteId = uid();
     next.chats[remoteId] = {localId:chat.id, characterRef, rev:0, digest:''};
@@ -227,6 +233,7 @@ async function mzPass() {
     try{await pullCompanionRoleFields(cards);}catch(error){failed??=error;}
     await syncLinkedAppearancesV027(cards);
   }catch(error){failed??=error;}
+  if(mzPrefs.syncPersonas&&state.settings.personaProfiles)try{await syncPersonaProfiles();}catch(error){failed??=error;}
   try{await mzCompanionPass();}catch(error){failed??=error;}
   if (failed) throw failed;
   // An edit during a slow request or a branch created by a 409 needs

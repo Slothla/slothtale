@@ -24,7 +24,7 @@ async function cleanEmptyChats(){
  const removed=new Set(empty);
  return all.filter(row=>!removed.has(row.id));
 }
-function askChoice(title,message,options,{remember=false,help='',danger=false,inputValue=null,multiline=false}={}){
+function askChoice(title,message,options,{remember=false,help='',details,danger=false,inputValue=null,multiline=false}={}){
  const dialog=$('mzChoice'),body=$('mzChoiceActions');
  let check=null;
  $('mzChoiceTitle').textContent=title;$('mzChoiceText').textContent=message;
@@ -38,6 +38,9 @@ function askChoice(title,message,options,{remember=false,help='',danger=false,in
  input.value=inputValue===null?'':String(inputValue);input.rows=multiline?4:1;
  input.setAttribute('aria-label',message);input.dataset.multiline=String(multiline);
  body.replaceChildren();dialog.returnValue='cancel';
+ if(details){
+  const button=wsEl(body,'button','查看明细');button.type='button';button.onclick=details;
+ }
  const destructive=danger||/(?:删除|清空|恢复第|恢复到|全部恢复|覆盖|放弃)/.test(title+' '+message);
  for(const [value,label] of options){
   const button=wsEl(body,'button',label,value==='yes'?(destructive?'danger':'primary'):'');
@@ -178,7 +181,7 @@ async function switchDraftGreeting(chat,index){
  worldReplay(next);renderAll();
 }
 
-const APP_VERSION='v0.33.1',APP_VERSION_LINE='树懒物语 SlothTale '+APP_VERSION;
+const APP_VERSION='v0.34.0',APP_VERSION_LINE='树懒物语 SlothTale '+APP_VERSION;
 // Hotfix 0.31: tools/assemble.py replaces the token with a fingerprint of the built page, so testers can tell builds apart.
 const APP_BUILD_V031='@SRCFP@';
 const ROLE_TABS=[
@@ -260,6 +263,10 @@ async function renderChatWorld(){
 function releaseVersion(parent){
  const button=wsButton(parent,APP_VERSION_LINE,()=>{
   const dialog=$('releaseHistoryDialog'),body=$('releaseHistoryBody');body.replaceChildren();
+  const project='https://github.com/Slothla/slothtale';
+  for(const [label,url] of [['项目地址',project],['下载本地包和自建站点包',project+'/releases']]){
+   const link=wsEl(wsEl(body,'p'),'a',label);link.href=url;link.target='_blank';link.rel='noopener';
+  }
   for(const entry of RELEASE_CHANGES){
    const section=wsEl(body,'section',null,'section');wsEl(section,'h3',entry[0]);wsEl(section,'p',entry[1]);
   }
@@ -298,18 +305,20 @@ function photoPurposeSettingV024(model){
  select.value=photoReferencePurposeV024(model);select.disabled=!model?.references;
  select.onchange=()=>runUI(async()=>{if(!model)return;await setPhotoPreference('referencePurposes',{...photoPrefs().referencePurposes,[model.id]:select.value});});
 }
-function showCardImportReportV024(report,c){
+function showCardImportReportV024(report,c,focusRisks=false){
  const d=$('v016Details'),body=$('v016DetailsBody');body.replaceChildren();$('v016DetailsTitle').textContent='酒馆卡导入报告';
- if(c)importSummaryV028(body,report,c);
+ if(c&&!focusRisks)importSummaryV028(body,report,c);
+ const risks=renderCardScriptRisks(body,report.scriptRisks);
  const detail=wsEl(body,'details',null,'advanced');
  wsEl(detail,'summary','技术明细');
  const technical=wsEl(detail,'div',null,'advanced-body');
  wsEl(technical,'p','来源格式：'+(c?.cardImportReport?.format||report.format));
  if(report.note)wsEl(technical,'p',report.note,'help');
- for(const [key,label] of [['mapped','已映射'],['unimported','未导入字段'],['unsupported','保留原值但不执行的内容'],['resources','未导入资源']]){
+ for(const [key,label] of [['normalized','已归一化'],['mapped','已映射'],['unimported','未导入字段'],['unsupported','保留原值但不执行的内容'],['resources','未导入资源']]){
   if(!report[key]?.length)continue;wsEl(technical,'h3',label);for(const value of report[key])wsEl(technical,'p',value,'help');
  }
- if(c)wsButton(body,'一键准备好这张卡',()=>tavernPrepareRoleV027(c,d),'primary');
+ if(c&&!focusRisks)wsButton(body,'一键准备好这张卡',()=>tavernPrepareRoleV027(c,d),'primary');
  d.showModal();
+ if(focusRisks&&risks){d.scrollTop=0;risks.tabIndex=-1;risks.focus({preventScroll:true});}
 }
 function localTimeV0282(at){const d=new Date(at);return Number.isNaN(d.getTime())?String(at||''):d.toLocaleString('zh-CN',{hour12:false});}

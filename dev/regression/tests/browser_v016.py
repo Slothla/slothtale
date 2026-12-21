@@ -10,7 +10,7 @@ import asyncio
 
 import json
 
-from datetime import datetime, timedelta, timezone
+from datetime import datetime, timezone
 
 from playwright.async_api import expect
 
@@ -34,6 +34,25 @@ window.v016={
  remember:async()=>{profile().rememberKey=true;await db.setSecret(secretId(),keyFor());await persistSettings()}
 };
 """
+
+def daily_result(data, result):
+    # Synthetic Lina responses. Cite an actual user message from this chunk.
+    source=next((m for m in data.get('messages',[]) if m['role']=='user'),None)
+    facts=[f for part in data.get('parts',[]) for f in part['facts']]
+    if source:
+        for tag,text in (result.get('points') or {None:result['summary']}).items():
+            facts.append(dict(id=str(len(facts)+1),subject='user',kind='event',durable=False,
+                              text=text,assertion='stated',change='new',**({'tag':tag} if tag else {}),
+                              evidence=dict(id=source['id'],text=source['content'][:100])))
+    ids=[f['id'] for f in facts]
+    result['facts']=ids if 'parts' in data else facts
+    for field in ('summary','personaSummary'):
+        text=result.pop(field,'')
+        result[field+'Units']=[dict(text=text,factIds=ids)] if text and ids else []
+    for op in result.get('open',[]):
+        op['factIds']=ids
+    return result
+
 
 class SyntheticModel:
     relationship_text='我们是 Lina 和灯塔伙伴。双方约定每天按真实时间检查日志。'
@@ -66,33 +85,37 @@ class SyntheticModel:
                     'overwrite':{'2026-10-28':{'summary':'禁止写入的旧档改动'}},'date':'1999-01-01'}
         elif kind=='L4-MERGE':
             result={'summary':'合并同一天的全部记录。','tags':['灯塔'],'quotes':data['parts'][0]['quotes']}
-        elif kind=='AGED':
-            assert set(data)=={'calendar','days'} and 1<=len(data['days'])<=6
-            today=datetime.fromisoformat(data['calendar']['today']['date']).date()
-            first=today-timedelta(days=today.weekday()+7)
-            def stamp(day):
-                return {'date':day.isoformat(),'weekday':'周'+'一二三四五六日'[day.weekday()]}
-            assert data['calendar']=={'today':stamp(today),'days':[stamp(first+timedelta(days=i)) for i in range(28)]}
-            assert all(set(row)=={'date','summary','points'} for row in data['days'])
-            result={'days':[{'date':row['date'],'summary':'Lina 与伙伴讨论灯塔的约定。'} for row in data['days']]}
         elif kind=='PROFILE':
             assert data['days'] and all(set(day)=={'date','summary','user'} for day in data['days'])
             result={'ops':[]}
             for day in data['days']:
-                if '我睡前看纸质散文。周敏是我妈妈，住无锡。' in day['user']:
+                assert all(set(m)=={'id','text'} and isinstance(m['id'],int) and isinstance(m['text'],str) for m in day['user'])
+                for message in day['user']:
+                    if message['text']!='我睡前看纸质散文。周敏是我妈妈，住无锡。':
+                        continue
+                    source_id=message['id']
                     result={'ops':[
-                        {'op':'add','topic':'self','text':'你睡前看纸质散文。','quote':'我睡前看纸质散文','dates':[day['date']]},
-                        {'op':'add','topic':'people','text':'周敏是你妈妈，住无锡。','quote':'周敏是我妈妈，住无锡','dates':[day['date']]}]}
+                        {'op':'add','scope':'lasting','factKind':'habit','sourceId':source_id,'topic':'self','text':'你睡前看纸质散文。','quote':'我睡前看纸质散文','dates':[day['date']]},
+                        {'op':'add','scope':'lasting','factKind':'trait','sourceId':source_id,'topic':'people','text':'周敏是你妈妈，住无锡。','quote':'周敏是我妈妈，住无锡','dates':[day['date']]}]}
         elif kind=='L2':
             result={'summary':'Lina 与伙伴持续核对灯塔日志，并在月底确认新的日常约定。'}
+            if 'summary 为 [{date,quote,text}]' in system:
+                result['summary']=[{'date':day['date'],'quote':day['summary'][:30],'text':result['summary']} for day in data['days']]
         elif kind=='PERSONA':
             result={'name':'Lina','description':'Lina 在灯塔工作，与伙伴核对日志，说话直接。'}
         elif kind=='IMPORT_KIND':
             result={'kind':'companion'}
+        elif kind=='LIBRARIAN':
+            # 合成夹具不测检索质量：不选任何条目，让请求立刻返回，免得挂到超时。
+            result={'ids':[],'keywords':[]}
         else:
             assert kind=='L0',kind
-            result={'text':self.relationship_text,
+            result={'changed':True,'changeType':'agreement','text':self.relationship_text,
                     'dates':[r['date'] for r in data['recent'][-2:]],'references':[r['id'] for r in data['migrationReferences']]}
+            if data['current']:
+                result['quote']=next((q for r in reversed(data['recent'][-2:]) for q in r.get('statements',[])),None)
+        if kind in ('L4','L4-MERGE'):
+            result=daily_result(data,result)
         result={'model':packet['model'],'choices':[{'message':{'content':json.dumps(result,ensure_ascii=False)},'finish_reason':'stop'}],'usage':usage()}
         try:
             await route.fulfill(status=200,headers=CORS,json=result)

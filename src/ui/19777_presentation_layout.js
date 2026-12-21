@@ -77,7 +77,8 @@ function renderDiagnosticsV028(chat,rows=[]){
  const close=wsButton(banner,'×',()=>{diagnosticDismissedV028.set(chatId,key);try{localStorage.setItem('mizuki-diagnostic-dismiss:'+chatId,key);}catch{}banner.hidden=true;},'diagnostic-close-v028');close.setAttribute('aria-label','关闭这组诊断');
 }
 function renderMessageAvatarV028(icon,m){
- const persona=personaFor(),avatar=m.role==='user'?(currentChat?.personaOverride?.enabled?currentChat.personaOverride.avatarV028||state.settings.userAvatarV028:state.settings.userAvatarV028):currentCharacter?.avatar;
+ const persona=personaFor(),p=selectedPersona(currentChat);
+ const avatar=m.role==='user'?p.avatarV028||(p.enabled?rolePersona(currentChat).avatarV028:''):currentCharacter?.avatar;
  avatarInto(icon,{name:m.role==='user'?persona.name:currentCharacter?.name,avatar});icon.setAttribute('aria-label',m.role==='user'?persona.name:currentCharacter?.name||'角色');
 }
 async function compressPersonaAvatarV028(file){
@@ -90,12 +91,31 @@ async function compressPersonaAvatarV028(file){
 function personaAvatarEditorV028(parent,local=false){
  if(!parent||parent.querySelector('[data-persona-avatar-v028]'))return;
  const area=wsEl(parent,'div',null,'persona-avatar-v028');area.dataset.personaAvatarV028='';const preview=wsEl(area,'span',null,'avatar');
- const read=()=>local?currentChat?.personaOverride?.avatarV028:state.settings.userAvatarV028;
- const paint=()=>avatarInto(preview,{name:personaFor().name,avatar:read()});paint();area.updateAvatarV028=paint;
+ const paint=()=>{
+  const p=local?currentChat?.personaOverride:editedPersona();
+  avatarInto(preview,{name:local?$('chatUserName').value:p.name,avatar:p?.avatarV028});
+ };
+ area.updateAvatarV028=paint;
+ if(local)paint();
+ async function save(avatar){
+  if(local){
+   if(!currentChat)return;
+   currentChat.personaOverride={...currentChat.personaOverride,avatarV028:avatar};
+   await persistChat();paint();resetChatWindowV024();renderChat();
+  }else{
+   const p=editedPersona();p.avatarV028=avatar;p.modified=Date.now();
+   await savePersonaProfiles(p.id);
+  }
+ }
  const pick=wsEl(area,'input');pick.type='file';pick.accept='image/png,image/jpeg,image/webp';pick.hidden=true;
- pick.onchange=()=>runUI(async()=>{const file=pick.files?.[0];pick.value='';if(!file)return;const chatId=currentChat?.id,avatar=await compressPersonaAvatarV028(file);if(local){if(!currentChat||chatId!==currentChat.id)throw appError('对话已切换，请重新选择头像。');currentChat.personaOverride={...currentChat.personaOverride,avatarV028:avatar};await persistChat();}else{state.settings.userAvatarV028=avatar;await persistSettings();}paint();renderChat();showToast('玩家头像已保存。');});
+ pick.onchange=()=>runUI(async()=>{
+  const file=pick.files?.[0];pick.value='';if(!file)return;
+  const chatId=currentChat?.id,avatar=await compressPersonaAvatarV028(file);
+  if(local&&chatId!==currentChat?.id)throw appError('对话已切换，请重新选择头像。');
+  await save(avatar);showToast('玩家头像已保存。');
+ });
  wsButton(area,local?'更换本段头像':'更换头像',()=>pick.click());
- wsButton(area,'移除头像',async()=>{if(local){if(!currentChat)return;delete currentChat.personaOverride.avatarV028;await persistChat();}else{delete state.settings.userAvatarV028;await persistSettings();}paint();renderChat();});
+ wsButton(area,'移除头像',()=>save(''));
  wsEl(area,'small','头像只用于显示，不发送给模型。','help');
 }
 function settingsGroupV028(root,id,label){
@@ -109,13 +129,11 @@ function selectSettingsPanel(kind,value){
  const panels=group.querySelectorAll('[data-'+kind+']');
  if(!Array.from(panels).some(panel=>panel.dataset[kind]===value))value=panels[0].dataset[kind];
  for(const panel of panels)panel.hidden=panel.dataset[kind]!==value;
- if(basic){
-  for(const button of $('basicMenu').children)button.setAttribute('aria-pressed',String(button.value===value));
- }else $('advancedGroup').value=value;
+ for(const button of $(kind+'Menu').children)button.setAttribute('aria-pressed',String(button.value===value));
  try{localStorage.setItem('sloth-settings-panel:'+kind,value)}catch{}
 }
 function revealSetting(id){
- // 非 OpenRouter 接口没有联网助手，先定位到接口选择。
+ // 不支持联网的接口先定位到接口选择。
  const field=$(id==='webSearchEnabled'&&$('webLookupSetting').hidden?'provider':id);
  const panel=field.closest('[data-basic],[data-advanced]');
  if(panel?.dataset.basic)selectSettingsPanel('basic',panel.dataset.basic);
@@ -124,7 +142,11 @@ function revealSetting(id){
  // 等 runUI 解除控件禁用后再聚焦。
  requestAnimationFrame(()=>{
   if(!field.getClientRects().length)return;
-  field.scrollIntoView({block:'center'});
+  if(field.id==='webSearchEnabled'){
+   // 模型参数把接口选择和联网开关隔开了。尽量同时显示两者，窄屏优先露出开关。
+   $('provider').closest('label').scrollIntoView({block:'start'});
+   field.closest('label').scrollIntoView({block:'nearest'});
+  }else field.scrollIntoView({block:'center'});
   field.focus({preventScroll:true});
  });
 }
@@ -141,13 +163,21 @@ function mountSettingsMenu(body){
   ['persona','用户人设',$('personaPanel')],
   ['habits','聊天习惯',habits]
  ];
- for(const [key,name,...fields] of groups){
-  const button=wsEl(menu,'button',name);button.type='button';button.value=key;
-  const panel=wsEl(body,'div');panel.dataset.basic=key;panel.id='basicPanel-'+key;panel.append(...fields);
+ function addButton(kind,key,name,panel){
+  const button=wsEl($(kind+'Menu'),'button',name);button.type='button';button.value=key;
+  if(!panel.id)panel.id=kind+'Panel-'+key;
   button.setAttribute('aria-controls',panel.id);
-  button.onclick=()=>selectSettingsPanel('basic',key);
+  button.onclick=()=>selectSettingsPanel(kind,key);
  }
- $('advancedGroup').onchange=e=>selectSettingsPanel('advanced',e.target.value);
+ for(const [key,name,...fields] of groups){
+  const panel=wsEl(body,'div');panel.dataset.basic=key;panel.append(...fields);
+  addButton('basic',key,name,panel);
+ }
+ const advancedLabels={reply:'模型与回复',sampling:'采样',context:'上下文与提示词',lore:'资料库匹配',cost:'费用与缓存',routing:'服务商偏好'};
+ for(const panel of $('advancedSettings').querySelectorAll('[data-advanced]')){
+  const key=panel.dataset.advanced;
+  addButton('advanced',key,advancedLabels[key],panel);
+ }
  for(const kind of ['basic','advanced']){
   let value;
   try{value=localStorage.getItem('sloth-settings-panel:'+kind)}catch{}
@@ -211,7 +241,7 @@ function settingsLayoutV028(){
  root.append(basic,compat,backup,sync,advanced);
  if(!$('debugSettingsV028')){const debug=wsEl(body(advanced),'section',null,'section');debug.id='debugSettingsV028';wsEl(debug,'h3','调试');if(typeof showAppearanceLogV028==='function')wsButton(debug,'参考照写入记录',showAppearanceLogV028);}
   move($('debugSettingsV028'),compat);
- personaAvatarEditorV028($('personaPanel'));personaAvatarEditorV028($('chatPersonaFields'),true);
+ personaAvatarEditorV028($('personaPhoto'));renderPersonaProfiles();personaAvatarEditorV028($('chatPersonaFields'),true);
 }
 const bottomPinV028={chatId:null,active:false,frame:0,installed:false,lastY:0,lastTop:0,userUntil:0};
 function releaseBottomPinV028(){bottomPinV028.active=false;}
@@ -270,13 +300,68 @@ function assemblyLabelV028(block,chat,c){
  const label={stable:'对话开头定下，之后不变',frozen:'你手动修改时才会变',dynamic:'每轮都会变','稳定':'对话开头定下，之后不变','冻结':'你手动修改时才会变','每轮变化':'每轮都会变'}[block.stability]||block.stability;
  return block.layer+' · '+id+' · '+label+' · '+chars(typeof block.text==='string'?block.text:JSON.stringify(block.text))+' 字';
 }
+function ensureCardScriptRisks(role){
+ const report=role.cardImportReport??={format:role.cardV2?.spec};
+ report.scriptRisks??=scanCardScriptRisks(role);
+}
+const cardRiskLabels=[
+ ['code','远程或动态代码','可能加载或生成代码','信任模式下，从网上下载或临时生成的代码可能读到这段对话。'],
+ ['host','改宿主页面','可能改动页面','脚本尝试访问外层页面，可能改动你看到的内容或按钮。'],
+ ['network','联网','可能联网','脚本可能向其他网站发送数据，包括这段对话里的内容。'],
+ ['frame','嵌入外部网页','可能嵌入外部网页','卡片里可能显示其他网站的内容，请谨慎填写个人信息。'],
+ ['media','外部图片和媒体','可能加载外部图片或媒体','加载时，图片或媒体所在的网站能看到你的 IP 地址。'],
+ ['unsupported','未实现的接口','部分功能可能用不了','当前版本没有提供这些接口，依赖它们的功能可能用不了。'],
+ ['storage','本地存储','尝试读写本地存储','脚本可能尝试在浏览器里读取或保存数据。']
+];
+function cardScriptRiskSummary(risks){
+ const parts=[];
+ for(const [key,,brief] of cardRiskLabels){
+  const row=risks[key];if(!row?.count)continue;
+  const n=row.domainCount??row.domains?.length;
+  if(key==='code'&&n)parts.push('可能从网上加载代码');
+  else if(key==='network'&&n)parts.push(brief+'（'+(!row.domainCount&&n===10?'至少 ':'')+n+' 个外部网站'+(row.inferred?'，其中部分为推断':'')+'）');
+  else if(key==='frame'&&n)parts.push(brief+'（'+n+' 个网站）');
+  else if(key==='media'&&row.images){
+   parts.push('可能加载外部图片（'+row.images+' 处，会向图床暴露你的 IP）');
+   if(row.count>row.images)parts.push('可能加载其他外部媒体');
+  }else parts.push(brief);
+ }
+ if(!parts.length&&risks.urls)parts.push('卡的脚本或正则含有外部网址（'+risks.urls.count+' 个网站）');
+ return parts.length?'这张卡'+parts.join('、')+'。':'';
+}
+function renderCardScriptRisks(body,risks){
+ if(!risks||!cardScriptRiskSummary(risks))return;
+ const section=wsEl(body,'section',null,'section');
+ section.style.overflowWrap='anywhere';
+ const title=wsEl(section,'h3','运行脚本前请注意');
+ wsEl(section,'p','以下是卡片文字中找到的线索，实际行为取决于脚本和授权。','help');
+ for(const [key,label,,meaning] of cardRiskLabels){
+  const row=risks[key];if(!row?.count)continue;
+  const item=wsEl(section,'p');
+  wsEl(item,'strong',label+' · '+row.count+' 处');
+  item.append('　'+meaning);
+  if(row.calls)wsEl(section,'p',Object.entries(row.calls).map(([name,n])=>name+' × '+n).join('、'),'help');
+  if(row.domains?.length)wsEl(section,'p',(row.inferred?'候选域名（其中部分为推断）：':'外部域名：')+row.domains.join('、'),'help');
+  if(row.sources?.length)wsEl(section,'p','来源：'+row.sources.join('、'),'help');
+ }
+ if(risks.urls){
+  wsEl(section,'strong','外部网址 · '+risks.urls.count+' 个网站');
+  wsEl(section,'p',risks.urls.top.map(([host,n])=>host+' × '+n).join('、'),'help');
+ }
+ return title;
+}
 function importSummaryV028(body,report,c){
  const data=c?.cardV2?.data||{},entries=TavernWorldbookV025.normalizeEntries(data.character_book?.entries||[]),templates=entries.filter(row=>row.ejsSkipped).length;
  const regex=(data.extensions?.regex_scripts||[]).filter(row=>row&&typeof row==='object'),counts={display:0,prompt:0,both:0,archive:0};
  for(const row of regex)counts[row.markdownOnly&&row.promptOnly?'both':row.markdownOnly?'display':row.promptOnly?'prompt':'archive']++;
  const scripts=MizukiPluginFormatV026.scripts(c),hasFrontend=MizukiPluginFormatV026.textFields(c).some(MizukiPluginFormatV026.frontend);
  wsEl(body,'p','能正常用的：角色设定'+(entries.length?'、世界书 '+(entries.length-templates)+' 条':'')+(regex.length?'、正则 '+regex.length+' 条（显示 '+counts.display+' / 提示词 '+counts.prompt+' / 两者 '+counts.both+' / 存档 '+counts.archive+'）':''));
- wsEl(body,'p','暂时不生效的：'+(templates?templates+' 条 EJS 模板世界书；':'')+(report.unsupported?.length?'具体限制见下方技术明细。':templates?'模板仅保留原文。':'没有检测到额外限制。'));
+ const limits=[];
+ if(templates)limits.push(templates+' 条 EJS 模板世界书仅保留原文');
+ const missing=report.scriptRisks?.unsupported?.calls;
+ if(missing)limits.push('依赖 '+Object.keys(missing).join('、')+' 的功能可能用不了');
+ if(report.unsupported?.length)limits.push('具体限制见下方技术明细');
+ wsEl(body,'p','暂时不生效的：'+(limits.join('；')||(scripts.length||hasFrontend?'脚本需要授权后才能运行':'未发现不兼容的功能'))+'。');
  wsEl(body,'p','需要你做的：下一步，'+(scripts.length||hasFrontend?'点击“一键准备好这张卡”，核对脚本和信任模式授权。':'可直接开始对话；兼容设置可按需调整。'));
  if(typeof mvuAuxRecommendationV028==='function'&&mvuAuxRecommendationV028(c))wsEl(body,'p','建议：变量由辅助模型更新（每轮额外请求，需确认）。可在“一键准备好这张卡”中选择开启。','help');
  const large=scripts.map(s=>({name:s.name||s.id,bytes:new TextEncoder().encode(s.code||s.content||'').length})).filter(s=>s.bytes>1048576);
@@ -287,7 +372,7 @@ renderChat=function(){const value=uiPreviousRenderChatV028.apply(this,arguments)
 const uiPreviousRenderSettingsV028=renderSettings;
 renderSettings=function(){const value=uiPreviousRenderSettingsV028.apply(this,arguments);settingsLayoutV028();return value;};
 const uiPreviousPersonaV028=renderPersona;
-renderPersona=function(){const value=uiPreviousPersonaV028.apply(this,arguments);if(!UI_FEATURES_V028.F)return value;personaAvatarEditorV028($('chatPersonaFields'),true);for(const node of document.querySelectorAll?.('[data-persona-avatar-v028]')||[])node.updateAvatarV028?.();return value;};
+renderPersona=function(){const value=uiPreviousPersonaV028.apply(this,arguments);if(!UI_FEATURES_V028.F)return value;personaAvatarEditorV028($('chatPersonaFields'),true);$('chatPersonaFields').querySelector('[data-persona-avatar-v028]')?.updateAvatarV028();return value;};
 
 if(document.body?.dataset)document.body.dataset.uiV028=Object.keys(UI_FEATURES_V028).filter(key=>UI_FEATURES_V028[key]).join(' ');
 

@@ -130,8 +130,8 @@ globalThis.MizukiWorld = (()=>{
 const World=globalThis.MizukiWorld;
 const worldKey='mizuki_world';
 async function worldRequest(messages,parentSignal,onUsage){
- const s=state.settings,follow=s.worldProvider==='follow',p=clone(follow?profile():s.profiles[s.worldProvider]||profile());
- p.model=follow?(s.trackerModel?.trim()||auxModelFor(p)):(s.worldModel?.trim()||p.model);
+ const s=state.settings,follow=s.worldProvider==='follow',p=follow?trackerProfile():clone(s.profiles[s.worldProvider]||profile());
+ if(!follow)p.model=s.worldModel?.trim()||p.model;
  const key=keyFor(p)||(p.rememberKey?await db.getSecret(secretId(p)):'');
  const controller=new AbortController(),abort=()=>controller.abort();
  if(parentSignal?.aborted)abort();else parentSignal?.addEventListener('abort',abort,{once:true});

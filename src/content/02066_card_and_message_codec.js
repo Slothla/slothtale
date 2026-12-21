@@ -63,14 +63,26 @@
     return out;
   }
   function stripHidden(raw){return splitHidden(raw).filter(part=>!part.hidden).map(part=>part.text).join('');}
-  const MAX_FILE_BYTES=20*1024*1024,MAX_JSON_BYTES=4*1024*1024;
   const PNG_SIGNATURE=[137,80,78,71,13,10,26,10];
   class ContentError extends Error{constructor(message){super(message);this.name='ContentError';}}
-  function validateCard(card){
+  function validateCard(card,report){
     if(!card||typeof card!=='object'||Array.isArray(card)||card.spec!=='chara_card_v2'||typeof card.spec_version!=='string'||!/^2\.\d+$/.test(card.spec_version))throw new ContentError('这不是 Character Card V2 角色卡。请从原平台导出 V2 JSON 或 V2 PNG。');
     if(!card.data||typeof card.data!=='object'||Array.isArray(card.data)||typeof card.data.name!=='string'||!card.data.name.trim())throw new ContentError('角色卡缺少有效的角色名（data.name），请检查原文件。');
-    for(const key of ['description','personality','scenario','first_mes','mes_example','creator_notes','system_prompt','post_history_instructions','creator','character_version'])if(key in card.data&&typeof card.data[key]!=='string')throw new ContentError('角色卡字段 '+key+' 应是文字，请在原平台重新导出。');
-    for(const key of ['alternate_greetings','tags'])if(key in card.data&&(!Array.isArray(card.data[key])||card.data[key].some(v=>typeof v!=='string')))throw new ContentError('角色卡字段 '+key+' 应是文字列表，请在原平台重新导出。');
+    const data=card.data;
+    function normalize(key,value){
+      (report.normalized??=[]).push(key+'：'+data[key]+' → '+JSON.stringify(value));
+      data[key]=value;
+    }
+    for(const key of ['description','personality','scenario','first_mes','mes_example','creator_notes','system_prompt','post_history_instructions','creator','character_version']){
+      if(report&&data[key]===null)normalize(key,'');
+      if(report&&key==='character_version'&&typeof data[key]==='number')normalize(key,String(data[key]));
+      if(key in data&&typeof data[key]!=='string')throw new ContentError('角色卡字段 '+key+' 应是文字，请在原平台重新导出。');
+    }
+    for(const key of ['alternate_greetings','tags']){
+      if(report&&data[key]===null)normalize(key,[]);
+      if(key in data&&(!Array.isArray(data[key])||data[key].some(v=>typeof v!=='string')))throw new ContentError('角色卡字段 '+key+' 应是文字列表，请在原平台重新导出。');
+    }
+    if(report&&data.extensions===null)normalize('extensions',{});
     if('extensions' in card.data&&(!card.data.extensions||typeof card.data.extensions!=='object'||Array.isArray(card.data.extensions)))throw new ContentError('角色卡 extensions 格式不正确，请在原平台重新导出。');
     return card; // Preserve unknown fields and all supplied strings; do not normalize author text.
   }
@@ -83,7 +95,6 @@
   // V3/CHARX are converted to the existing V2 runtime shape. Never execute embedded scripts.
   const cardV2KeysV024=new Set(['name','description','personality','scenario','first_mes','mes_example','creator_notes','system_prompt','post_history_instructions','alternate_greetings','tags','creator','character_version','extensions','character_book']);
   function readCardObjectV024(bytes){
-    if(bytes.byteLength>MAX_JSON_BYTES)throw new ContentError('角色卡文字超过 4 MB，请先精简后再导入。');
     try{return JSON.parse(new TextDecoder('utf-8',{fatal:true}).decode(bytes).replace(/^\uFEFF/,''));}
     catch(_){throw new ContentError('角色卡 JSON 格式或 UTF-8 编码损坏。');}
   }
@@ -103,10 +114,18 @@
       cardV2={spec:'chara_card_v2',spec_version:'2.0',data};
     }else if(!Object.hasOwn(raw,'spec')&&typeof raw.name==='string'&&raw.name.trim()){
       format='V1';source=raw;const data={};
-      for(const [key,value] of Object.entries(source))if(cardV2KeysV024.has(key))data[key]=value;else report.unimported.push(key);
+      const mapComment=typeof source.creatorcomment==='string'&&source.creator_notes==null;
+      for(const [key,value] of Object.entries(source)){
+        if(cardV2KeysV024.has(key))data[key]=value;
+        else if(key!=='creatorcomment'||!mapComment)report.unimported.push(key);
+      }
+      if(mapComment){
+        data.creator_notes=source.creatorcomment;
+        report.mapped.push('creatorcomment → creator_notes');
+      }
       cardV2={spec:'chara_card_v2',spec_version:'2.0',data};
     }
-    validateCard(cardV2);report.format=format;
+    validateCard(cardV2,report);report.format=format;
     const ext=source?.extensions;
     if(ext&&typeof ext==='object'){
       if(Object.hasOwn(ext,'regex_scripts'))report.unsupported.push('extensions.regex_scripts：正则脚本');
@@ -125,9 +144,16 @@
     if(typeof DecompressionStream!=='function')throw new ContentError('当前浏览器不支持压缩 PNG 元数据，请升级浏览器。');
     const reader=new Blob([bytes]).stream().pipeThrough(new DecompressionStream('deflate')).getReader();
     const chunks=[];let total=0;
-    try{for(;;){const {done,value}=await reader.read();if(done)break;total+=value.length;if(total>Math.ceil(MAX_JSON_BYTES/3)*4+1024)throw new ContentError('PNG 角色文字解压后超过上限。');chunks.push(value);}}
+    try{for(;;){const {done,value}=await reader.read();if(done)break;total+=value.length;chunks.push(value);}}
     finally{await reader.cancel().catch(()=>{});}
     const out=new Uint8Array(total);let at=0;for(const c of chunks){out.set(c,at);at+=c.length;}return out;
+  }
+  function decodeBase64(text){
+    let binary;
+    try{binary=atob(text);}catch{throw new ContentError('PNG 内的编码无效。');}
+    const bytes=new Uint8Array(binary.length);
+    for(let i=0;i<binary.length;i++)bytes[i]=binary.charCodeAt(i);
+    return bytes;
   }
   async function pngCardV024(bytes){
     if(bytes.length<8||PNG_SIGNATURE.some((v,i)=>bytes[i]!==v))throw new ContentError('这个文件不是真正的 PNG。');
@@ -136,7 +162,7 @@
     while(pos<bytes.length){
       if(bytes.length-pos<12)throw new ContentError('PNG 数据块不完整。');
       const len=view.getUint32(pos),end=pos+12+len,type=latin(bytes.subarray(pos+4,pos+8));
-      if(len>MAX_FILE_BYTES||end>bytes.length||!/^[a-zA-Z]{4}$/.test(type)||view.getUint32(pos+8+len)!==crc32(bytes,pos+4,pos+8+len))throw new ContentError('PNG 完整性校验失败。');
+      if(end>bytes.length||!/^[a-zA-Z]{4}$/.test(type)||view.getUint32(pos+8+len)!==crc32(bytes,pos+4,pos+8+len))throw new ContentError('PNG 完整性校验失败。');
       const data=bytes.subarray(pos+8,pos+8+len);
       if(!seenIHDR&&type!=='IHDR')throw new ContentError('PNG 缺少开头的图片信息。');
       if(type==='IHDR'){
@@ -149,7 +175,7 @@
       }else if(type==='IEND'){if(len)throw new ContentError('PNG 结束块损坏。');seenIEND=true;pos=end;break;}
       pos=end;
     }
-    if(!seenIHDR||!seenIDAT||!seenIEND||pos!==bytes.length)throw new ContentError('PNG 文件不完整或含有多余数据。');
+    if(!seenIHDR||!seenIDAT||!seenIEND)throw new ContentError('PNG 文件不完整。');
     const chosen=candidates.ccv3.length?candidates.ccv3:candidates.chara;
     if(!chosen.length)throw new ContentError('图片中没有找到角色定义（chara / ccv3）。普通头像不能直接当角色卡。');
     // Legacy V2 path retains identical validation, messages and output for ordinary tEXt V2 cards.
@@ -166,46 +192,73 @@
         const payload=data.subarray(translatedEnd+1);text=new TextDecoder('utf-8',{fatal:true}).decode(flag?await inflatePNGTextV024(payload):payload);
       }
       text=text.replace(/[\t\n\r ]/g,'');
-      if(!text||text.length>Math.ceil(MAX_JSON_BYTES/3)*4||!/^[A-Za-z0-9+/]*={0,2}$/.test(text)||text.length%4===1)throw new ContentError('PNG 内的角色文字编码无效或超过 4 MB。');
+      if(!text||!/^[A-Za-z0-9+/]*={0,2}$/.test(text)||text.length%4===1)throw new ContentError('PNG 内的角色文字编码无效。');
       if(decoded!==null&&decoded!==text)throw new ContentError('PNG 内有互相冲突的角色卡。');decoded=text;
     }
-    const binary=atob(decoded),jsonBytes=Uint8Array.from(binary,ch=>ch.charCodeAt(0)),raw=readCardObjectV024(jsonBytes);
+    const jsonBytes=decodeBase64(decoded),raw=readCardObjectV024(jsonBytes);
     if(candidates.ccv3.length&&raw.spec!=='chara_card_v3')throw new ContentError('ccv3 块不是有效的 V3 角色卡。');
-    return convertCardV024(raw);
+    const result=convertCardV024(raw);result.textBytes=jsonBytes.length;
+    if(pos<bytes.length){
+      (result.report.normalized??=[]).push('已忽略 PNG 的 IEND 后附加的 '+(bytes.length-pos)+' 字节。');
+      result.pngLength=pos;
+    }
+    return result;
+  }
+  // Use fresh canvas pixels so old chara/ccv3 chunks cannot override the edited card.
+  async function exportCardPNG(card,avatar){
+    const encoder=new TextEncoder(),json=encoder.encode(JSON.stringify(card));
+    let local;
+    if(avatar){
+      local=await avatarAssetV024({uri:avatar},null);
+      if(!local)throw new ContentError('请先设置本地头像。');
+    }else{
+      const canvas=document.createElement('canvas');
+      canvas.width=canvas.height=1;
+      local=canvas.toDataURL();
+    }
+    const png=decodeBase64(local.split(',')[1]);
+    const text=encoder.encode('chara\0'+btoa(latin(json)));
+    const chunk=new Uint8Array(text.length+12),view=new DataView(chunk.buffer);
+    view.setUint32(0,text.length);
+    chunk.set(encoder.encode('tEXt'),4);
+    chunk.set(text,8);
+    view.setUint32(8+text.length,crc32(chunk,4,8+text.length));
+    return new Blob([png.subarray(0,-12),chunk,png.subarray(-12)],{type:'image/png'});
   }
   async function avatarAssetV024(asset,zip){
     const uri=asset?.uri;if(typeof uri!=='string')return '';
     let blob;
-    if(/^data:image\/(?:png|jpeg|webp|gif|avif);base64,/i.test(uri)&&uri.length<=MAX_FILE_BYTES*1.4){const split=uri.indexOf(',');blob=new Blob([Uint8Array.from(atob(uri.slice(split+1)),c=>c.charCodeAt(0))],{type:uri.slice(5,uri.indexOf(';'))});}
+    if(/^data:image\/(?:png|jpeg|webp|gif|avif);base64,/i.test(uri)){const split=uri.indexOf(',');blob=new Blob([decodeBase64(uri.slice(split+1))],{type:uri.slice(5,uri.indexOf(';'))});}
     else if(zip&&uri.startsWith('embeded://')){
-      const path=uri.slice(10),data=await zip.bytes(path,MAX_FILE_BYTES);if(!data)return '';
+      const path=uri.slice(10),data=await zip.bytes(path,Infinity);if(!data)return '';
       blob=new Blob([data]);
     }else return '';
     const bitmap=await createImageBitmap(blob);
     try{const canvas=document.createElement('canvas'),scale=Math.min(1,512/Math.max(bitmap.width,bitmap.height));canvas.width=Math.max(1,Math.round(bitmap.width*scale));canvas.height=Math.max(1,Math.round(bitmap.height*scale));canvas.getContext('2d').drawImage(bitmap,0,0,canvas.width,canvas.height);return canvas.toDataURL('image/png');}finally{bitmap.close();}
   }
-  async function importCompatibleCardV024(file,{openZip}={}){
+  async function importCompatibleCardV024(file,{openZip,onTextSize}={}){
     if(!file||typeof file.arrayBuffer!=='function')throw new ContentError('请先选择 JSON、PNG 或 CHARX 文件。');
     let result,avatar='',zip=null;
     if(/\.charx$/i.test(s(file.name))){
       if(file.size>500*1024*1024)throw new ContentError('CHARX 超过 500 MB，请精简后再导入。');
       if(typeof openZip!=='function')throw new ContentError('CHARX 导入需要应用的 ZIP 读取器。');
-      zip=await openZip(file);const bytes=await zip.bytes('card.json',MAX_JSON_BYTES);if(!bytes)throw new ContentError('CHARX 根目录缺少 card.json。');
-      const raw=readCardObjectV024(bytes);if(raw.spec!=='chara_card_v3')throw new ContentError('CHARX 的 card.json 不是 V3 卡。');result=convertCardV024(raw);result.report.format='CHARX';
+      zip=await openZip(file);const bytes=await zip.bytes('card.json',Infinity);if(!bytes)throw new ContentError('CHARX 根目录缺少 card.json。');
+      const raw=readCardObjectV024(bytes);if(raw.spec!=='chara_card_v3')throw new ContentError('CHARX 的 card.json 不是 V3 卡。');result=convertCardV024(raw);result.report.format='CHARX';result.textBytes=bytes.length;
     }else{
-      if(file.size>MAX_FILE_BYTES)throw new ContentError('文件超过 20 MB，请换用较小的 PNG 或 JSON。');
       const bytes=new Uint8Array(await file.arrayBuffer()),isPNG=bytes.length>=8&&PNG_SIGNATURE.every((v,i)=>bytes[i]===v);
       if(!isPNG&&/\.png$/i.test(s(file.name)))throw new ContentError('文件后缀是 PNG，但内容不是 PNG。');
       result=isPNG?await pngCardV024(bytes):convertCardV024(readCardObjectV024(bytes));
-      if(isPNG){avatar='data:image/png;base64,'+btoa(latin(bytes));if(result.report.format==='V3')avatar=await avatarAssetV024({uri:avatar},null);}
+      if(!isPNG)result.textBytes=bytes.length;
+      if(isPNG){avatar='data:image/png;base64,'+btoa(latin(bytes.subarray(0,result.pngLength)));if(result.report.format==='V3')avatar=await avatarAssetV024({uri:avatar},null);}
     }
+    onTextSize?.(result.textBytes);
     const {cardV2,report,assets}=result;
     const icons=assets.filter(a=>a?.type==='icon'),chosen=icons.find(a=>a.name==='main')||icons[0];let used='';
     if(chosen&&chosen.uri!=='ccdefault:')try{const icon=await avatarAssetV024(chosen,zip);if(icon){avatar=icon;used=chosen.uri;report.mapped.push('assets：头像');}else report.unimported.push('assets：头像资源不可用（不自动下载外部网址）');}catch(_){report.unimported.push('assets：头像无法读取');}
     if(zip)report.resources=zip.names.filter(name=>name!=='card.json'&&!name.endsWith('/')&&'embeded://'+name!==used);
     for(const asset of assets)if(asset?.uri!==used&&!(asset===chosen&&asset.uri==='ccdefault:'&&avatar))report.resources.push(String(asset?.type||'asset')+' · '+String(asset?.name||'未命名'));
     report.resources=[...new Set(report.resources)];
-    return {cardV2,avatar,name:cardV2.data.name,intro:s(cardV2.data.creator_notes),...(report.format!=='V2'||report.unsupported.length||report.unimported.length||report.resources.length?{report}:{})};
+    return {cardV2,avatar,name:cardV2.data.name,intro:s(cardV2.data.creator_notes),...(report.format!=='V2'||report.normalized||report.unsupported.length||report.unimported.length||report.resources.length||cardV2.data.extensions?.mizuki_smallpack_v06?.generationParams?{report}:{})};
   }
 
   async function importCardFile(file,options){return importCompatibleCardV024(file,options);}
@@ -231,6 +284,6 @@
     }
     return {text:blocks.join('\n\n'),selectedIds,omittedIds,charCount};
   }
-  root.MizukiContent=Object.freeze({splitHidden,stripHidden,importCardFile,matchLore,validateCard,ContentError,MAX_FILE_BYTES,MAX_JSON_BYTES});
+  root.MizukiContent=Object.freeze({splitHidden,stripHidden,importCardFile,exportCardPNG,matchLore,validateCard,ContentError});
 })(typeof window!=='undefined'?window:globalThis);
 

@@ -29,7 +29,7 @@ async function showCloudCard(row,own,render){
  dialog.showModal();
 }
 async function renderCloudCards(container,own,search=false){
- const rows=((await syncAdapterV030().list('cards')).rows).filter(row=>!row.deleted&&!isPrivateAppearanceIdV027(row.id));
+ const rows=((await syncAdapterV030().list('cards')).rows).filter(row=>!row.deleted&&!isPrivateAppearanceIdV027(row.id)&&!row.id.startsWith('mz_personas_v1_'));
  container.replaceChildren();
  wsEl(container,'h3','我的云端卡');
  const searchHost=wsEl(container,'div'),grid=wsEl(container,'div',null,'ws-role-grid');

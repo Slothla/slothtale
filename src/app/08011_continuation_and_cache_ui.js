@@ -1,5 +1,5 @@
 const AUTO_PLAYER_TEXT='（玩家没有发言）';
-const AUTO_PLAYER_PROMPT='（玩家这一轮没有发言。请让场景自然地往下发展一小步：角色可以继续当前的动作、说话、观察或推进事件，但不要替玩家说话、行动或做决定，也不要跳过大段时间。）';
+function autoPlayerPrompt(chat){return '（玩家这一轮没有发言。请让场景自然地往下发展一小步：角色可以继续当前的动作、说话、观察或推进事件，但'+agencyClause(chat,'不要替玩家说话、行动或做决定，也')+'不要跳过大段时间。）';}
 const AUTO_SEND_HELP='玩家不发言，让剧情继续';
 
 function autoUser(message){return message?.role==='user'&&message.auto===true}
@@ -112,7 +112,7 @@ function recordTrackerUsage(message,round){
 function providerName(provider){return provider==='wavespeed'?'WaveSpeed':API.profiles[provider]?.name||'服务商未知'}
 function usageCost(records){
  const reported=records.filter(r=>Number.isFinite(r.cost)&&r.cost>=0);
- if(!reported.length)return '';
+ if(!reported.length)return records.some(r=>API.officialIds.includes(r.provider))?'费用未知':'';
  const total=reported.reduce((sum,r)=>sum+r.cost,0);
  return Number.isFinite(total)?(reported.length<records.length?'已知费用 ':'费用 ')+'US$'+total.toFixed(6):'';
 }

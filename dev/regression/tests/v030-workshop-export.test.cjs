@@ -185,3 +185,13 @@ test('R1 L25 computed Start matches the placeholder, empty bands block and L26 i
  assert.equal(out.actions.find(a=>a.source==='score').start,JSON.parse(out.files.find(f=>f.name.startsWith('07')).text).fields[1].initial);
  assert.ok(out.actions.some(a=>a.field==='score'&&a.conflict));rows[1].derived.bands=[];assert.ok(exp.plan(make(),opts).blocked);
 });
+
+test('large CCv2 export allowed, personal upload and explicit destination limits retained',()=>{
+ const {model,exp}=host(),description='x'.repeat(4194304);
+ const m=model.fromRole({cardV2:{data:{name:'合成 Lina',description}}});
+ const p=exp.plan(m,{target:'ccv2'});
+ assert.equal(exp.render(p,m,{confirm:p.hash}).card.data.description,description);
+ assert.ok(exp.plan(m,{target:'ccv2',capabilities:{maxBytes:4194304}}).blocked);
+ const personal=exp.plan(m,{target:'personal'});
+ assert.ok(personal.blocked&&personal.losses.some(l=>l.id==='L22'&&l.message.includes('上传到小站的上限（4 MiB）')));
+});

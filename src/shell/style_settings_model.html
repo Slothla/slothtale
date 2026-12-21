@@ -1,0 +1,8 @@
+<style>
+label:has(>input[type=checkbox]){max-width:fit-content}
+/* 标题和说明各自按文字宽度响应点击，避免长说明撑大标题热区。 */
+.check-with-help{pointer-events:none}
+.check-with-help>input,.check-with-help>span>*{pointer-events:auto}
+.check-with-help>span>*{display:block;width:fit-content}
+#customConnection[hidden] ~ .custom-model-fields{display:none}
+</style>

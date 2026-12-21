@@ -84,7 +84,7 @@ function scriptSharedLayoutV028(){
   const top=Math.max(rect.top,scroll?.top||0,0),bottom=Math.min(rect.bottom,scroll?.bottom||innerHeight,innerHeight),left=Math.max(0,rect.left),right=Math.min(innerWidth,rect.right);
   const visible=right>left&&bottom>top&&!anchor.closest('details:not([open])');dock.hidden=!visible;if(!visible)return;
   dock.style.left=rect.left+'px';dock.style.top=rect.top+'px';dock.style.width=Math.max(1,rect.width)+'px';dock.style.height=rect.height+'px';
-  dock.style.clipPath=`inset(${Math.max(0,top-rect.top)}px ${Math.max(0,rect.right-right)}px ${Math.max(0,rect.bottom-bottom)}px ${Math.max(0,left-rect.left)}px)`;
+  dock.style.clipPath=`inset(${Math.max(0,top-rect.top)}px 0 ${Math.max(0,rect.bottom-bottom)}px)`;
  });
 }
 function scriptSharedDockV028(){

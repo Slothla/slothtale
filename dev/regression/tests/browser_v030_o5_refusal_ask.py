@@ -165,7 +165,7 @@ async def main():
 
             # Settings page: wording, three radios, and saving through the real controls.
             await act(page, 'go', 'settings')
-            await page.select_option('#advancedGroup', 'context')
+            await page.click('#advancedMenu [value=context]')
             field = page.locator('#refusalRetryField')
             await field.scroll_into_view_if_needed()
             await expect(field).to_be_visible()
