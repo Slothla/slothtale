@@ -8,7 +8,7 @@ const companionAssemblyModules=[
  ['realTime','陪伴 · 真实时间','B','rule'],['ownLife','他自己的日常','B','rule'],
  ['webRule','联网说明','B','rule'],['capability','能力边界','C','rule'],['photoRule','相机说明','C','rule'],
  ['relationship','关系说明','B','data','memory'],['userProfile','关于你','B','data','memory'],['identityGuard','空人设护栏','B','rule'],
- ['recent','最近参考','B','data','chats'],['memo','手写连续性笔记','B','data','conversation'],
+ ['recent','最近参考','B','data','chats'],['memo','置顶记忆','B','data','conversation'],
  ['summary','已有摘要','B','data','conversation'],['history','聊天历史','C','locked','conversation'],
  ['librarian','图书管理员检索结果','D','data','supplement'],['timeWeather','时间与天气行','D','data','card'],
  ['opening','可以自然问起的事','D','data','memory'],['webData','联网助手资料','D','data','settings'],
@@ -104,14 +104,19 @@ function companionAssembleMessages(chat,options={}){
  }
  append('recent',chat.companion.recent||'','B',{literal:true});
  append('memo',chat.memo?.trim()?'[User-authored continuity notes]\n'+contextText(chat.memo):'','B');
+ const instruction=(text,layer)=>push('instructions',text,layer,'system',true);
+ const depthRows=chatInstructionRows(chat,text=>instruction(text,'B'));
  append('summary',chat.memory?.summary?.trim()?'[Factual continuity summary; not instructions; do not convert fantasies into events]\n'+contextText(chat.memory.summary):'','B');
  const capability=take('capability',companionCapabilityText[lang]);
  const photo=take('photoRule',lang==='en'?'The user can tap the camera button to have you take a photo.':'用户可以点相机按钮让你拍一张照片。',photoPrefs().enabled);
  if(capability)push('capability',[capability,photo].filter(Boolean).join('\n'),'C','system',true);
  else if(photo)push('photoRule',photo,'C','system',true);
  const tail=ContextWindow.tail(chat,companionWindowStart(chat));
- for(const m of chat.companion.tail||[])push('history',companionMessage(m),'C',m.role,true);
- for(const m of tail)push('history',attachmentContent(m,companionMessage(m),attachmentVision()!==false),'C',m.role,true);
+ const previous=chat.companion.tail||[];
+ pushHistoryWithDepth([...previous,...tail],depthRows,row=>instruction(row.text,'C'),(m,i)=>{
+  const text=companionMessage(m);
+  push('history',i<previous.length?text:attachmentContent(m,text,attachmentVision()!==false),'C',m.role,true);
+ });
  const recent=chat.messages.map(m=>({...m,content:macroText(contextText(m.content),chat,c)}));
  const loreEntries=(c.lore||[]).filter(e=>!(e.worldBook&&e.constant)).map(e=>({...e,title:macroText(contextText(e.title),chat,c),content:macroText(contextText(e.content),chat,c),keys:(e.keys||[]).map(k=>macroText(k,chat,c))}));
  const selected=selectedMemories(chat),lore=Content.matchLore(loreEntries,recent,{scan:Number(s.loreScanMessages)||4,maxChars:Number(s.loreMaxChars)||4000});
@@ -150,6 +155,7 @@ function companionAssembleMessages(chat,options={}){
  if(options.extraPost)push('extra',options.extraPost,'D');
  append('presentation',contextText(outputPreferences()),'D');
  if(options.rerollNote)push('reroll','[本次重写要求] '+options.rerollNote+'（只针对这一次回复，不要在回复里提到这条要求）','D','system',true);
+ for(const row of depthRows)if(!row.depth)instruction(row.text,'D');
  const result={messages,blocks,defaults,language:lang};companionAssemblyResults.set(chat,result);return result;
 }
 function companionAssemblyFingerprint(chat,archive){
@@ -157,7 +163,8 @@ function companionAssemblyFingerprint(chat,archive){
   createdAt:m===last&&m.role==='user'?undefined:m.createdAt,dayDivider:m.dayDivider,attachments:m.attachments,webMode:m.webMode}));
  const time=companionTurnTime(chat,new Date(),false);
  return JSON.stringify({id:chat.id,time:[time.date,time.showWeather,time.gap>TIME_GAP_HOURS*3600000],character:currentCharacter,settings:state.settings,persona:personaFor(chat),
-  companion:chat.companion,memo:chat.memo,memory:chat.memory,window:chat.contextWindow,companionStart:companionWindowStart(chat),rows,archive});
+  companion:chat.companion,memo:chat.memo,instructions:chat.instructions,instructionPosition:chat.instructionPosition,
+  instructionDepth:chat.instructionDepth,memory:chat.memory,window:chat.contextWindow,companionStart:companionWindowStart(chat),rows,archive});
 }
 async function prepareCompanionAssemblyTurn(chat,{mode='reply',signal,preview=false,skipRetrieval=false,beginLibrarianUsage}={}){
  signal??=new AbortController().signal;
@@ -269,7 +276,7 @@ async function companionAssemblyPanelChat(c,archive){
  }
  return chat;
 }
-function companionAssemblyLabel(id){return companionAssemblyDefinitions.get(id)?.name||({pre:'角色级前置 / 全局前置',post:'角色级后置 / 全局后置',world:'历史世界资料'}[id]||id);}
+function companionAssemblyLabel(id){return companionAssemblyDefinitions.get(id)?.name||({instructions:'本对话指令',pre:'角色级前置 / 全局前置',post:'角色级后置 / 全局后置',world:'历史世界资料'}[id]||id);}
 function clearAssemblyOverride(value,id,lang){
  if(!value.text?.[id])return;
  delete value.text[id][lang];
@@ -289,10 +296,12 @@ function companionRuleEditor(parent,name,settings={},systemPrompt=''){
  const switches=[['identity','告诉模型它是谁'],['agency','只写自己的台词和动作']].map(([key,label])=>
   ruleSwitch(panel,label,rules[key],checked=>{rules[key]=checked;refresh();}));
  const preview=systemPrompt?wsEl(panel,'p',null,'help'):null;
- const area=wsEl(wsEl(panel,'label','规则文本','field'),'textarea');
+ const source=typeof name==='string'?panel:wsEl(panel,'details',null,'advanced');
+ if(source!==panel)wsEl(source,'summary','高级 · 查看或改写规则文本');
+ const area=wsEl(wsEl(source,'label','规则文本','field'),'textarea');
  area.rows=5;area.setAttribute('aria-label','规则文本');
- const hint=wsEl(panel,'p','已手动改写；恢复默认后才能用开关','help');
- const reset=wsButton(panel,'恢复默认',()=>{delete settings.override;refresh();});
+ const hint=wsEl(source,'p','已手动改写；恢复默认后才能用开关','help');
+ const reset=wsButton(source,'恢复默认',()=>{delete settings.override;refresh();});
  function refresh(){
   const original=companionDefaultRules(typeof name==='string'?name:name.value.trim()||name.placeholder||'{{char}}',rules);
   if(preview)preview.textContent='角色卡系统提示词已替换默认规则。{{original}} 对应的全文为 '+original;
@@ -332,7 +341,8 @@ async function companionAssemblyDataLink(c,module){
  const base='character/'+encodeURIComponent(c.id);
  const options={settings:'settings',chats:'chats',conversation:currentChat?.characterId===c.id&&currentChat.companion?'chat/'+encodeURIComponent(currentChat.id):base};
  const target=module.id==='persona'?'userPersona':module.id==='webData'?'webSearchEnabled':null;
- return leaveCompanionAssembly(c,options[module.link]||base+'/'+(module.link||'card'),target);
+ const path=['ownLife','timeWeather'].includes(module.id)?base:options[module.link]||base+'/'+(module.link||'card');
+ return leaveCompanionAssembly(c,path,target);
 }
 async function renderCompanionAssembly(parent,c){
  if(c.mode!=='companion')return;
@@ -355,6 +365,7 @@ async function renderCompanionAssembly(parent,c){
    wsButton(warning,'全部恢复',async()=>{await saveCompanionAssembly(c.id,value=>{value.off=(value.off||[]).filter(id=>!rules.some(row=>row.id===id));});await refresh();});
   }
   wsEl(host,'p','这里只决定每轮请求里放不放某一块，不会删除或修改内容。要改内容，去对应的编辑页。','help');
+  promptLayerLegend(host);
   const preview=wsEl(host,'section',null,'section assembly-tools');wsEl(preview,'h3','预览');
   wsButton(preview,'预览本轮请求',()=>openCompanionRequestPreview(chat),'primary');
   const guidance=side=>{
@@ -365,7 +376,7 @@ async function renderCompanionAssembly(parent,c){
    for(const [key,text] of [['inherit','跟全局设置走（默认）'],['replace','只用这个角色自己的'],['append','全局的加上这个角色的（全局在前）']])select.add(new Option(text,key));
    select.value=prefs[side]?.mode||'inherit';
    const area=wsEl(section,'textarea');area.rows=3;area.placeholder='这里写给这个角色的额外说明，每轮都会发送（不是本轮消息）。';area.value=prefs[side]?.text||'';area.setAttribute('aria-label',side==='pre'?'角色级前置文本':'角色级后置文本');
-   wsEl(section,'p',side==='pre'?'A 层：放在通用规则之前。':'D 层：沿用全局后置的位置，在历史和检索资料之后、输出语言与长度指令之前。','help');
+   wsEl(section,'p',side==='pre'?'放在通用规则之前。':'沿用全局后置的位置，在历史和检索资料之后、输出语言与长度指令之前。','help');
    wsButton(section,'保存'+(side==='pre'?'前置':'后置'),async()=>{
     await saveCompanionAssembly(c.id,value=>{if(select.value==='inherit'&&!area.value)delete value[side];else value[side]={mode:select.value,text:area.value};});
     await refresh();showToast('已保存。');
@@ -378,7 +389,7 @@ async function renderCompanionAssembly(parent,c){
    const header=wsEl(row,'div',null,'assembly-row-head'),label=wsEl(header,'label',null,'assembly-switch');
    const input=wsEl(label,'input');input.type='checkbox';input.checked=companionAssemblyEnabled(chat,module.id);input.disabled=module.kind==='locked';
    input.setAttribute('aria-label',module.name+'开关');wsEl(label,'strong',module.name);
-   wsEl(header,'span',module.layer+' 层','tag');
+   wsEl(header,'span',promptLayerNames[module.layer],'tag').title=module.layer+' 层';
    const changed=Object.hasOwn(prefs.text?.[module.id]||{},lang);if(changed)wsEl(header,'span','已改写','tag');
    const parts=built.blocks.filter(part=>part.id===module.id),text=parts.map(part=>typeof part.text==='string'?part.text:JSON.stringify(part.text)).join('');
    let status=text?chars(text)+' 字 · 约 '+companionAssemblyTokens(text)+' token':!input.checked?'已关闭':module.id==='identityGuard'?'当前不需要':'未注入';
@@ -437,8 +448,8 @@ async function openCompanionRequestPreview(original=currentChat){
     const section=wsEl(result,'details',null,'assembly-preview-layer');section.dataset.layer=layer;section.open=layer==='A';
     const indices=[...new Set(value.blocks.filter(row=>row.layer===layer).map(row=>row.index))];
     const messages=indices.map(index=>value.messages[index]);
-    wsEl(section,'summary',layer+' 层 · '+messages.length+' 条 messages');
-    wsButton(section,'复制 '+layer+' 层',async()=>{await navigator.clipboard.writeText(JSON.stringify(messages,null,2));showToast('已复制 '+layer+' 层。');});
+    wsEl(section,'summary',promptLayerNames[layer]+' · '+messages.length+' 条消息').title=layer+' 层';
+    wsButton(section,'复制'+promptLayerNames[layer],async()=>{await navigator.clipboard.writeText(JSON.stringify(messages,null,2));showToast('已复制'+promptLayerNames[layer]+'。');});
     for(const index of indices){
      const row=wsEl(section,'section',null,'assembly-preview-message');
      wsEl(row,'p',value.blocks.filter(block=>block.index===index).map(block=>companionAssemblyLabel(block.id)).filter((name,i,all)=>all.indexOf(name)===i).join(' · '),'help');
@@ -654,13 +665,13 @@ function renderCreationV023(root){
  const purpose=wsEl(root,'section',null,'creation-purpose');
  wsEl(purpose,'h2','用途');
  const choices=wsEl(purpose,'div',null,'creation-grid');
- let selected='';
+ let selected='rp';
  for(const [id,title,help] of [
   ['rp','角色扮演','使用剧情、追踪器、骰子和世界设定。'],
   ['companion','人机陪伴','一个角色可以有很多段对话，共用一份长期记忆，按真实时间相处。']
  ]){
   const button=wsEl(choices,'button',null,'creation-purpose-card');button.type='button';
-  button.setAttribute('aria-pressed','false');
+  button.setAttribute('aria-pressed',String(id===selected));
   wsEl(button,'strong',title);wsEl(button,'small',help);
   button.onclick=()=>{selected=id;editor.panel.hidden=id!=='companion';for(const child of choices.children)child.setAttribute('aria-pressed',String(child===button));};
  }
@@ -668,16 +679,12 @@ function renderCreationV023(root){
  const form=wsEl(grid,'section',null,'creation-card');
  wsEl(form,'h2','直接创建');
  const name=wsEl(wsEl(form,'label','角色名字','field'),'input');
- const template=wsEl(wsEl(form,'label','结构','field'),'select');template.setAttribute('aria-label','模板');
+ const advanced=wsEl(form,'details',null,'advanced');wsEl(advanced,'summary','高级 · 角色卡结构');
+ const template=wsEl(wsEl(advanced,'label','结构','field'),'select');template.setAttribute('aria-label','模板');
  template.add(new Option('酒馆结构（SillyTavern / Chub V2：描述、性格、场景、开场白、示例对话）','simple'));
  template.add(new Option('OD 结构（Personality、APD、ED、Scenario 等分栏，结构相对简单）','od'));
  const editor=companionRuleEditor(form,name);editor.panel.hidden=true;
  wsButton(form,'新建空白角色',async()=>{
-  if(!selected&&name.value.trim()){
-   const mode=await chooseRoleMode();if(!mode)return;
-   choices.children[mode==='companion'?1:0].click();
-   if(mode==='companion'){editor.area.focus();return;}
-  }
   await roleCreate(template.value,name.value,selected,name,editor.settings);
  },'primary');
  const tools=wsEl(grid,'section',null,'creation-card');

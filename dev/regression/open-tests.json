@@ -945,6 +945,29 @@
       "reason": "使用当前构建、公开片段或独立测试模块"
     },
     {
+      "suite": "v030-o6-prerelease.test.cjs",
+      "file": "dev/regression/tests/v030-o6-prerelease.test.cjs",
+      "kind": "node",
+      "scope": "open",
+      "profiles": [
+        "public",
+        "local"
+      ],
+      "inputs": [
+        "dev/regression/tests/app-harness.cjs",
+        "dev/regression/测试卡/Lina_cases/lina-dice-v2.json",
+        "dev/regression/测试卡/Lina_Hart/01_APD.txt",
+        "dev/regression/测试卡/Lina_Hart/02_ED.txt",
+        "dev/regression/测试卡/Lina_Hart/03_Scenario.txt",
+        "dev/regression/测试卡/Lina_Hart/04_Intro.txt",
+        "dev/regression/测试卡/Lina_Hart/05_Greeting.txt",
+        "dev/regression/测试卡/Lina_Hart/05_Greeting_zh.txt",
+        "dev/regression/测试卡/Lina_Hart/06_Notes.txt",
+        "dev/regression/测试卡/Lina_Hart/07_Tracker.json"
+      ],
+      "reason": "O6：首发前小修的 Node 用例；当前构建、Lina 合成卡和内置公开示范卡"
+    },
+    {
       "suite": "v030-o8-reply-hints.test.cjs",
       "file": "dev/regression/tests/v030-o8-reply-hints.test.cjs",
       "kind": "node",
@@ -1014,6 +1037,56 @@
         "src/ui/19405_appearance_guard.js"
       ],
       "reason": "使用当前构建、公开片段或独立测试模块"
+    },
+    {
+      "suite": "v030-workshop-audit.test.cjs",
+      "file": "dev/regression/tests/v030-workshop-audit.test.cjs",
+      "kind": "node",
+      "scope": "open",
+      "profiles": [
+        "public",
+        "local"
+      ],
+      "inputs": [
+        "dev/regression/测试卡/workshop_synthetic/合成Lina_W3_创作夹具.json",
+        "src/core/role_fields.js",
+        "src/workshop/audit.js",
+        "src/workshop/creation.js",
+        "src/workshop/export_ccv2.js",
+        "src/workshop/export_od.js",
+        "src/workshop/export_plan.js",
+        "src/workshop/fields_facade.js",
+        "src/workshop/model.js",
+        "src/workshop/model_gateway.js",
+        "src/workshop/project.js",
+        "src/workshop/scb_templates.js"
+      ],
+      "reason": "W3 创作与审计：注入假传输层、合成 Lina 夹具、公开片段"
+    },
+    {
+      "suite": "v030-workshop-creation.test.cjs",
+      "file": "dev/regression/tests/v030-workshop-creation.test.cjs",
+      "kind": "node",
+      "scope": "open",
+      "profiles": [
+        "public",
+        "local"
+      ],
+      "inputs": [
+        "dev/regression/测试卡/workshop_synthetic/合成Lina_W3_创作夹具.json",
+        "src/core/role_fields.js",
+        "src/workshop/audit.js",
+        "src/workshop/creation.js",
+        "src/workshop/export_ccv2.js",
+        "src/workshop/export_od.js",
+        "src/workshop/export_plan.js",
+        "src/workshop/fields_facade.js",
+        "src/workshop/model.js",
+        "src/workshop/model_gateway.js",
+        "src/workshop/project.js",
+        "src/workshop/scb_templates.js"
+      ],
+      "reason": "W3 创作与审计：注入假传输层、合成 Lina 夹具、公开片段"
     },
     {
       "suite": "v030-workshop-export.test.cjs",
@@ -1758,6 +1831,8 @@
       "inputs": [
         "dev/regression/tests/browser_common.py",
         "dev/regression/tests/browser_mobile_card_frame.py",
+        "dev/regression/fixtures/lina-opening-menu.json",
+        "plugins-v026/",
         "dev/regression/tests/browser_mock.py",
         "dev/regression/tests/browser_v016.py",
         "dev/regression/tests/browser_v025_cache.py",

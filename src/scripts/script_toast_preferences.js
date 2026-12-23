@@ -2,8 +2,8 @@
 const scriptToastChatsV030=new Map();
 function scriptHostToastV030(record,value){
  const raw=String(value||'');
- const prefix=/^\x1ftoast:(info|success|warning|error)\x1f/.exec(raw);
- const level=prefix?.[1]||'info',text=raw.slice(prefix?.[0].length||0,1000);
+ const prefix=/^\x1ftoast:(info|success|warning|error|dialog)\x1f/.exec(raw);
+ const dialog=prefix?.[1]==='dialog',level=dialog?'info':prefix?.[1]||'info',text=raw.slice(prefix?.[0].length||0,1000);
  const messageId=record.messageId||currentChat?.messages.at(-1)?.id,chatId=currentChat?.id;
  if(chatId&&messageId&&text){
   const messages=scriptToastChatsV030.get(chatId)||new Map(),rows=messages.get(messageId)||[];
@@ -13,7 +13,7 @@ function scriptHostToastV030(record,value){
   scriptToastChatsV030.delete(chatId);scriptToastChatsV030.set(chatId,messages);
   if(scriptToastChatsV030.size>32)scriptToastChatsV030.delete(scriptToastChatsV030.keys().next().value);
  }
- if(level==='error'||currentCharacter?.scriptToastModeV030==='popup')showToast(text.slice(0,500),level==='error');
+ if(dialog||level==='error'||currentCharacter?.scriptToastModeV030==='popup')showToast(text.slice(0,500),level==='error');
  return {ok:true};
 }
 const scriptToastBeforeDetailsV030=scriptDetailsBodyV026;

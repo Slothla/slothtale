@@ -78,7 +78,9 @@ const WorkshopCCv2=(()=>{
       if(path[0]!=='workshop')put(role,path,v);
       else if(v!=='' && v!=null)put(role,path,v);
     }
-    for(const p of m.omissions)loss(/sources|mapping|notes/.test(p.join('.'))?'L28':/tracker.*(?:revision|snapshot)/i.test(p.join('.'))?'L07':'L23','F12',p.join('.'),'原始字段未进入卡');
+    const keptUnknown=m.authoring[JSON.stringify(['workshop','authoring','targetHints'])]?.value?.unknownPublic;
+    const publicExt=fields.stable([...extPath,'slothtale_workshop_v1']);
+    for(const p of m.omissions)if(!(keptUnknown&&fields.stable(p)===publicExt))loss(/sources|mapping|notes/.test(p.join('.'))?'L28':/tracker.*(?:revision|snapshot)/i.test(p.join('.'))?'L07':'L23','F12',p.join('.'),'原始字段未进入卡');
     const mirror=role.odMirror||{};
     const currentOD={version:1,sources:[],mapping:{},...mirror,...od,fields:{...mirror.fields,...od.fields},header:{...mirror.header,...od.header}};
     const layout=[];
@@ -95,8 +97,26 @@ const WorkshopCCv2=(()=>{
         const start=body.length;body+=value;layout.push({id,owner,field:'description',start,end:body.length});
       }
       data.description=body;
-      if(layout.length){extra.textLayout={compiledFromHash:hash(fields.stable({description:{present:true,value:body}})),sections:layout};loss('L01','F03','description','分段已编译为正文');}
+      if(layout.length)loss('L01','F03','description','分段已编译为正文');
     }
+    // The authored situation is premise plus initial state. Both go into the scenario text as separate sections;
+    // when an independent scenario text is used instead, each part that stays behind is named.
+    const authoredScenario=[['premise',role.workshop?.scenario?.premise],['initialState',role.workshop?.scenario?.initialState]].filter(([,v])=>v!=null&&v!=='');
+    if(authoredScenario.length){
+      if(Object.hasOwn(data,'scenario')||currentOD.fields.scenario!==undefined){
+        for(const [id] of authoredScenario)loss('L01','F05','workshop.scenario.'+id,'已采用独立的局势正文，此段未并入，保留在工程中');
+      }else{
+        let body='';
+        for(const [id,value] of authoredScenario){
+          if(typeof value!=='string'){loss('L01','F05','workshop.scenario.'+id,'局势分段需明确为文字','block');continue;}
+          if(body)body+='\n\n';
+          const start=body.length;body+=value;layout.push({id,owner:'scenario',field:'scenario',start,end:body.length});
+        }
+        data.scenario=body;
+        if(layout.some(r=>r.id==='initialState'&&r.field==='scenario'))loss('L01','F05','scenario','当前局势与起始状态已分段编译为局势正文');
+      }
+    }
+    if(layout.length)extra.textLayout={compiledFromHash:layoutHash({sections:layout},data,fields.stable,hash),sections:layout};
     const hasV2Greetings=Object.hasOwn(data,'first_mes')||Object.hasOwn(data,'alternate_greetings');
     const fallback={name:role.name??currentOD.header.name,scenario:currentOD.fields.scenario??role.workshop?.scenario?.premise,
       first_mes:currentOD.greetings?.[0]?.text,alternate_greetings:Array.isArray(currentOD.greetings)?currentOD.greetings.slice(1).map(g=>g?.text):undefined};
@@ -141,7 +161,13 @@ const WorkshopCCv2=(()=>{
     }
     const scene=role.workshop?.visual?.sceneProtocol;
     if(scene?.schema==='slothtale_scene_v1'&&scene.enabled===true)extra.sceneProtocol={schema:scene.schema,enabled:true};
-    if(Object.keys(extra).length>1)data.extensions.slothtale_workshop_v1=extra;
+    // Only schema 1 is rebuilt. An unknown public version keeps its own version identity and bytes of meaning.
+    if(keptUnknown&&publicCell([...extPath,'slothtale_workshop_v1'],keptUnknown.value)){
+      data.extensions.slothtale_workshop_v1=structuredClone(keptUnknown.value);
+      loss('L20','F12',[...extPath,'slothtale_workshop_v1'].join('.'),'未知版本的公共扩展原样随卡保存，未启用');
+      for(const k of Object.keys(extra))if(k!=='schemaVersion')
+        loss('L20','F12','slothtale_workshop_v1.'+k,'原扩展是未知版本，本项未写入卡，保留在工程中');
+    }else if(Object.keys(extra).length>1)data.extensions.slothtale_workshop_v1=extra;
     if(opts.target==='personal'){
       if(opts.includeRelationship===true && opts.mode==='companion'){
         const cell=parts=>m.relationshipSeed[JSON.stringify(parts)]||{present:false};

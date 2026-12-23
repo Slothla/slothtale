@@ -492,7 +492,8 @@ async function cardPrepareOwnedV035(id,scope,before,link,row,restoring=null){
  const plan=await cardPlanV035(before,row.body,state?.basis,row.visibility);
  if(plan.conflicts.length){
   await cardPendingV035(id,scope,link,row,state?.basis?'字段冲突':'首次核对',restoring);
-  throw appError('这张卡有 '+plan.conflicts.length+' 项需要核对，请在云端卡列表选择更新已有角色。');
+  const message=cloudReviewNoticeV035(before,scope,plan.conflicts.length,!state?.basis);
+  throw appError(message,'CARD_REVIEW');
  }
  const basis=cardBasisV035(row.rev,plan.fields,state?.basis);
  basis.transport=await cardTransportV035(row.body);

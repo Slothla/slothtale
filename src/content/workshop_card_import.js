@@ -215,6 +215,7 @@ function workshopDispatchFile(file,context=workshopTakeImportContext()){
       let raw,kind,text,textBytes=file.size;
       if(/\.json$/i.test(file.name)){
         text=await file.text();({raw,kind}=WorkshopImportBridge.parse(text));
+        if(raw.spec==='chara_card_v3')textBytes=Content.cardTextSize(file.size,raw.data?.assets);
       }else{
         const decoded=await Content.importCardFile(file,{openZip:Zip.open,onTextSize:size=>{textBytes=size;}});
         raw=decoded.cardV2;kind=WorkshopImportBridge.classify(raw);

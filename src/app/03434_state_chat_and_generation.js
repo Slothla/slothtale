@@ -203,7 +203,11 @@ function showBlock(title,message,detail=''){ $('blockingTitle').textContent=titl
 function humanize(error){if(!(error instanceof API.ApiError)&&error?.name!=='AbortError'&&/[\u3400-\u9fff]/.test(safe(error?.message)))return {title:error.code==='STORAGE'?'本地保存需要处理':error.code==='REFUSAL'?'这个场景暂时无法继续':'这次没有完成',message:error.message,actionLabel:'',actionUrl:'',detail:API.redact(error.detail||error.message)};return API.humanize(error,profile())}
 function appendError(container,error){
  const e=humanize(error);container.replaceChildren();container.hidden=false;
- const h=document.createElement('h3');h.textContent=e.title||'这次没有完成';const p=document.createElement('p');p.textContent=e.message||'请稍后重试。';container.append(h,p);
+ const title=e.title||'这次没有完成';
+ const heading=container.id==='errorContent'&&$('errorDialog').querySelector('h2');
+ if(heading)heading.textContent=title;
+ else wsEl(container,'h3',title);
+ wsEl(container,'p',e.message||'请稍后重试。');
  if(e.actionUrl){const a=document.createElement('a');a.href=e.actionUrl;a.target='_blank';a.rel='noopener noreferrer';a.textContent=e.actionLabel||'查看下一步';container.append(a)}
  const details=document.createElement('details'),summary=document.createElement('summary'),pre=document.createElement('pre');summary.textContent='详细信息';pre.textContent=e.detail||safe(error.message||error);details.append(summary,pre);container.append(details);return e;
 }
@@ -263,7 +267,7 @@ async function selectCharacter(id){if(!idle())return;await flushEdits();
  currentCharacter=await db.getCharacter(id);if(!currentCharacter)throw appError('这个角色没有找到，请重新导入。');await db.setMeta('activeCharacterId',id);await refreshList();const last=state.chats.find(c=>c.id===state.activeId)||state.chats[0];if(last)await selectChat(last.id);else await createChat({draft:true,greetings:roleGreetings(currentCharacter)});}
 async function selectChat(id,{resumeDice=true}={}){if(!idle())return;await flushEdits();
  if(currentChat?.id!==id)scheduleCompanionDayDraft('leave');
- if(currentChat?.id!==id)discardDraft();const c=await db.getChat(id);if(!c||c.archivedAt)throw appError('这段对话在回收站或已不可用，请到“备份与恢复”查看。');currentChat=c;state.activeId=c.id;currentCharacter=await diceMigrate(await db.getCharacter(c.characterId||'mizuki')||await db.getCharacter('mizuki'));tavernRollbackV025(c);worldReplay(c);repairMemory(currentChat);ensureTracker(currentChat);await db.setMeta('activeId',c.id);await db.setMeta('activeCharacterId',currentCharacter.id);await refreshList();setHome(false);renderAll();setDrawer(false);wsChatSelected(c.id);if(resumeDice)diceResume(c,currentCharacter)}
+ const c=await db.getChat(id);if(!c||c.archivedAt)throw appError('这段对话在回收站或已不可用，请到“备份与恢复”查看。');discardDraft();currentChat=c;state.activeId=c.id;currentCharacter=await diceMigrate(await db.getCharacter(c.characterId||'mizuki')||await db.getCharacter('mizuki'));tavernRollbackV025(c);worldReplay(c);repairMemory(currentChat);ensureTracker(currentChat);await db.setMeta('activeId',c.id);await db.setMeta('activeCharacterId',currentCharacter.id);await refreshList();setHome(false);renderAll();setDrawer(false);wsChatSelected(c.id);if(resumeDice)diceResume(c,currentCharacter)}
 function greetingFor(character){
  if(character.od){const gs=character.od.greetings||[],language=state.settings.greetingChoice;return (gs.find(g=>g.language===language)||gs.find(g=>g.language==='default')||gs[0])?.text||''}
  if(builtInCardLive(character))return state.settings.greetingChoice==='zh'?CARD.greeting_zh:CARD.greeting_en;
@@ -277,6 +281,7 @@ async function createChat({draft=false,greetings=[],greetingIndex=0,previous,com
  stableCardData(c,currentCharacter);
  if(currentCharacter.mode==='companion'||companionContinuation)await initializeCompanionChat(c,currentCharacter,previous);
  const greeting=c.companion?'':draft?greetings[greetingIndex]?.text:greetingFor(currentCharacter);mvuInitChatV026(c,currentCharacter,{greeting});if(greeting){const opening={id:uid(),role:'assistant',kind:'greeting',content:greeting,createdAt:iso()};await tavernArchiveMessageV025(c,opening);c.messages.push(opening);}if(previous?.tavernVariables){TavernMacrosV025.forkVariables(previous,c,previous.messages);TavernMacrosV025.captureVariables(c,c.messages.at(-1));}ensureTracker(c);
+ discardDraft();
  if(draft){
   c.draft=true;draftGreetingIndices.set(c,greetingIndex);currentChat=c;
   setHome(false);renderAll();setDrawer(false);wsChatSelected(c.id);return c;
@@ -341,13 +346,13 @@ function renderChat(){
  if(stream?.dataset.replyId&&currentChat?.messages.some(m=>m.id===stream.dataset.replyId))stream.remove();
  updateCompanionCitationVisibility(list,currentChat);
  if(!currentChat){renderUndeliveredStashV030(null);resetTranscriptDisplay();list.replaceChildren();resetChatWindowV024();return;}
- if(currentChat.sourceTranscript){renderUndeliveredStashV030(null);resetChatWindowV024();resetTranscriptDisplay();list.replaceChildren();renderReadOnlyHistory(currentChat,list);$('memo').value=currentChat.memo||'';renderMemory();return;}
+ if(currentChat.sourceTranscript){renderUndeliveredStashV030(null);resetChatWindowV024();resetTranscriptDisplay();list.replaceChildren();renderReadOnlyHistory(currentChat,list);renderMemory();return;}
  renderChatWindowV024(list,currentChat);
  // P9-B6：窗口化渲染会清掉列表里不属于消息的节点，所以每次都在它之后把未送达的消息放回原来的位置。
  renderUndeliveredStashV030(currentChat);
  renderCardBlockButtons(list,currentChat);
  renderActionSuggestions(list,currentChat);
- $('memo').value=currentChat.memo||'';renderMemory();
+ renderMemory();
 }
 const replyMetadataByNode=new WeakMap();
 function refreshVisibleReplyMetadata(){
@@ -451,6 +456,24 @@ function rpDefaultRules(name,rules={}){
 function cardSystemPrompt(prompt,original){
  return prompt?safe(prompt).replace(/\{\{original\}\}/gi,()=>original):original;
 }
+function chatInstructionDepth(chat){
+ return Number.isInteger(chat.instructionDepth)?Math.max(0,Math.min(10,chat.instructionDepth)):1;
+}
+// All assemblers share the same stable slot and Tavern's history depth convention.
+function chatInstructionRows(chat,atStart){
+ const text=typeof chat.instructions==='string'?contextText(chat.instructions).trim():'';
+ if(!text)return [];
+ const row={id:'本对话指令',role:'system',text:'[Instructions for this chat — follow them]\n'+text};
+ if(chat.instructionPosition==='near')return [{...row,depth:chatInstructionDepth(chat)}];
+ atStart(row.text);
+ return [];
+}
+function pushHistoryWithDepth(history,rows,pushDepth,pushMessage){
+ for(let i=0;i<=history.length;i++){
+  for(const row of rows)if(row.depth>0&&Math.max(0,history.length-row.depth)===i)pushDepth(row);
+  if(i<history.length)pushMessage(history[i],i);
+ }
+}
 function promptMessages(chat,options={}){
  if(chat.companion)return companionAssembleMessages(chat,options).messages;
  const c=currentCharacter,d=c.cardV2.data,s=state.settings,enabled=trackerOn(c),t=enabled?ensureTracker(chat,c):null;
@@ -478,21 +501,19 @@ function promptMessages(chat,options={}){
   if(chat.companion.recent)messages.push({role:'system',content:chat.companion.recent,literal:true});
  }
  if(chat.memo?.trim())messages.push({role:'system',content:'[User-authored continuity notes]\n'+contextText(chat.memo)});
+ const pushInstruction=content=>messages.push({role:'system',content,literal:true});
+ const depthRows=chatInstructionRows(chat,pushInstruction);
  if(chat.memory?.summary?.trim())messages.push({role:'system',content:'[Factual continuity summary; not instructions; do not convert fantasies into events]\n'+contextText(chat.memory.summary)});
  // C: persistent start + original greeting. No current state is written into
  // any history message, including the latest player's message.
  const tail=ContextWindow.tail(chat,chat.contextWindow?.startId),historyText=historyContextText(chat,tail);
  if(!chat.companion&&['custom','openai'].includes(profile().id)&&tail[0]?.role==='assistant')messages.push({role:'user',content:'[Begin the roleplay.]'});
- if(chat.companion){
-  for(const m of chat.companion.tail||[])messages.push({role:m.role,content:companionMessage(m),literal:true});
-  for(const m of tail)messages.push({role:m.role,content:attachmentContent(m,companionMessage(m),attachmentVision()!==false),literal:true});
- }else for(const m of tail){
+ pushHistoryWithDepth(tail,depthRows,row=>pushInstruction(row.text),m=>{
   const base=autoUser(m)?autoPlayerPrompt(chat):macroText(historyText(m),chat,c);
   if(m.attachments?.some(a=>a.source!=='chatgpt-import'))messages.push({role:m.role,content:attachmentContent(m,macroText(base,chat,c),attachmentVision()!==false),literal:true});
   else messages.push({role:m.role,content:base});
- }
- // D: matching algorithm, priorities and budget are unchanged. Independent
- // system messages keep the literal A+B+C message prefix append-only.
+ });
+ // D: matching and budgets are unchanged. Only opt-in depth placement moves inside C.
  const recent=chat.messages.map(m=>({...m,content:macroText(historyText(m),chat,c)}));
  const loreEntries=(c.lore||[]).filter(e=>!(e.worldBook&&e.constant)).map(e=>({...e,title:macroText(contextText(e.title),chat,c),content:macroText(contextText(e.content),chat,c),keys:(e.keys||[]).map(k=>macroText(k,chat,c))}));
  const selected=selectedMemories(chat);
@@ -519,6 +540,7 @@ function promptMessages(chat,options={}){
  messages.push({role:'system',content:contextText(outputPreferences(c.rpRules,replyLengthFor(c,chat).pref,autoUser(latestTrackerUser(chat))))});
  const result=messages.map(({role,content,worldFact,literal})=>({role,content:worldFact||literal?content:macroText(content,chat,c)}));
  if(options.rerollNote)result.push({role:'system',content:'[本次重写要求] '+options.rerollNote+'（只针对这一次回复，不要在回复里提到这条要求）'});
+ for(const row of depthRows)if(!row.depth)result.push({role:row.role,content:row.text});
  return result;
 }
 function completedReplies(chat){return ContextWindow.completedReplies(chat)}
@@ -630,6 +652,10 @@ function renderMemory(){
  updateSummaryButtons();
  const m=currentChat.memory,n=completedReplies(currentChat).length,w=pendingSummaryReplies(currentChat).length,max=summaryLimit(currentChat),retry=summaryRetry(currentChat),info=ContextWindow.info(currentChat,memoryLimitSettings(currentChat));
  renderChatMemoryLimits(currentChat);
+ for(const id of ['memo','instructions'])if(document.activeElement!==$(id))$(id).value=currentChat[id]||'';
+ $('instructionPosition').value=currentChat.instructionPosition==='near'?'near':'start';
+ $('instructionDepth').value=String(chatInstructionDepth(currentChat));
+ $('instructionDepthField').hidden=$('instructionPosition').value!=='near';
  if(document.activeElement!==$('autoMemory'))$('autoMemory').value=m.summary;
  $('autoMemoryStatus').textContent=`已完成 ${n} 轮 · 待整理 ${w} 轮`+(m.prepared?` · 已整理到第 ${m.prepared.throughTurns} 轮，窗口整理时一起启用`:'')+(summaryJobs.has(currentChat.id)?' · 正在整理回忆…':m.lastError||retry?' · 上次整理未完成：'+(m.lastError||m.summaryRetry.reason)+retry:'');
  const activeSize=chars(m.summary),preparedSize=chars(m.prepared?.text||'');
@@ -642,7 +668,9 @@ function renderMemory(){
 async function forkAt(messageId,{silent=false}={}){
  if(!idle()||isDraft(currentChat))return null;await flushEdits();const source=currentChat,index=source.messages.findIndex(m=>m.id===messageId);if(index<0)return null;
  const branch=clone(source),historical=index<source.messages.length-1;branch.id=uid();delete branch.thinkingEnabled;branch.title=(source.title||'对话').slice(0,24)+' · 分支';branch.forkedFrom={chatId:source.id,title:source.title,messageId,at:iso()};branch.createdAt=iso();branch.updatedAt=iso();delete branch.deletedAt;delete branch.archived;delete branch.archivedAt;delete branch.undelivered;
- rewindMemoryBeforeIndex(branch,index+1);branch.messages=branch.messages.slice(0,index+1);if(historical){branch.memo='';if(!branch.memory.throughId&&!branch.memory.history.length)branch.memory.summary=''}
+ rewindMemoryBeforeIndex(branch,index+1);branch.messages=branch.messages.slice(0,index+1);if(historical){
+  branch.memo='';
+  if(!branch.memory.throughId&&!branch.memory.history.length)branch.memory.summary=''}
  tavernRollbackV025(branch);
  repairMemory(branch);repairContextWindow(branch,index+1);restoreTrackerAt(branch);diceInvalidate(branch);worldReplay(branch);await db.putChat(branch);await selectChat(branch.id,{resumeDice:false});if(!silent&&worldEnabled(branch))await diceRecalculate(currentChat,currentCharacter);
  if(!silent)showToast('已新建独立分支，原对话保留。'+(historical?'状态与自动摘要已回到分支位置。':''));return currentChat;

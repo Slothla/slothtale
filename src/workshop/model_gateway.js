@@ -30,6 +30,12 @@ function createWorkshopGateway(services, fields) {
       try { send=services.prepareRequest?services.prepareRequest(routeId):args=>services.request(routeId,args); }
       catch { return result('route-unavailable'); }
       if(signal?.aborted) return result('cancelled');
+      const messages=[{role:'system',content:instruction},{role:'user',content:body}];
+      // The scheduler checks this exact envelope and reserves one call immediately before send.
+      if(services.beforeWorkshopSend) {
+        const denied=services.beforeWorkshopSend({messages,maxTokens:spec.maxTokens});
+        if(denied)return result(denied);
+      }
       const record=ledger.begin('workshop'), usage={}, metadata={};
       const onUsage=(u,meta)=>{
         for(const k of ['prompt_tokens','completion_tokens','prompt_cache_hit_tokens','prompt_cache_miss_tokens'])
@@ -41,7 +47,7 @@ function createWorkshopGateway(services, fields) {
       let answer, failed=false;
       try {
         answer=await send({kind:'workshop',maxTokens:spec.maxTokens,signal,onUsage,
-          messages:[{role:'system',content:instruction},{role:'user',content:body}]});
+          messages});
         onUsage(answer?.usage,answer);
       } catch { failed=true; }
       // Transport callbacks and the final reply describe the same request.

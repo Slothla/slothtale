@@ -16,6 +16,23 @@
   },
   "files": [
     {
+      "source": "dev/regression/fixtures/lina-opening-menu.json",
+      "target": "dev/regression/fixtures/lina-opening-menu.json",
+      "reason": "Lina 合成开场白菜单"
+    },
+    {
+      "source": "src/scripts/opening_menu.js",
+      "target": "src/scripts/opening_menu.js",
+      "reason": "客户端源码片段",
+      "transform": "project"
+    },
+    {
+      "source": "src/shell/style_message_frame.html",
+      "target": "src/shell/style_message_frame.html",
+      "reason": "客户端源码片段",
+      "transform": "project"
+    },
+    {
       "source": "src/companion/citation_marker.js",
       "target": "src/companion/citation_marker.js",
       "transform": "project"
@@ -227,6 +244,12 @@
       "source": "src/shell/style_settings_model.html",
       "target": "src/shell/style_settings_model.html",
       "reason": "模型设置布局与勾选行点击范围",
+      "transform": "project"
+    },
+    {
+      "source": "src/shell/style_ux_novice.html",
+      "target": "src/shell/style_ux_novice.html",
+      "reason": "聊天标题、继续按钮与陪伴人设折叠区",
       "transform": "project"
     },
     {
@@ -482,6 +505,42 @@
       "transform": "project"
     },
     {
+      "source": "src/workshop/parse_rules.js",
+      "target": "src/workshop/parse_rules.js",
+      "reason": "客户端或站点 Worker 的源码；去除维护者专用分支",
+      "transform": "project"
+    },
+    {
+      "source": "src/content/workshop_transcript_parsers.js",
+      "target": "src/content/workshop_transcript_parsers.js",
+      "reason": "客户端或站点 Worker 的源码；去除维护者专用分支",
+      "transform": "project"
+    },
+    {
+      "source": "src/workshop/transcript.js",
+      "target": "src/workshop/transcript.js",
+      "reason": "客户端或站点 Worker 的源码；去除维护者专用分支",
+      "transform": "project"
+    },
+    {
+      "source": "src/workshop/chunking.js",
+      "target": "src/workshop/chunking.js",
+      "reason": "客户端或站点 Worker 的源码；去除维护者专用分支",
+      "transform": "project"
+    },
+    {
+      "source": "src/workshop/evidence.js",
+      "target": "src/workshop/evidence.js",
+      "reason": "客户端或站点 Worker 的源码；去除维护者专用分支",
+      "transform": "project"
+    },
+    {
+      "source": "src/workshop/jobs.js",
+      "target": "src/workshop/jobs.js",
+      "reason": "客户端或站点 Worker 的源码；去除维护者专用分支",
+      "transform": "project"
+    },
+    {
       "source": "src/workshop/export_ccv2.js",
       "target": "src/workshop/export_ccv2.js",
       "reason": "客户端或站点 Worker 的源码；去除维护者专用分支",
@@ -496,6 +555,24 @@
     {
       "source": "src/workshop/export_plan.js",
       "target": "src/workshop/export_plan.js",
+      "reason": "客户端或站点 Worker 的源码；去除维护者专用分支",
+      "transform": "project"
+    },
+    {
+      "source": "src/workshop/scb_templates.js",
+      "target": "src/workshop/scb_templates.js",
+      "reason": "客户端或站点 Worker 的源码；去除维护者专用分支",
+      "transform": "project"
+    },
+    {
+      "source": "src/workshop/audit.js",
+      "target": "src/workshop/audit.js",
+      "reason": "客户端或站点 Worker 的源码；去除维护者专用分支",
+      "transform": "project"
+    },
+    {
+      "source": "src/workshop/creation.js",
+      "target": "src/workshop/creation.js",
       "reason": "客户端或站点 Worker 的源码；去除维护者专用分支",
       "transform": "project"
     },
@@ -2211,6 +2288,13 @@
       "reason": "拒答和空回复诊断的离线测试"
     },
     {
+      "source": "packaging/open/dev/regression/tests/v030-o6-prerelease.test.cjs",
+      "target": "dev/regression/tests/v030-o6-prerelease.test.cjs",
+      "reason": "断言原样，引用迁入测试卡目录的合成资料",
+      "upstream": "dev/regression/tests/v030-o6-prerelease.test.cjs",
+      "upstream_sha256": "597488fcf3660a4c663773a38bee262811d6126d5f052fcc15dd1056ca8327da"
+    },
+    {
       "source": "dev/regression/tests/v030-o8-reply-hints.test.cjs",
       "target": "dev/regression/tests/v030-o8-reply-hints.test.cjs",
       "reason": "公开测试的运行时依赖"
@@ -2223,6 +2307,16 @@
     {
       "source": "dev/regression/tests/v030-stage3_5c-fields.test.cjs",
       "target": "dev/regression/tests/v030-stage3_5c-fields.test.cjs",
+      "reason": "公开测试的运行时依赖"
+    },
+    {
+      "source": "dev/regression/tests/v030-workshop-audit.test.cjs",
+      "target": "dev/regression/tests/v030-workshop-audit.test.cjs",
+      "reason": "公开测试的运行时依赖"
+    },
+    {
+      "source": "dev/regression/tests/v030-workshop-creation.test.cjs",
+      "target": "dev/regression/tests/v030-workshop-creation.test.cjs",
       "reason": "公开测试的运行时依赖"
     },
     {
@@ -2289,7 +2383,7 @@
       "target": "dev/regression/tests/browser_t1.py",
       "reason": "浏览器套件及其实际引用的辅助函数",
       "upstream": "dev/regression/tests/browser_t1.py",
-      "upstream_sha256": "8a8a47f3792bf593680a2d1641ef3f11b3ae32cab52ef579b9b5a7104780a662"
+      "upstream_sha256": "d0c0a4109b0706f02d6685f659672c4bc915c86ae3bed4e06f15f61336b06e79"
     },
     {
       "source": "dev/regression/tests/browser_mock.py",
@@ -2301,7 +2395,7 @@
       "target": "dev/regression/tests/browser_common.py",
       "reason": "公开测试输入适配；保留用例断言及合成资料",
       "upstream": "dev/regression/tests/browser_common.py",
-      "upstream_sha256": "59622b851fa78dd784f07e705eecaf490a43b360e0c07e46338e6f229832cba3"
+      "upstream_sha256": "4e1443269bf55b38c106319ba9b2b069db1627fea57d922fb5a877728ab80e49"
     },
     {
       "source": "dev/regression/tests/browser_t2.py",
@@ -2345,7 +2439,7 @@
       "target": "dev/regression/tests/browser_v016.py",
       "reason": "浏览器套件及其实际引用的辅助函数",
       "upstream": "dev/regression/tests/browser_v016.py",
-      "upstream_sha256": "2f3c6ce8e2ffd6f304aa74bd7577f3d425dc405559862c7b549ce80c1e865731"
+      "upstream_sha256": "dc3c5a983574754eab74d484cb29a1dd9b2c84aaa86f9f4c1fb2aaef68343f41"
     },
     {
       "source": "packaging/open/dev/regression/tests/browser_actors.py",
@@ -2455,7 +2549,7 @@
       "target": "dev/regression/tests/browser_v026_plugins.py",
       "reason": "浏览器套件及其实际引用的辅助函数",
       "upstream": "dev/regression/tests/browser_v026_plugins.py",
-      "upstream_sha256": "4ba246bfc536756a012f7f516a31ae5f93afce30a96752d2d2f9be279c718e2e"
+      "upstream_sha256": "58bb11c9d6e721413ed748b4d2e8ad78bac1f2142e5c8664a12afe03bcac2fb8"
     },
     {
       "source": "dev/regression/tests/browser_v027_card.py",
@@ -2547,14 +2641,14 @@
       "target": "dev/regression/tests/browser_v030_stage3_5c_sync.py",
       "reason": "公开测试输入适配；保留用例断言及合成资料",
       "upstream": "dev/regression/tests/browser_v030_stage3_5c_sync.py",
-      "upstream_sha256": "3bdba92f562dc848251d85bdd792faaa1b34b4a0927f1ba000d59372903a3f30"
+      "upstream_sha256": "fc6cf71e50f87ddaea896a83d40f6c3f0a5ffaf5fdf6629f1a5a5abcc51a8181"
     },
     {
       "source": "packaging/open/dev/regression/tests/browser_v030_stage3_5c_save.py",
       "target": "dev/regression/tests/browser_v030_stage3_5c_save.py",
       "reason": "公开测试输入适配；保留用例断言及合成资料",
       "upstream": "dev/regression/tests/browser_v030_stage3_5c_save.py",
-      "upstream_sha256": "5dd7cfb3b26eee035c79b969f8f40760dc591b7689e5082956a291a4acc5d742"
+      "upstream_sha256": "62e6ac9210294d3d44818ea2159fcb0c930303f551cee324e416e24afe72a07a"
     },
     {
       "source": "dev/regression/tests/browser_v030_stage3_5c_atomic.py",
@@ -2585,7 +2679,7 @@
       "target": "dev/regression/tests/browser_v030_o5_refusal_ask.py",
       "reason": "公开测试输入适配；保留用例断言及合成资料",
       "upstream": "dev/regression/tests/browser_v030_o5_refusal_ask.py",
-      "upstream_sha256": "269bda40ef739e6f61f14f89213d95929e278a820b47874e0da52b661adcb3e0"
+      "upstream_sha256": "d8b855c5467cb0b92beb87f3cbf54ae0a358f9ffca9154fe5754cbcfa9cab0c1"
     },
     {
       "source": "packaging/open/dev/regression/tests/browser_v030_o1_builtin.py",
@@ -2599,11 +2693,16 @@
       "target": "dev/regression/tests/browser_v030_local.py",
       "reason": "公开测试输入适配；保留用例断言及合成资料",
       "upstream": "dev/regression/tests/browser_v030_local.py",
-      "upstream_sha256": "a7441e81342b3df295e420f1f58a3aef845c3209f84b76c55edcb4364ba2aab3"
+      "upstream_sha256": "384801cc373412d8db32cfacdc056a103fffc4a01526bcf53f54cc4fdba39940"
     },
     {
       "source": "dev/regression/测试卡/workshop_synthetic/合成Lina_W2.stcard.json",
       "target": "dev/regression/测试卡/workshop_synthetic/合成Lina_W2.stcard.json",
+      "reason": "Lina 合成测试输入"
+    },
+    {
+      "source": "dev/regression/测试卡/workshop_synthetic/合成Lina_W3_创作夹具.json",
+      "target": "dev/regression/测试卡/workshop_synthetic/合成Lina_W3_创作夹具.json",
       "reason": "Lina 合成测试输入"
     },
     {

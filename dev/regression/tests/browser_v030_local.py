@@ -134,7 +134,7 @@ async def main():
             assert urlsplit(page.url).fragment == path
             await check_visible(page)
             await page.get_by_role('button', name='记忆档案', exact=True).click()
-            await expect(page.get_by_role('heading', name='关系说明 · L0')).to_be_visible()
+            await expect(page.get_by_role('heading', name='关系说明', exact=True)).to_be_visible()
             await check_visible(page)
 
             await page.locator('#wsNavItems [data-path="characters"]').click()

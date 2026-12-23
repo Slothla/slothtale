@@ -40,6 +40,12 @@ async def creation(server,mobile):
     await act(page,'go','create')
     await expect(page.get_by_role('heading',name='创建 / 导入')).to_be_visible()
     await screenshot(page,'create_mobile' if mobile else 'create_desktop')
+    await expect(page.get_by_role('button',name='角色扮演')).to_have_attribute('aria-pressed','true')
+    await expect(page.get_by_role('button',name='人机陪伴')).to_have_attribute('aria-pressed','false')
+    await expect(page.get_by_label('模板')).to_be_hidden()
+    await expect(page.get_by_label('模板')).to_have_value('simple')
+    await page.get_by_text('高级 · 角色卡结构',exact=True).click()
+    await expect(page.get_by_label('模板')).to_be_visible()
     await page.get_by_role('button',name='人机陪伴',exact=False).click()
     await page.get_by_role('textbox',name='角色名字',exact=True).fill('Lina 合成新角色')
     await expect(page.get_by_label('模板').locator('option',has_text='OD 结构')).to_have_count(1)
@@ -64,6 +70,15 @@ async def creation(server,mobile):
         await expect(page.locator('#icSessions')).to_be_visible()
     except AssertionError as error:
         raise AssertionError((await page.locator('#icError').text_content(),await page.locator('#toast').text_content())) from error
+    await expect(page.get_by_label('导入为',exact=True)).to_have_value('rp')
+    # Import from the list without a preselected purpose to exercise automatic detection.
+    await page.locator('#importChatDialog').evaluate('d=>d.close()')
+    await act(page,'go','chats')
+    await page.get_by_role('button',name='导入以前的聊天',exact=True).click()
+    await page.locator('#importChatDialog[open]').wait_for()
+    await page.wait_for_function('!v016.busy()')
+    await page.locator('#icFile').set_input_files(upload('conversations.json',claude))
+    await expect(page.locator('#icSessions')).to_be_visible()
     await expect(page.get_by_label('导入为',exact=True)).to_have_value('companion')
     filters=page.locator('.import-model-filter')
     await filters.locator('summary').click()

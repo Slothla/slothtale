@@ -63,6 +63,63 @@ async function main(){
  }
  console.log('PASS official capability defaults and custom fallback');
 
+ const v32='deepseek/deepseek-v3.2',flash='gemini-3.8-flash';
+ for(const [provider,first,aux] of [
+  ['openai','gpt-6.2-sol','gpt-6.2-sol'],['anthropic','claude-sonnet-5-5','claude-haiku-5-5'],
+  ['gemini','gemini-4-neon','gemini-helium'],['openrouter','deepseek/deepseek-v4.1-flash-1214','deepseek/deepseek-v4.1-flash-1214']
+ ]){
+  assert.equal(m.MODEL_PRESETS[provider][0].id,first);
+  await m.select(provider,first);
+  assert.equal(m.auxProfile().model,aux);
+ }
+ const rp=(reasoning,route)=>api.API.buildRequest({profile:m.profile(),settings:{reasoning,openRouterRoutingV029:route},
+  messages:[{role:'user',content:'Lina'}],maxTokens:512});
+ for(const [provider,model,extra,initial] of [
+  ['openai','gpt-5.6-sol',['xhigh','max'],'off'],['openai','gpt-6.3-astra',['xhigh'],'low'],
+  ['anthropic','claude-sonnet-4-6',['max'],'off'],['gemini',flash,[],'low'],['openrouter','google/'+flash,[],'low']
+ ]){
+  await m.select(provider,model);
+  assert.equal(api.settings.reasoning,initial);
+  assert.ok(m.cachePriceV029().read>0);
+  const off=rp('off');
+  if(initial==='low'){
+   assert.equal(ui.reasoningOff.textContent,'按模型默认');
+   assert.ok(off.budgetInfo.reserve>0);
+   assert.equal(off.payload.reasoning,undefined);
+   assert.equal(off.payload.reasoning_effort,undefined);
+   assert.equal(off.payload.generationConfig?.thinkingConfig.thinkingLevel,undefined);
+  }else if(provider==='anthropic')assert.equal(off.payload.thinking.type,'disabled');
+  else assert.equal(off.payload.reasoning_effort,'none');
+  for(const level of ['low','medium','high',...extra]){
+   const {payload,budgetInfo}=rp(level);
+   assert.ok(budgetInfo.reserve>0);
+   if(provider==='anthropic'){
+    assert.equal(payload.thinking.type,'adaptive');
+    assert.equal(payload.output_config.effort,level);
+   }else if(provider==='gemini')assert.equal(payload.generationConfig.thinkingConfig.thinkingLevel,level);
+   else if(provider==='openrouter')assert.equal(payload.reasoning.effort,level);
+   else assert.equal(payload.reasoning_effort,level);
+  }
+ }
+ // A level only some models offer must fall back to high on a model without it, not to off.
+ await m.select('anthropic','claude-sonnet-5-5');
+ const kept=rp('xhigh').payload;
+ assert.equal(kept.output_config.effort,'high');
+ assert.ok(!JSON.stringify(kept).includes('xhigh'));
+ await m.select('gemini','gemini-4-neon');
+ assert.equal(rp('max').payload.generationConfig.thinkingConfig.thinkingLevel,'high');
+ await m.select('openrouter',v32);
+ assert.equal(api.settings.reasoning,'off');
+ assert.equal(rp('off').payload.reasoning.enabled,false);
+ assert.equal(rp('low').payload.reasoning.enabled,true);
+ assert.equal(rp('low').payload.provider,undefined);
+ assert.throws(()=>rp('off',{mode:'only',providers:['DeepSeek']}),/官方已不提供.*取消锁定/);
+ assert.equal(rp('off',{mode:'prefer',providers:['deepseek']}).payload.provider.allow_fallbacks,true);
+ const lock=rp('off',{mode:'only',providers:['deepseek','deepinfra']}).payload.provider;
+ assert.equal(lock.allow_fallbacks,false);
+ assert.deepEqual([...lock.order],['deepseek','deepinfra']);
+ console.log('PASS RP presets, defaults, reasoning fields, reserves and V3.2 provider lock');
+
  const argon='google/gemini-4-argon',helium='gemini-helium',hydrogen='gemini-4-hydrogen';
  assert.equal(m.MODEL_PRESETS.openrouter.find(row=>row.id===argon).label,'Gemini 4 Argon（仅 Google Vertex）');
  for(const id of [helium,hydrogen])assert.ok(m.MODEL_PRESETS.gemini.some(row=>row.id===id));

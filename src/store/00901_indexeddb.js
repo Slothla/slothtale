@@ -2,7 +2,7 @@
 (() => {
   'use strict';
   const DB_NAME = 'mizuki_smallpack_v06';
-  const DB_VERSION = 1;
+  const DB_VERSION = 2;
   const SNAPSHOT_LIMIT = 20;
   const now = () => new Date().toISOString();
   const uid = () => (globalThis.crypto?.randomUUID?.() || (Date.now().toString(36) + '_' + Math.random().toString(36).slice(2)));
@@ -133,16 +133,19 @@
       const db = await new Promise((resolve, reject) => {
         const req = indexedDB.open(options.name || DB_NAME, DB_VERSION);
         let blocked = false;
-        req.onupgradeneeded = () => {
+        req.onupgradeneeded = event => {
           const db = req.result;
-          for (const [name, keyPath] of [['meta','key'],['chatIndex','id'],['chats','id'],['characters','id'],['secrets','key'],['snapshots','id']]) {
-            if (!db.objectStoreNames.contains(name)) db.createObjectStore(name, { keyPath });
+          if (event.oldVersion === 0) {
+            for (const [name, keyPath] of [['meta','key'],['chatIndex','id'],['chats','id'],['characters','id'],['secrets','key'],['snapshots','id']]) {
+              db.createObjectStore(name, { keyPath });
+            }
+            req.transaction.objectStore('snapshots').createIndex('chatId', 'chatId', { unique: false });
           }
-          const snapshots = req.transaction.objectStore('snapshots');
-          if (!snapshots.indexNames.contains('chatId')) snapshots.createIndex('chatId', 'chatId', { unique: false });
+          db.createObjectStore('roleAssets', { keyPath: 'roleId' });
+          db.createObjectStore('assetBlobs', { keyPath: 'hash' });
         };
         req.onerror = () => reject(req.error || new Error('无法打开本地数据库，请关闭隐私模式后重试'));
-        req.onblocked = () => { blocked = true; reject(new Error('另一页正在使用旧版数据库。请关闭其他 SlothTale 页面，再刷新本页')); };
+        req.onblocked = () => { blocked = true; reject(new DOMException('另一页正在使用旧版数据库。请关闭其他 SlothTale 页面，再刷新本页。','UpgradeBlockedError')); };
         req.onsuccess = () => {
           if (blocked) { req.result.close(); return; }
           req.result.onversionchange = () => req.result.close();
@@ -171,6 +174,38 @@
       await done;
     }
     async getMeta(key) { return (await this._read('meta', key))?.value; }
+    getRoleAssets(roleId) { return this._read('roleAssets', roleId); }
+    getAssetBlob(hash) { return this._read('assetBlobs', hash); }
+    async putAssetBlob(blob) {
+      const tx = this.db.transaction('assetBlobs', 'readwrite'), store = tx.objectStore('assetBlobs');
+      const done = transactionDone(tx), exists = store.getKey(blob.hash);
+      exists.onsuccess = () => {
+        if (exists.result === undefined) store.add({ schema: 1, createdAt: now(), ...blob }); // optional thumb reserved
+      };
+      await done;
+    }
+    async putRoleAssets(directory) {
+      await this._put('roleAssets', { ...directory, schema: 1, updatedAt: now() });
+      await this.deleteUnreferencedAssetBlobs();
+    }
+    async copyRoleAssets(from, roleId) {
+      const directory = await this.getRoleAssets(from);
+      if (directory) await this.putRoleAssets({ ...directory, roleId });
+    }
+    async deleteUnreferencedAssetBlobs() {
+      // Scan and delete in the same transaction. Never read the image bodies.
+      const tx = this.db.transaction(['roleAssets', 'assetBlobs'], 'readwrite');
+      const done = transactionDone(tx), blobs = tx.objectStore('assetBlobs');
+      const directories = tx.objectStore('roleAssets').getAll(), keys = blobs.getAllKeys();
+      keys.onsuccess = () => {
+        const used = new Set();
+        for (const directory of directories.result) {
+          for (const item of directory.items) if (item.hash) used.add(item.hash);
+        }
+        for (const hash of keys.result) if (!used.has(hash)) blobs.delete(hash);
+      };
+      await done;
+    }
     async setMeta(key, value) { await this._put('meta', { key, value: clone(value) }); }
     // The callback is synchronous: outbound hashing and all network IO happen outside IDB.
     async changeRoleLifecycleV035(id, action, expected, binding, check){
@@ -611,7 +646,7 @@
       ]);
       const archives = (await Promise.all(characters.map(async c=>[c.id,await this.getMeta('companion:'+c.id)]))).filter(([,value])=>value);
       return {
-        format: 'mizuki-local-chat-backup', version: 2, appVersion: 'v0.34.1', exportedAt: now(),
+        format: 'mizuki-local-chat-backup', version: 2, appVersion: 'v0.34.2', exportedAt: now(),
         settings: withoutCredentials(settingsRecord?.value || {}),
         activeId: activeRecord?.value || null, activeCharacterId: activeCharacterRecord?.value || null,
         characters, chats, recoverySnapshots:recoverySnapshots.filter(record=>record.kind!=='companion'),

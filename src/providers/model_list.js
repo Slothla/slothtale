@@ -10,6 +10,11 @@
    $(control).append(option);
   }
  }
+ for(const [value,label] of [['xhigh','超高'],['max','最高']]){
+  const option=document.createElement('option');
+  option.value=value;option.textContent=label;option.hidden=true;
+  $('reasoning').append(option);
+ }
  const official=MODEL_PRESETS.deepseek.find(m=>m.id==='deepseek-flash');
  official.label='DeepSeek Flash（官方当前版本）';
  official.note='别名会自动指向官方最新 Flash。便宜、快，推荐。';
@@ -93,6 +98,13 @@ renderBudget=function(){
  const direct=API.officialIds.includes(p.id);
  const capability=p.id==='openrouter'?API.routerReasoning(model):direct?API.officialReasoningFor(p):null;
  const control=$('reasoning'),hint=$('reasoningHint'),unsupported=capability?.supported===false;
+ for(const option of control.options||[]){
+  if(['xhigh','max'].includes(option.value))option.hidden=!capability?.levels?.[option.value];
+  if(['medium','high'].includes(option.value))option.hidden=!!capability?.binary;
+  if(option.value==='low')option.textContent=capability?.binary?'开启':'低';
+ }
+ if(capability?.binary&&['medium','high'].includes(control.value))control.value='low';
+ if(['xhigh','max'].includes(control.value)&&!capability?.levels?.[control.value])control.value=capability?.binary?'low':'high';
  control.dataset.unsupported=String(unsupported);
  control.disabled=settingsBusy()||unsupported;
  $('reasoningOff').textContent=capability?.usesDefault?'按模型默认':'关闭';
@@ -100,6 +112,7 @@ renderBudget=function(){
   hint.textContent=unsupported?'尚未核实此模型的思考档位，按模型默认运行。':
     control.value==='off'&&capability.usesDefault?'按模型默认运行，仍可能产生思考费用。':'可在此选择思考强度，档位越高可能越慢、越贵。';
  }else if(unsupported)hint.textContent='OpenRouter 的模型列表显示该模型不支持思考强度设置。';
+ else if(capability?.binary)hint.textContent='此模型仅支持开启或关闭思考。';
  else if(capability?.usesDefault){
   const label=model==='google/gemini-4-neon'?'按模型默认（Neon 默认高）':'按模型默认';
   hint.textContent=control.value==='off'?label+'，仍可能产生思考费用。':'将发送所选的思考强度。';

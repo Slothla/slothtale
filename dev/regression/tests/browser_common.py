@@ -175,7 +175,12 @@ async def configure(page):
 
 async def choose_rp(page):
     if at_least(await page.title(),'v0.16.5'):
-        await page.locator('#mzChoice[open]').get_by_role('button',name='故事 / 角色扮演',exact=True).click()
+        # Creation now has a selected purpose. Older builds and imports outside that page still ask.
+        await page.wait_for_function("""document.querySelector('#mzChoice[open]') ||
+            document.querySelector('#app[data-ws-page=character]') ||
+            [...document.querySelectorAll('dialog[open] h2')].some(h=>h.textContent==='导入前 · 缓存布局')""")
+        if await page.locator('#mzChoice[open]').count():
+            await page.locator('#mzChoice[open]').get_by_role('button',name='故事 / 角色扮演',exact=True).click()
 
 CACHE_IMPORT_OPEN_V029 = "Array.from(document.querySelectorAll('dialog[open] h2')).some(h=>h.textContent==='导入前 · 缓存布局')"
 
@@ -280,7 +285,9 @@ async def start_role_chat(page,language=None,button=None):
     await page.wait_for_function("location.hash.startsWith('#/chat/') || document.getElementById('greetingsDialog')?.open")
     if await dialog.count():
         if language:
-            label=dialog.locator('.greeting-choice').filter(has_text=' · '+language)
+            label=dialog.locator(f'.greeting-choice[data-language="{language}"]')
+            if not await dialog.locator('.greeting-choice[data-language]').count():
+                label=dialog.locator('.greeting-choice').filter(has_text=' · '+language)
             if await label.count():await label.first.locator('input').check()
         else:
             # P9-B2：选择框的默认选中项现在跟着“新对话开场”设置走。没有指定语言的沿用套件锁的是

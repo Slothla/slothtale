@@ -74,16 +74,21 @@ async def main():
             checks.append('Dropping OD 01-07 files on the create page opens the OD import dialog with the files loaded')
 
             name = json.loads(V2.read_text(encoding='utf-8'))['data']['name']
+            preset = await page.get_by_role('button', name='角色扮演').get_attribute('aria-pressed') == 'true'
             result = await page.evaluate(DROP, {'files': payload([V2]), 'selector': '#wsPage'})
             assert result['prevented'], result
             await page.wait_for_function("document.getElementById('app').dataset.wsPage!=='create' || document.querySelectorAll('dialog[open]').length>0", timeout=15000)
-            if await page.locator('dialog[open]').count():
+            if not preset and await page.locator('dialog[open]').count():
                 text = await page.locator('dialog[open]').first.inner_text()
                 cache_choice = at_least(await page.title(), 'v0.29.0') and await cache_import_dialog_v029(page).count()
                 if not cache_choice:
                     assert '选择角色模式' in text, text[:300]
                     await choose_rp(page)
             await finish_cache_import_v029(page)
+            if preset:
+                # The RP default skips mode selection. The report can open before or after navigation.
+                await expect(page.locator('#mzChoice[open]')).to_have_count(0)
+                await expect(page.locator('#v016Details[open] #v016DetailsTitle')).to_have_text('酒馆卡导入报告')
             await page.wait_for_function("n=>document.getElementById('app').dataset.wsPage!=='create' && document.getElementById('wsPage').textContent.includes(n)", arg=name, timeout=15000)
             await page.screenshot(path=str(REPORTS / 'v0281_drop_v2.png'))
             checks.append('Dropping a single tavern card JSON starts the tavern-card import')

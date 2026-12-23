@@ -1,0 +1,47 @@
+{
+  "spec": "chara_card_v2",
+  "spec_version": "2.0",
+  "data": {
+    "name": "Lina 合成卡",
+    "description": "成年旅行记录员，开场菜单合成测试。",
+    "personality": "细心",
+    "scenario": "城镇走访",
+    "first_mes": "<intro_menu>\n[开场1|石桥|记录水位]\n[开场2|花圃|整理花签]\n[开场3|书店|交换书签]\n[开场4|车站|核对时刻]\n[开场5|河堤|观察水鸟]\n[开场6|小院|清点工具]\n[开场7|码头|查询航线]\n[开场8|公园|绘制地图]\n[开场9|灯塔|查看潮汐]\n</intro_menu>",
+    "alternate_greetings": [
+      "Lina 来到石桥，准备记录水位。",
+      "Lina 来到花圃，准备整理花签。",
+      "Lina 来到书店，准备交换书签。",
+      "Lina 来到车站，准备核对时刻。",
+      "Lina 来到河堤，准备观察水鸟。",
+      "Lina 来到小院，准备清点工具。",
+      "Lina 来到码头，准备查询航线。",
+      "Lina 来到公园，准备绘制地图。",
+      "Lina 来到灯塔，准备查看潮汐。"
+    ],
+    "mes_example": "",
+    "extensions": {
+      "regex_scripts": [
+        {
+          "id": "lina-open",
+          "scriptName": "合成路线菜单",
+          "findRegex": "/<intro_menu>[\\s\\S]*?<\\/intro_menu>/g",
+          "replaceString": "```html\n<!DOCTYPE html>\n<html><head><style>\n@import url(\"https://fonts.example.test/lina.css\");\nbody{display:flex;justify-content:center;font:16px sans-serif}\n#routes{width:100%;max-width:650px;color:#23483f;background:#eef6f1;border-radius:12px;padding:14px;box-sizing:border-box}\nh2{font-size:20px;margin:0 0 12px}\nbutton{display:block;width:100%;padding:12px;margin-top:8px;font:inherit;color:inherit;background:white;border:1px solid #87a89a;border-radius:8px}\n</style></head>\n<body><section id=\"routes\"><h2>Lina 合成卡 · 今日去处</h2></section>\n<script>\nfunction init(){\n const raw=getChatMessages(getCurrentMessageId())[0].message;\n const menu=raw.split('<intro_menu>')[1].split('</intro_menu>')[0];\n for(const line of menu.trim().split('\\n')){\n  const [id,title,note]=line.slice(1,-1).split('|');\n  const button=document.createElement('button');\n  button.textContent=title+' · '+note;\n  button.setAttribute('onclick','switchSwipe('+Number(id.slice(2))+', this)');\n  document.getElementById('routes').appendChild(button);\n }\n}\nasync function switchSwipe(n,button){\n try{\n  const id=getCurrentMessageId() || '0';\n  const messages=await getChatMessages(id,{include_swipe:true});\n  await setChatMessage(messages[0].swipes[n],id,{swipe_id:n,refresh:'display_and_render_current'});\n }catch(error){alert(error.message)}\n}\n$(function(){init()});\n</script></body></html>\n```",
+          "placement": [
+            2
+          ],
+          "markdownOnly": true
+        },
+        {
+          "id": "lina-place",
+          "scriptName": "合成地点标记",
+          "findRegex": "/Lina 来到/g",
+          "replaceString": "今日走访 · ",
+          "placement": [
+            2
+          ],
+          "markdownOnly": true
+        }
+      ]
+    }
+  }
+}

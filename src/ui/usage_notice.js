@@ -2,6 +2,7 @@ const USAGE_NOTICE_VERSION='1';
 async function confirmUsageNotice(){
  const key='sloth-usage-notice';
  try{if(localStorage.getItem(key)===USAGE_NOTICE_VERSION)return;}catch{}
+ applyAppearance({theme:'dark',...appearance()});
  const web=['slothtale.com','preview.slothtale.com'].includes(location.hostname);
  const dialog=wsEl(document.body,'dialog',null,'sheet');dialog.id='usageNotice';
  dialog.setAttribute('aria-labelledby','usageTitle');

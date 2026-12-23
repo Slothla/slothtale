@@ -1,13 +1,9 @@
 """Chromium + native IndexedDB, synthetic Lina, two isolated profiles and an in-memory card service."""
-
 import argparse
-
 import os
-
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[3]
-
 BRIDGE = r"""
 window.personaPassTest=async()=>{
  db=await MizukiStore.open({name:'synthetic-persona-pass'});
@@ -464,10 +460,89 @@ def c3_browser(browser, html):
         assert final['chat']['characterId']=='lina-c3a-target' and final['archive']['open']
     print('PASS C3a three recovery controls, native IDB in two tabs, tombstone, and merge archive')
 
+
+REVIEW_BRIDGE = r"""
+window.reviewFixture=async()=>{
+ finishOpening(true);
+ const id='lina-review',remoteId='cloud-lina',account='synthetic@example.test';
+ mzMe={email:account};mzPrefs.consent=true;
+ db=await MizukiStore.open({name:'synthetic-review'});
+ const role={id,name:'Lina 合成',intro:'本机简介',supplement:'本机补充',cardV2:{data:{name:'Lina 合成'}}};
+ const row={id:remoteId,owner:account,title:role.name,rev:2,visibility:'private',
+  body:{...clone(role),intro:'云端简介',supplement:'云端补充'}};
+ const link={remoteId,rev:1,visibility:'private'};
+ await db.putCharacter(role);await db.setMeta(mzCardKey(id),link);
+ mzCards.set(id,link);characters=[role];currentCharacter=role;
+ syncAdapterV030=()=>({list:async()=>({rows:[row]}),get:async(_,key)=>{
+  if(key!==remoteId)throw Object.assign(Error('missing'),{status:404});
+  return clone(row);
+ }});
+ const host=wsEl(document.body,'section');host.style='position:fixed;inset:0;z-index:10000;background:white';
+ renderAll=renderCharacterSettings=mzSchedule=()=>{};
+ reloadCharacters=async()=>{characters=[await db.getCharacter(id)]};
+ wsRender=async()=>{host.replaceChildren();SlothCloud.renderRoleStorageBadge(host,characters[0],'overview');};
+ window.reviewState=async()=>({role:await db.getCharacter(id),link:await db.getMeta(mzCardKey(id)),history:await db.getMeta(roleHistoryKey(id))});
+ window.reviewOverview=wsRender;
+ window.reviewDone=()=>!operationBusy&&mzCards.get(id).cardSyncV035?.pending===null;
+ window.reviewLegacy=()=>showCloudCard(row,true,wsRender);
+ await mzCardPanel(host,'publish');
+};
+"""
+
+def card_review(browser,html):
+    for locale,legacy in [('zh-CN',False),('zh-CN',True),('en-US',False)]:
+        page=browser.new_page(locale=locale,viewport={'width':390,'height':844},service_workers='block')
+        page.set_default_timeout(6000)
+        url='http://127.0.0.1:18771/'
+        page.route('**/*',lambda route:route.fulfill(body=html,content_type='text/html; charset=utf-8') if route.request.url==url else route.abort())
+        page.goto(url)
+        page.evaluate('reviewFixture()')
+        en=locale=='en-US'
+        first='This is the first comparison' if en else '这是第一次和云端比对，所以两边不同的地方都会列出来。'
+        def click(text):
+            page.get_by_role('button',name=text,exact=True).click()
+        if legacy:
+            page.evaluate('reviewLegacy()')
+            click('更新到本地')
+            assert page.locator('#wsImportMatch').input_value()=='lina-review'
+            page.locator('#wsImportUpdate').click()
+        else:
+            click('更新到云端')
+            notice=page.locator('#mzChoice[open]')
+            assert first in notice.inner_text() and '2' in notice.inner_text()
+            notice.get_by_role('button',name='Review differences' if en else '去核对').click()
+        dialog=page.locator('dialog[open]').filter(has_text='This card differs' if en else '这张卡在本机和云端不一样')
+        assert first in dialog.inner_text()
+        options=dialog.locator('select')
+        values=lambda: options.evaluate_all('items=>items.map(x=>x.value)')
+        assert values()==['local','local']
+        if en:
+            assert 'Introduction' in dialog.inner_text()
+            before=page.evaluate('reviewState()')
+            click('Not now')
+            page.wait_for_function('!document.querySelector("dialog[open]")')
+            assert page.evaluate('reviewState()')==before
+            page.evaluate('reviewOverview()')
+            click('Review differences')
+        bulk='Use all cloud versions' if en else '全部用云端'
+        click(bulk)
+        assert values()==['remote','remote']
+        click('Keep all local versions' if en else '全部保留本机')
+        assert values()==['local','local']
+        click(bulk)
+        click('Confirm' if en else '确认')
+        page.wait_for_function('reviewDone()')
+        result=page.evaluate('reviewState()')
+        assert result['link']['cardSyncV035']['pending'] is None
+        assert result['role']['intro']=='云端简介' and result['role']['supplement']=='云端补充'
+        assert result['link']['cardSyncV035']['basis']['rev']==2
+        page.close()
+    print('PASS card review: first comparison, defer, overview, bulk choices, legacy update and English')
+
 def instrument(path):
     html = path.read_text(encoding="utf-8")
     assert html.count("\nstart();")==1
-    return html.replace("\nstart();","\n"+BRIDGE+C2_BRIDGE+C3_BRIDGE)
+    return html.replace("\nstart();","\n"+BRIDGE+C2_BRIDGE+C3_BRIDGE+REVIEW_BRIDGE)
 
 def main():
     from playwright.sync_api import sync_playwright
@@ -483,6 +558,7 @@ def main():
             page.route("**/*",lambda route:route.fulfill(body=html,content_type="text/html; charset=utf-8") if route.request.url=="https://slothtale.test/" else route.abort())
             page.goto("https://slothtale.test/")
             return page
+        card_review(browser,html)
         c3_browser(browser,html)
         concurrent_tabs(browser,html)
         for late in ('create','update'):
@@ -497,6 +573,5 @@ def main():
         assert device().evaluate("s=>c1Test('peer',s)",state)
         browser.close()
         print("PASS H02/H03/H05/H07/H08: atomic rollback, retry, restore, sync, reload and second device")
-
 if __name__=="__main__":
     main()

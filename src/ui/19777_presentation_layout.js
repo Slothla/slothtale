@@ -204,7 +204,7 @@ function refreshAuxCostHint(){
 function settingsLayoutV028(){
  if(!UI_FEATURES_V028.F)return;
  const root=$('wsSettingsPage')?.querySelector('.dialog-body')||$('settingsDialog')?.querySelector('.dialog-body');if(!root)return;
- const basic=settingsGroupV028(root,'basicSettingsV028','基础设置'),advanced=settingsGroupV028(root,'advancedSettings','高级设置'),compat=settingsGroupV028(root,'platformSettingsV028','平台兼容'),backup=settingsGroupV028(root,'backupSettingsV028','备份与恢复'),sync=settingsGroupV028(root,'syncSettingsV030','同步');
+ const basic=settingsGroupV028(root,'basicSettingsV028','基础设置'),advanced=settingsGroupV028(root,'advancedSettings','高级设置'),compat=settingsGroupV028(root,'platformSettingsV028','角色卡显示与插件'),backup=settingsGroupV028(root,'backupSettingsV028','备份与恢复'),sync=settingsGroupV028(root,'syncSettingsV030','同步');
  advanced.querySelector(':scope > summary').textContent='高级设置';
  const body=group=>group.querySelector(':scope > .advanced-body'),move=(el,group)=>{if(el&&el!==group&&!group.contains(el))body(group).append(el);};
  // Keep intact sections and existing element IDs so all save handlers keep their original binding.
@@ -293,18 +293,24 @@ function tavernMarkStatusPanelV028(host,panel,m){
 }
 let layoutStatusPanelsV028;
 function uiLayoutV028(){installBottomPinV028();layoutStatusPanelsV028();requestBottomPinV028();}
+const promptLayerNames={A:'角色与规则',B:'常驻资料与记忆',C:'对话上下文',D:'本轮补充'};
+function promptLayerLegend(parent){
+ const legend=wsEl(parent,'details');wsEl(legend,'summary','高级 · 提示词分层代号');
+ wsEl(legend,'p',Object.entries(promptLayerNames).map(([code,name])=>name+'（'+code+' 层）').join('、'),'help');
+}
 function assemblyLabelV028(block,chat,c){
  let id=String(block.id||'');
  const index=chat?.messages?.findIndex(m=>id===m.id||id.endsWith(':'+m.id)||id.includes(m.id))??-1;
  if(index>=0){const m=chat.messages[index];id='第 '+(index+1)+' 条 · '+(m.role==='user'?'你':c?.displayName||c?.name||'角色')+' · '+String(m.content||'').replace(/\s+/g,' ').slice(0,20);}
  const label={stable:'对话开头定下，之后不变',frozen:'你手动修改时才会变',dynamic:'每轮都会变','稳定':'对话开头定下，之后不变','冻结':'你手动修改时才会变','每轮变化':'每轮都会变'}[block.stability]||block.stability;
- return block.layer+' · '+id+' · '+label+' · '+chars(typeof block.text==='string'?block.text:JSON.stringify(block.text))+' 字';
+ return (promptLayerNames[block.layer]||block.layer)+' · '+id+' · '+label+' · '+chars(typeof block.text==='string'?block.text:JSON.stringify(block.text))+' 字';
 }
 function ensureCardScriptRisks(role){
  const report=role.cardImportReport??={format:role.cardV2?.spec};
  report.scriptRisks??=scanCardScriptRisks(role);
 }
 const cardRiskLabels=[
+ ['editHistory','修改聊天记录','可能请求修改聊天记录','脚本可能请求切换开场白或修改消息，需要单独授权。'],
  ['code','远程或动态代码','可能加载或生成代码','信任模式下，从网上下载或临时生成的代码可能读到这段对话。'],
  ['host','改宿主页面','可能改动页面','脚本尝试访问外层页面，可能改动你看到的内容或按钮。'],
  ['network','联网','可能联网','脚本可能向其他网站发送数据，包括这段对话里的内容。'],

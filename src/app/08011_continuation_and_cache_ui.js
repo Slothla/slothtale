@@ -16,6 +16,7 @@ function updateComposer(){
  const button=$('send'),box=$('messageBox');
  const canContinue=(!currentChat?.companion||currentChat.messages.at(-1)?.role==='user')&&state.settings.emptyInput==='continue'&&!attachmentItems().length;
  const continueScene=canContinue&&!box.value.trim();
+ button.classList.toggle('continue-scene',continueScene);
  box.placeholder=canContinue?'写下你的话，或一个动作……；不输入直接发送 = 让剧情继续':'写下你的话，或一个动作……';
  const label=button.querySelector('.composer-label')||button;label.textContent=continueScene?'继续 ▸':'发送';
  button.title=continueScene?AUTO_SEND_HELP:'发送';button.setAttribute('aria-label',continueScene?'继续 ▸':'发送');

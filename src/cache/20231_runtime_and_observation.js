@@ -12,6 +12,14 @@ function cachePriceV029(p=profile()){
  const own=state.settings.cachePricesV029?.[cachePriceKeyV029(p)];
  if(own&&['input','read','write'].every(k=>Number.isFinite(own[k])&&own[k]>=0))return {...own,source:'用户填写'};
  const model=p.model,flavor=p.apiFlavor||p.id;
+ if(p.id==='openai'&&model==='gpt-5.6-sol')return {input:5,read:.5,write:6.25,source:'OpenAI 标准参考价'};
+ if(p.id==='openai'&&model==='gpt-6.3-astra')return {input:8,read:.4,write:10,source:'OpenAI 标准参考价'};
+ if(p.id==='anthropic'&&model==='claude-sonnet-4-6')return {input:3,read:.3,write:3.75,source:'Claude 5 分钟缓存参考价'};
+ if(p.id==='gemini'&&model==='gemini-3.8-flash'){
+  const input=rpPresetRates[model][0];return {input,read:flash38Intro?.075:.15,write:input,source:'Gemini 3.8 Flash 隐式缓存参考价'};
+ }
+ if(flavor==='openrouter'&&model==='google/gemini-3.8-flash')return {input:.825,read:.0825,write:.825,source:'Gemini 3.8 Flash 路由参考价'};
+ if(flavor==='openrouter'&&model==='deepseek/deepseek-v3.2')return {input:.26,read:.13,write:.26,source:'DeepSeek V3.2 路由参考价；实际价格取决于服务商'};
  if(API.isHelium(p))return {input:1.5,read:.075,write:1.5,source:'Gemini Helium 隐式缓存参考价'};
  if(flavor==='openrouter'&&model==='google/gemini-4-argon')return {input:4,read:.2,write:4,source:'Google Vertex Argon 参考价'};
  if(flavor==='deepseek'&&/^deepseek-(?:flash|v4-flash(?:-vision-exp)?)$/.test(model))return {input:.3,read:.006,write:.3,source:'DeepSeek 高峰参考价；实际价格以账单为准'};

@@ -195,3 +195,99 @@ test('large CCv2 export allowed, personal upload and explicit destination limits
  const personal=exp.plan(m,{target:'personal'});
  assert.ok(personal.blocked&&personal.losses.some(l=>l.id==='L22'&&l.message.includes('上传到小站的上限（4 MiB）')));
 });
+
+// W3-6 / W2 复核 N01：L22 按目标的实际输出判定。全部为合成 Lina 数据。
+test('N01 source-only V2 text does not block OD output, while emitted text still does',()=>{
+ const {model,exp}=host(),long='合成长正文'.repeat(8);
+ const m=model.fromRole({name:'合成 Lina',od:{header:{name:'合成 Lina'},fields:{apd:'短人物',ed:'短规则',scenario:'短局势',intro:'短简介'},greetings:[{text:'短开场'}]},
+  cardV2:{data:{name:'合成 Lina',description:long,creator_notes:long,scenario:'短局势'}}});
+ const cap={capabilities:{maxTextLength:20}};
+ const od=exp.plan(m,{target:'od',...cap});
+ assert.equal(od.blocked,false);assert.ok(!od.losses.some(l=>l.id==='L22'));
+ assert.ok(od.losses.some(l=>l.id==='L01'&&l.sourcePath==='cardV2.data.description'));
+ const files=exp.render(od,m,{confirm:od.hash}).files;
+ assert.ok(files.every(f=>!f.text.includes(long)));
+ // 对照：同一字段进入 CCv2 时照常阻断；多目标按各自输出分别判定。
+ const v2=exp.plan(m,{target:'ccv2',...cap});
+ assert.ok(v2.blocked);assert.deepEqual(v2.losses.filter(l=>l.id==='L22').map(l=>l.sourcePath).sort(),['creator_notes','description']);
+ const both=exp.plan(m,{targets:['od','ccv2'],...cap});
+ assert.ok(both.blocked);assert.ok(both.losses.filter(l=>l.id==='L22').every(l=>l.target==='ccv2'));
+ // 对照：实际写进 OD 文件的文字超限仍然阻断，RP 声明文件也计入。
+ const emitted=exp.plan(model.edit(m,'od.fields.apd',{present:true,value:long}),{target:'od',...cap});
+ assert.ok(emitted.blocked);assert.ok(emitted.losses.some(l=>l.id==='L22'&&l.sourcePath==='01_APD.txt'));
+ const rp=exp.plan(m,{target:'od',mode:'rp',reconstruction:true,...cap});
+ assert.ok(rp.losses.some(l=>l.id==='L22'&&l.sourcePath==='creator_notes.txt'));
+});
+
+// W3-6 / W2 复核 N02：只重建 schema 1；未知版本的公共扩展保持自己的版本号和内容。
+test('N02 unknown public extension version is carried verbatim, schema 1 is still rebuilt',()=>{
+ const {model,exp,fields}=host(),sha=v=>createHash('sha256').update(v).digest('hex');
+ const codec=new Function('WorkshopCCv2','workshopRestrictedKey','workshopSourceHasCredentials',source('workshop/export_plan')+';return WorkshopCardCodec')(
+   ...new Function(['workshop/fields_facade','workshop/export_ccv2'].map(source).join('\n')+';return [WorkshopCCv2,workshopRestrictedKey,workshopSourceHasCredentials]')())
+   .create({model,fields,hash:sha,validateCard:v=>v});
+ const card=ext=>JSON.stringify({spec:'chara_card_v2',spec_version:'2.0',data:{name:'合成 Lina',description:'合成正文',extensions:{slothtale_workshop_v1:ext}}});
+ const future={schemaVersion:2,displayName:'合成别名',futureLayout:{rows:[1,2]}};
+ const read=codec.read(card(future));
+ assert.ok(read.losses.some(l=>l.id==='L20'&&/未知版本/.test(l.message)));
+ assert.equal(model.get(read.model,'displayName').present,false);
+ const p=exp.plan(read.model,{target:'ccv2'}),out=exp.render(p,read.model,{confirm:p.hash}).card.data.extensions.slothtale_workshop_v1;
+ assert.deepEqual(out,future);assert.equal(out.schemaVersion,2);
+ assert.ok(p.losses.some(l=>l.id==='L20'&&/未知版本/.test(l.message)));
+ assert.ok(!p.losses.some(l=>l.id==='L23'&&l.sourcePath.endsWith('slothtale_workshop_v1')));
+ // 工程里新增的 schema 1 项不会混进未知版本，也不会把版本号改成 1。
+ const edited=model.edit(read.model,'displayName',{present:true,value:'工程别名'});
+ const q=exp.plan(edited,{target:'ccv2'}),mixed=exp.render(q,edited,{confirm:q.hash}).card.data.extensions.slothtale_workshop_v1;
+ assert.deepEqual(mixed,future);assert.ok(q.losses.some(l=>l.sourcePath==='slothtale_workshop_v1.displayName'));
+ // 对照：schema 1 照旧重建并保留普通未知子项。
+ const known=codec.read(card({schemaVersion:1,displayName:'合成别名',futureThing:{a:1}}));
+ const r=exp.plan(known.model,{target:'ccv2'});
+ assert.deepEqual(exp.render(r,known.model,{confirm:r.hash}).card.data.extensions.slothtale_workshop_v1,{schemaVersion:1,displayName:'合成别名',futureThing:{a:1}});
+ // 对照：未知版本里带受限键时不进卡，只留在原件。
+ const unsafe=codec.read(card({schemaVersion:3,relationshipSeed:{summary:'合成'}}));
+ const s=exp.plan(unsafe.model,{target:'ccv2'});
+ assert.equal(exp.render(s,unsafe.model,{confirm:s.hash}).card.data.extensions.slothtale_workshop_v1,undefined);
+ assert.ok(unsafe.losses.some(l=>l.id==='L20'&&l.preservedAt==='原件'));
+});
+
+// W3 裁定 1：创作出的“当前局势”与“起始状态”一起进卡，分段清楚；目标用不上时列进损失清单。合成 Lina。
+test('W3 authored premise and initialState both reach CCv2 and OD scenario output, or are named as losses',()=>{
+ const {model,exp,fields}=host(),sha=v=>createHash('sha256').update(v).digest('hex');
+ const cell=value=>({present:true,value}),premise='合成局势：玩家刚上岛，要住到下一班补给船。',initial='合成起始状态：傍晚，塔里只有一盏备用提灯。';
+ let m=model.fromRole({name:'合成 Lina'});
+ m=model.edit(m,['workshop','character','core'],cell('合成人物：Lina 重视守约。'));
+ m=model.edit(m,['workshop','scenario','premise'],cell(premise));
+ const only=exp.plan(m,{target:'ccv2'});
+ assert.equal(exp.render(only,m,{confirm:only.hash}).card.data.scenario,premise);
+ m=model.edit(m,['workshop','scenario','initialState'],cell(initial));
+ const p=exp.plan(m,{target:'ccv2'}),d=exp.render(p,m,{confirm:p.hash}).card.data;
+ assert.equal(d.scenario,premise+'\n\n'+initial);assert.equal(p.blocked,false);
+ // 分段索引指明两段各在哪里，摘要绑定实际的正文和局势文字。
+ const layout=d.extensions.slothtale_workshop_v1.textLayout,part=id=>layout.sections.find(s=>s.id===id);
+ assert.deepEqual(layout.sections.map(s=>[s.id,s.owner,s.field]),[['core','character','description'],['premise','scenario','scenario'],['initialState','scenario','scenario']]);
+ assert.equal(d.scenario.slice(part('premise').start,part('premise').end),premise);
+ assert.equal(d.scenario.slice(part('initialState').start,part('initialState').end),initial);
+ assert.equal(layout.compiledFromHash,sha(fields.stable({description:{present:true,value:d.description},scenario:{present:true,value:d.scenario}})));
+ assert.ok(p.losses.some(l=>l.id==='L01'&&l.sourcePath==='scenario'));
+ // OD / SCB：03 文件带上两段；个人卡同样。
+ const od=exp.plan(m,{target:'od'}),files=exp.render(od,m,{confirm:od.hash}).files;
+ assert.equal(files.find(f=>f.name==='03_Scenario.txt').text,premise+'\n\n'+initial);
+ const personal=exp.plan(m,{target:'personal'});
+ assert.equal(exp.render(personal,m,{confirm:personal.hash}).card.payload.card.data.scenario,premise+'\n\n'+initial);
+ // 起始状态超过目标限额时照常阻断，不截断。
+ assert.ok(exp.plan(m,{target:'od',capabilities:{maxTextLength:30}}).losses.some(l=>l.id==='L22'&&l.sourcePath==='03_Scenario.txt'));
+ // 只有起始状态、没有前提：照样进卡。
+ const alone=model.edit(m,['workshop','scenario','premise'],{present:false}),q=exp.plan(alone,{target:'ccv2'});
+ assert.equal(exp.render(q,alone,{confirm:q.hash}).card.data.scenario,initial);
+ // 已有独立的原生局势或 OD 局势：采用独立正文，工坊的两段逐项列为损失，不悄悄丢掉。
+ for(const [path,text,target,read] of [['cardV2.data.scenario','合成原生局势','ccv2',o=>o.card.data.scenario],
+   ['od.fields.scenario','合成 OD 局势','od',o=>o.files.find(f=>f.name==='03_Scenario.txt').text]]){
+  const taken=model.edit(m,path,cell(text)),r=exp.plan(taken,{target});
+  assert.equal(read(exp.render(r,taken,{confirm:r.hash})),text);
+  assert.deepEqual(r.losses.filter(l=>l.sourcePath.startsWith('workshop.scenario.')).map(l=>[l.id,l.sourcePath,l.severity]),
+   [['L01','workshop.scenario.premise','info'],['L01','workshop.scenario.initialState','info']]);
+  assert.ok(r.losses.find(l=>l.sourcePath==='workshop.scenario.initialState').preservedAt.includes('workshop.scenario.initialState'));
+ }
+ // 不是文字的分段阻断导出。
+ const bad=model.edit(m,['workshop','scenario','initialState'],cell({a:1}));
+ assert.ok(exp.plan(bad,{target:'ccv2'}).blocked);
+});

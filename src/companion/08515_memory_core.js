@@ -1978,10 +1978,12 @@ async function renderCompanionArchive(parent,c) {
    return work.catch(showError).finally(()=>{for(const el of actions.querySelectorAll('button'))el.disabled=false;});
   };
  }
- const group=label=>{const section=wsEl(host,'section',null,'section');wsEl(section,'h3',label);return section;};
+ const group=(label,level)=>{const section=wsEl(host,'section',null,'section'),heading=wsEl(section,'h3',label);if(level)heading.title=level;return section;};
+ const legend=wsEl(host,'details');wsEl(legend,'summary','高级 · 记忆代号');
+ wsEl(legend,'p','关系说明和关于你（L0）、月度记忆（L2）、专题（L3）、时间档案（L4）。这些代号表示不同用途，不需要按顺序填写。','help');
  const refresh=async fn=>{if(draft){RoleEditorsC6.assertView(draft,host);RoleEditorsC6.assertIndependent(draft,['relationship','userProfile','day']);}await changeCompanionArchive(c.id,fn);await wsRender();};
  for(const [key,label,max] of companionNoteFields){
-  const section=group(label+' · L0'),note=archive[key];
+  const section=group(label,'L0'),note=archive[key];
   if(note?.at)wsEl(section,'p','最近更新于 '+(companionDate(note.at)||fmtWhen(note.at)),'help');
   if(note?.stale)wsEl(section,'p','来源已有改动，待重新整理。','help');
   const area=wsEl(section,'textarea');area.maxLength=max;area.rows=5;area.value=note?.text||'';
@@ -1998,14 +2000,14 @@ async function renderCompanionArchive(parent,c) {
    wsEl(row,'pre',version.text);
   }
  }
- const monthly=group('月度记忆 · L2');
+ const monthly=group('月度记忆','L2');
  const months=Object.values(archive.months).sort((a,b)=>b.month.localeCompare(a.month));
  if(!months.length)wsEl(monthly,'p','还没有月度记忆。','help');
  for(const month of months) {
   const detail=wsEl(monthly,'details');wsEl(detail,'summary',month.month+(month.stale?' · 待更新':''));
   wsEl(detail,'pre',month.summary);wsEl(detail,'small',month.sources.join('、'),'help');
  }
- const topics=group('专题 · L3'), topicRows=Object.values(archive.topics);
+ const topics=group('专题','L3'), topicRows=Object.values(archive.topics);
  if(!topicRows.length)wsEl(topics,'p','还没有专题。','help');
  for(const topic of topicRows) {
   const detail=wsEl(topics,'details'),heading=wsEl(detail,'summary',null,'companion-record-heading');
@@ -2015,7 +2017,7 @@ async function renderCompanionArchive(parent,c) {
    const day=$('companion-date-'+p.date);if(day){filter.value='';filter.onchange();day.open=true;day.scrollIntoView({block:'center'});}
   });
  }
- const timeline=group('时间档案 · L4'), filter=wsEl(wsEl(timeline,'label','按专题筛选','field'),'select');
+ const timeline=group('时间档案','L4'), filter=wsEl(wsEl(timeline,'label','按专题筛选','field'),'select');
  filter.add(new Option('全部专题',''));
  for(const topic of topicRows)filter.add(new Option(topic.name,topic.name));
  const cards=[];

@@ -42,7 +42,7 @@ const bytes=request(),live=currentCharacter;input(field('角色名字'),'Unsent 
 check(D.dirty(s)&&currentCharacter===live&&characters[0]===live&&request()===bytes,'draft entered runtime request');
 paint();check(field('角色名字').value==='Unsent synthetic','lost edit on redraw');
 input(field('角色名字'),'Lina');check(!D.dirty(s),'revert should clear');
-input(field('角色名字'),'Saved Lina');input(field('设定 · description'),'Synthetic edited persona');
+input(field('角色名字'),'Saved Lina');input(field('设定'),'Synthetic edited persona');
 input(field('开场白 · 1'),'Synthetic revised greeting');
 input(field('语言 · 1'),'EN');input(field('版本备注（可选）'),'Synthetic note');
 const button=(node,label)=>[...node.querySelectorAll('button')].find(b=>b.textContent===label);
@@ -149,7 +149,7 @@ INTRO_REWORK = r"""
   await db.putCharacter(r);return D.open(await db.getCharacter(r.id));
  };
  const list=d=>{root.replaceChildren();RoleEditorsC6.supplement(root,d);return root.querySelector('textarea');};
- const card=d=>{root.replaceChildren();roleEditor(root,d.base,d);return root.querySelector('[aria-label="公开简介 Public Description（Intro）"]');};
+ const card=d=>{root.replaceChildren();roleEditor(root,d.base,d);return root.querySelector('[aria-label="公开简介"]');};
  const stateOf=async d=>[await db.getCharacter(d.id),await db.getMeta(roleHistoryKey(d.id))];
  const d=await make('commit');input(list(d),'A');
  await C.save(d,async()=>{input(list(d),'local');return true;});

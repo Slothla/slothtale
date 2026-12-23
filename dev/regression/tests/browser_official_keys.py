@@ -65,6 +65,12 @@ def configure(page, provider, key, *, mocked):
     select(page, 'provider', provider)
     expect(page.locator('#customConnection')).to_be_hidden()
     expect(page.locator('#modelPreset')).to_have_value(MODELS[provider])
+    presets = {
+        'openai': ['gpt-6.2-sol', 'gpt-5.6-sol', 'gpt-6.3-astra'],
+        'anthropic': ['claude-sonnet-5-5', 'claude-sonnet-4-6', 'claude-opus-5-5', 'claude-haiku-5-5'],
+        'gemini': ['gemini-4-neon', 'gemini-4-carbon', 'gemini-4-hydrogen', 'gemini-helium', 'gemini-3.8-flash']
+    }
+    assert page.locator('#modelPreset option').evaluate_all('os=>os.map(o=>o.value)') == presets[provider]+['__custom']
     page.fill('#apiKey', key)
     page.locator('#apiKey').blur()
     notice = page.locator('#mzChoice[open]')

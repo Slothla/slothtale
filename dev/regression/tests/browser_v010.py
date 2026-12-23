@@ -76,7 +76,7 @@ async def main():
             await open_profile(page)
             await page.screenshot(path=str(REPORTS/'v010_profile_Lina.png'))
             await page.get_by_role('button',name='角色卡',exact=True).click()
-            ed=page.get_by_label('额外细节 Extra Details（ED）',exact=True)
+            ed=page.get_by_label('额外细节',exact=True)
             original=await ed.input_value()
             await ed.fill('DRAFT SHOULDN’T SAVE')
             reject[0]=True
@@ -151,10 +151,11 @@ async def main():
             checks.append('同名 OD 更新保留对话、记忆、资料库和状态，保留旧快照，另存副本加后缀')
             for template,name in [('od','Lina 脚架 OD'),('simple','Lina 脚架简单')]:
                 await nav(page,'create');await page.locator('#wsPage').get_by_label('角色名字',exact=True).fill(name)
+                await page.get_by_text('高级 · 角色卡结构',exact=True).click()
                 await page.get_by_label('模板',exact=True).select_option(template)
                 await page.get_by_role('button',name='新建空白角色').click();await choose_rp(page)
                 await page.get_by_role('button',name='角色卡',exact=True).click()
-                field=page.get_by_label('补充性格细节 Additional Personality Details（APD）' if template=='od' else '设定 · description',exact=True)
+                field=page.get_by_label('补充性格细节' if template=='od' else '设定',exact=True)
                 await field.fill('测试定义');await page.get_by_role('button',name='保存角色卡').click()
                 await idle(page)
                 await page.get_by_role('button',name='概览',exact=True).click()

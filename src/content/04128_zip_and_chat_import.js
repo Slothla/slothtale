@@ -279,6 +279,32 @@ function bindAppearance(defaultTheme){
  bindThemePicker(saveAppearance,skinTheme?a.skin:theme);
  select.onchange=$('uiFontSize').onchange=()=>saveAppearance(select.value);
 }
+function bindChatNotes(){
+ const position=$('instructionPosition'),depth=$('instructionDepth');
+ for(let n=0;n<=10;n++)depth.add(new Option(String(n),String(n)));
+ if(/^en\b/i.test(document.documentElement.lang)||/^en\b/i.test(navigator.language)){
+  $('memoryPanel').querySelector('summary').textContent='Memory and chat instructions';
+  const field=(id,label,hint,placeholder)=>{
+   const el=$(id),parent=el.parentElement;
+   parent.querySelector('span').textContent=label;
+   if(hint)parent.querySelector('small').textContent=hint;
+   if(placeholder)el.placeholder=placeholder;
+  };
+  field('memo','Pinned memory','Saved automatically. After editing earlier events, check for references to future events.','Paste story notes here. They apply only to this chat.');
+  field('instructions','Instructions for this chat','Saved automatically. The model may follow instructions more closely near the latest message, but cached text after that point can no longer be reused.','Rules and settings for this chat only. For example, she speaks only Chinese and it always rains.');
+  field('instructionPosition','Instruction position');
+  position.options[0].text='Beginning';position.options[1].text='Near the latest message';
+  field('instructionDepth','Messages from the end','1 goes before the latest message. 0 goes at the end.');
+ }
+ for(const id of ['memo','instructions','instructionPosition','instructionDepth'])$(id).oninput=e=>{
+  if(!currentChat||loading)return;
+  const c=currentChat;
+  c[id]=id==='instructionDepth'?Number(e.target.value):e.target.value;
+  $('instructionDepthField').hidden=position.value!=='near';
+  c.updatedAt=iso();clearTimeout(memoTimer);
+  memoTimer=setTimeout(()=>{memoTimer=null;persistChat(c).catch(()=>{})},300);
+ };
+}
 function bind(defaultTheme){
  bindAppearance(defaultTheme);bindImport();bindV08();bindAttachments();bindPhoto();
  for(const button of document.querySelectorAll('[data-close]'))button.onclick=()=>$(button.dataset.close).close();
@@ -302,7 +328,7 @@ function bind(defaultTheme){
  $('newChat').onclick=()=>runUI(()=>wsNewChat(currentCharacter.id));$('send').onclick=()=>runUI(send);$('continueBtn').onclick=()=>runUI(()=>generate());$('reroll').onclick=rerollOpen;$('stop').onclick=()=>activeRequest?.abort();$('messageBox').onkeydown=e=>{if(e.key==='Enter'&&!e.shiftKey&&!e.isComposing&&e.keyCode!==229&&(!matchMedia('(pointer: coarse)').matches||!$('messageBox').value.trim())){e.preventDefault();runUI(send)}};
  for(const id of [...stringFields,...boolFields,...Object.keys(numericFields),'model','customModel','customApiFlavor','customImageInput'])$(id).onchange=()=>{if(operationBusy||loading){renderSettings();return}runUI(readSettings)};
  $('modelPreset').onchange=e=>{if(operationBusy||loading){renderSettings();return}chooseModelPreset(e.target.value)};$('provider').onchange=e=>{if(operationBusy||loading){e.target.value=state.settings.provider;return}const id=e.target.value;runUI(()=>switchProvider(id))};$('customBaseUrl').onchange=e=>{if(operationBusy||loading){e.target.value=state.settings.profiles.custom.baseUrl;return}runUI(changeCustomEndpoint)};$('apiKey').oninput=e=>{liveKeys.set(secretId(),e.target.value.trim());$('testResult').textContent=''};$('apiKey').onchange=()=>saveKeyFrom($('apiKey')).catch(showError);$('rememberKey').onchange=()=>{if(operationBusy||loading){$('rememberKey').checked=!!profile().rememberKey;return}runUI(()=>rememberKeyChange())};$('testConnection').onclick=()=>runUI(()=>testConnection());
- $('memo').oninput=e=>{if(!currentChat||loading)return;currentChat.memo=e.target.value;currentChat.updatedAt=iso();clearTimeout(memoTimer);const c=currentChat;memoTimer=setTimeout(()=>{memoTimer=null;persistChat(c).catch(()=>{})},300)};
+ bindChatNotes();
  $('autoMemory').oninput=e=>{if(!currentChat||loading)return;repairMemory(currentChat);currentChat.memory.summary=e.target.value;delete currentChat.memory.prepared;const h=currentChat.memory.history.at(-1);if(h&&h.throughId===currentChat.memory.throughId)h.text=e.target.value;currentChat.updatedAt=iso();renderMemory();clearTimeout(summaryTimer);const c=currentChat;summaryTimer=setTimeout(()=>{summaryTimer=null;persistChat(c).catch(()=>{})},300)};
  bindChatMemoryLimits();
  $('summarizeNow').onclick=()=>runUI(()=>summarizeMemory(currentChat,true));$('clearAutoMemory').onclick=()=>runUI(clearMemory);
@@ -361,7 +387,7 @@ async function bootstrap(){
   if(migration.legacyChanged)backupNotice('迁移后旧版又有改动。请从旧版导出并合并导入；新版不会用旧快照覆盖你的新剧情。');
   if(!onboardingSeen&&keyFor())await db.setMeta('onboardingSeen',true);else if(!onboardingSeen){setupProvider=state.settings.provider;setupStep=0;renderSetup();$('setupDialog').showModal()}
   if(navigator.storage?.persist)navigator.storage.persist().catch(()=>{});
- }catch(error){if(window.MizukiStore.writeLockLost)return;if(!db&&error.name==='VersionError')return showBlock('本地数据库版本比当前程序新','已停止写入。请联网刷新，使用新版程序继续。现有数据保留。');showBlock('记录暂时没有打开，请先保留数据','迁移或读取没有完成。不要清空浏览器，不要换端口；先下载可读取的备份，再按详细信息处理。',API.redact(error.message||String(error)));$('emergencyExport').hidden=false;$('emergencyExport').onclick=()=>emergencyDownload().catch(e=>showToast(e.message,true))}
+ }catch(error){if(window.MizukiStore.writeLockLost)return;if(!db&&error.name==='UpgradeBlockedError')return showBlock('本地数据库升级被阻塞',error.message);if(!db&&error.name==='VersionError')return showBlock('本地数据库版本比当前程序新','已停止写入。请联网刷新，使用新版程序继续。现有数据保留。');showBlock('记录暂时没有打开，请先保留数据','迁移或读取没有完成。不要清空浏览器，不要换端口；先下载可读取的备份，再按详细信息处理。',API.redact(error.message||String(error)));$('emergencyExport').hidden=false;$('emergencyExport').onclick=()=>emergencyDownload().catch(e=>showToast(e.message,true))}
 }
 // 单写锁（v0.30.1）：被占用时每 2 秒查一次，另一页放手后自动重新打开；也可以强制接管。被接管的旧页面不再写入。
 const WRITE_LOCK_NAME_V0301='mizuki-smallpack-single-writer',WRITE_LOCK_TAKEOVER_KEY_V0301='slothtale-write-lock-takeover';

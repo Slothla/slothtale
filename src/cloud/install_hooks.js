@@ -105,6 +105,7 @@ function installSiteHooks(){
   renderRoleStorageBadge(host,role,surface){
    if(surface!=='origin'&&mzMe)wsEl(host,'small',mzCardBadge(role.id),surface==='overview'?'tag':undefined);
    if(surface==='origin')cloudOriginBadgeV029(host,role);
+   if(surface==='overview'&&mzMe&&!role.roleArchived)cloudReviewEntryV035(host,role.id,()=>wsRender());
   },
   roleOrigin(role,localOrigin){
    if(!role)return localOrigin;

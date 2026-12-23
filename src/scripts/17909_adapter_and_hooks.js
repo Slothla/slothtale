@@ -149,7 +149,7 @@ async function scriptDispatchV026(record,method,args,ctx={}){
   case 'getChatId':return currentChat.id;
   case 'getUserName':return String(personaFor(currentChat)?.name||state.settings.userName||'你');
   case 'getVariables':return scriptSnapshotV026(record,args[0]);
-  case 'getCharacter':{const d=currentCharacter.cardV2?.data||{};return {name:String(d.name||currentCharacter.name||''),description:String(d.description||''),personality:String(d.personality||''),scenario:String(d.scenario||''),first_mes:String(d.first_mes||''),character_book:{entries:(d.character_book?.entries||[]).slice(0,500).map(e=>({content:String(e.content||''),name:String(e.name||e.comment||'')}))}};}
+  case 'getCharacter':{const d=currentCharacter.cardV2?.data||{};return {name:String(d.name||currentCharacter.name||''),description:String(d.description||''),personality:String(d.personality||''),scenario:String(d.scenario||''),first_mes:String(d.first_mes||''),greetings:roleGreetings(currentCharacter).map(g=>g.text),character_book:{entries:(d.character_book?.entries||[]).slice(0,500).map(e=>({content:String(e.content||''),name:String(e.name||e.comment||'')}))}};}
   case 'substituteMacros':{const value=String(args[0]||'');if(value.length>1024*1024)throw Error('宏文本过长。');const chat=clone(currentChat);chat.tavernVariables=scriptSnapshotV026(record);return TavernMacrosV025.expand(value,{...tavernMacroContextV025(chat),settings:clone(state.settings)},{mode:'message',allowSideEffects:false,messageKey:'script-read',sourceKey:'script-read'}).text;}
   case 'setVariables':{const scope=scriptWriteScopeV026(args[0]),patch=scriptCleanDataV026(args[1]);if(!patch||Array.isArray(patch)||typeof patch!=='object')throw Error('变量补丁必须是 JSON 对象。');const old=scope==='global'?state.settings.tavernGlobalVariables||{}:currentChat.tavernVariables||{},next=scriptValidateVariablesV026(args[2]?.replace===true?patch:{...old,...patch},scope);if(scope==='global'){state.settings.tavernGlobalVariables=next;await persistSettings();}else{currentChat.tavernVariables=next;await tavernVariableCheckpointV025();}scriptEmitV026('variables_changed',{scope});return clone(next);}
   case 'deleteVariable':{const scope=scriptWriteScopeV026(args[0]),old=scope==='global'?state.settings.tavernGlobalVariables||{}:currentChat.tavernVariables||{},result=scriptDeletePathV026(old,String(args[1]||'')),next=scriptValidateVariablesV026(result.data,scope);if(scope==='global'){state.settings.tavernGlobalVariables=next;await persistSettings();}else{currentChat.tavernVariables=next;await tavernVariableCheckpointV025();}scriptEmitV026('variables_changed',{scope});return {ok:true,deleted:result.deleted};}
@@ -202,9 +202,10 @@ function bindRolePanelV031(){
 function scriptThemedHtmlV031(html){
  const theme=document.documentElement.dataset.theme;
  const scheme=theme==='dark'||theme==='light'?theme:'light dark';
- const defaults='<style>@layer sloth-panel-defaults{:where(html){color-scheme:'+scheme+'}:where(body){color:light-dark(#2b2721,#ebe6dd);background-color:light-dark(#ece6dc,#171b23)}}</style>';
- // Keep a card's own declarations above the host defaults in the CSS cascade.
  const doctype=html.match(/^\s*<!doctype\s+[^>]*>/i)?.[0]||'';
+ // Let a full page lay out its own body children without an extra flex/grid item.
+ const view=doctype?':where(#mizuki-shared-view){display:contents}':'';
+ const defaults='<style>@layer sloth-panel-defaults{:where(html){color-scheme:'+scheme+'}:where(body){color:light-dark(#2b2721,#ebe6dd);background-color:light-dark(#ece6dc,#171b23)}'+view+'}</style>';
  return doctype+defaults+html.slice(doctype.length);
 }
 function scriptDestroyV026(key,reason='已停止',{retainInjections=false}={}){
@@ -221,7 +222,7 @@ async function scriptCreateV026(key,host,html,messageId,scripts,extra={}){
  for(const message of attached.warnings)scriptLogV026(c.id,{message});
  const trustFallback=await scriptTrustV027(c);
  if(scriptFramesV026.get(key)!==record)return;
- record.sandbox=MizukiSandboxV026.create({container:host,html:scriptThemedHtmlV031(html),scripts,plugins:attached.plugins.map(p=>({id:p.id,name:p.manifest.name,code:p.code})),permissions:scriptPermissionsV026(c,chat),trustFallback,messageId,shared:record.shared,mirror:scriptBuildMirrorV028(record,chat),
+ record.sandbox=MizukiSandboxV026.create({container:host,html:scriptThemedHtmlV031(html),scripts,plugins:scriptFramePlugins(attached.plugins,chat,c),permissions:scriptPermissionsV026(c,chat),trustFallback,messageId,shared:record.shared,mirror:scriptBuildMirrorV028(record,chat),
   sensitiveValues:()=>[...liveKeys.values()/*@if:site*/,...(SlothCloud.syncSensitiveValues?.()||[])/*@endif*/].filter(Boolean),forbiddenOrigins:[location.origin],
   dispatch:async(method,args,ctx)=>{try{return await scriptDispatchV026(record,method,args,ctx);}catch(e){scriptLogV026(c.id,{level:'warn',message:method+'：'+e.message});throw e;}},authorize:(permission,method,args,ctx)=>scriptAuthorizeV026(record,permission,method,args,ctx),
   onState:s=>{if(!scriptFramesV026.has(key))return;if(showScriptInitV0291(status,s,record))return;status.textContent=s.reason||({running:'脚本运行中',unresponsive:'脚本无响应，可停止',blocked:'未通过安全检查',paused:'脚本已暂停'}[s.state]||s.state);status.hidden=s.state==='running';if(['blocked','paused','unresponsive','error'].includes(s.state)){scriptLogV026(c.id,{level:'warn',message:status.textContent});if(!status.querySelector('button'))wsButton(status,'停止',()=>{scriptStoppedV026.add(key);scriptDestroyV026(key,'已停止；点击运行可重试');});}},

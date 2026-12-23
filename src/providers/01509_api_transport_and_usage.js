@@ -297,27 +297,31 @@
     anthropic:{name:'Claude 官方',baseUrl:'https://api.anthropic.com/v1',chat:'/messages',keyHeader:'x-api-key',
       headers:{'anthropic-version':'2023-06-01','anthropic-dangerous-direct-browser-access':'true'},
       keyUrl:'https://console.anthropic.com/settings/keys',creditUrl:'https://console.anthropic.com/settings/billing',
-      presets:[['claude-sonnet-5-5','Claude Sonnet 5.5'],['claude-opus-5-5','Claude Opus 5.5'],['claude-haiku-5-5','Claude Haiku 5.5']],aux:2},
+      presets:[['claude-sonnet-5-5','Claude Sonnet 5.5'],['claude-sonnet-4-6','Claude Sonnet 4.6'],['claude-opus-5-5','Claude Opus 5.5'],['claude-haiku-5-5','Claude Haiku 5.5']],aux:3},
     openai:{name:'OpenAI 官方',baseUrl:'https://api.openai.com/v1',
       keyUrl:'https://platform.openai.com/api-keys',creditUrl:'https://platform.openai.com/settings/organization/billing/overview',
-      presets:[['gpt-6.2-sol','GPT-6.2 Sol']],aux:0},
+      presets:[['gpt-6.2-sol','GPT-6.2 Sol'],['gpt-5.6-sol','GPT-5.6 Sol'],['gpt-6.3-astra','GPT-6.3 Astra']],aux:0},
     gemini:{name:'Gemini 官方 · Google AI Studio',baseUrl:'https://generativelanguage.googleapis.com/v1beta',
       chat:':generateContent',streamChat:':streamGenerateContent?alt=sse',keyHeader:'x-goog-api-key',
       keyUrl:'https://aistudio.google.com/apikey',creditUrl:'https://aistudio.google.com/billing',
-      presets:[['gemini-4-neon','Gemini 4 Neon'],['gemini-4-carbon','Gemini 4 Carbon'],['gemini-4-hydrogen','Gemini 4 Hydrogen'],['gemini-helium','Gemini Helium']],aux:3}
+      presets:[['gemini-4-neon','Gemini 4 Neon'],['gemini-4-carbon','Gemini 4 Carbon'],['gemini-4-hydrogen','Gemini 4 Hydrogen'],['gemini-helium','Gemini Helium'],['gemini-3.8-flash','Gemini 3.8 Flash']],aux:3}
   };
   const officialIds=Object.freeze(Object.keys(official));
   const levels={low:'low',medium:'medium',high:'high'};
   // off is omitted for models with mandatory or uncertain reasoning.
   const effortRules={
     anthropic:[
+      [/^claude-sonnet-4-6$/,'high',{...levels,max:'max',off:'disabled'}],
       [/^claude-opus-5-5\b/,'medium',levels],
       [/^claude-haiku-5-5\b/,'medium',{...levels,off:'between_tools'}],
       [/^claude-(?:sonnet|haiku|opus)-5\b/,'high',{...levels,off:'between_tools'}],
       [/^claude-(?:sonnet|haiku|opus)-4-[6-9]\b/,'high',{...levels,off:'disabled'}]
     ],
-    gemini:[[/^gemini-4-carbon\b/,'medium',levels],[/^gemini-(?:[34]\b|helium$)/,'high',levels]],
+    gemini:[[/^gemini-3\.8-flash$/,'medium',levels],[/^gemini-4-carbon\b/,'medium',levels],[/^gemini-(?:[34]\b|helium$)/,'high',levels]],
     openai:[
+      [/^gpt-5\.6-sol$/,'medium',{...levels,xhigh:'xhigh',max:'max',off:'none'}],
+      // Chat Completions may reject max for Astra.
+      [/^gpt-6\.3-astra$/,'medium',{...levels,xhigh:'xhigh'}],
       [/^gpt-5\.(?:1|2|4)(?:-\d{4}-\d\d-\d\d)?$/,'none',{...levels,off:'none'}],
       [/^gpt-5\.5(?:-\d{4}-\d\d-\d\d)?$/,'medium',{...levels,off:'none'}],
       [/^(?:gpt-[56](?:[.\-]|$)|o\d)/i,'medium',levels]
@@ -426,7 +430,10 @@
     }
     payload[field]=n;
   }
-  const vettedOpenRouterModels=new Map(Object.entries({"google/gemini-helium": {"defaultEffort": "medium", "sampling": []}, "google/gemini-4-argon": {"defaultEffort": "medium", "sampling": ["temperature", "topP"]}, "google/gemini-4-hydrogen": {"defaultEffort": "medium", "sampling": ["temperature", "topP"]}, "google/gemini-4-carbon": {"defaultEffort": "medium", "sampling": ["temperature", "topP"]}, "google/gemini-4-neon": {"defaultEffort": "high", "sampling": ["temperature", "topP"]}, "openai/gpt-5.6-sol": {"defaultEffort": null, "sampling": []}, "openai/gpt-6.2-sol": {"defaultEffort": "medium", "sampling": []}, "anthropic/claude-opus-5.5": {"defaultEffort": "high", "sampling": [], "explicitCache": "anthropic"}, "anthropic/claude-sonnet-5.5": {"defaultEffort": "high", "sampling": [], "explicitCache": "anthropic"}, "anthropic/claude-sonnet-4.6": {"defaultEffort": "high", "sampling": [], "explicitCache": "anthropic"}}));
+  const vettedOpenRouterModels=new Map(Object.entries({
+    'deepseek/deepseek-v3.2':{defaultEffort:null,binary:true,sampling:samplingFields.map(([key])=>key)},
+    'google/gemini-3.8-flash':{defaultEffort:'medium',sampling:['temperature','topP']},
+    "google/gemini-helium": {"defaultEffort": "medium", "sampling": []}, "google/gemini-4-argon": {"defaultEffort": "medium", "sampling": ["temperature", "topP"]}, "google/gemini-4-hydrogen": {"defaultEffort": "medium", "sampling": ["temperature", "topP"]}, "google/gemini-4-carbon": {"defaultEffort": "medium", "sampling": ["temperature", "topP"]}, "google/gemini-4-neon": {"defaultEffort": "high", "sampling": ["temperature", "topP"]}, "openai/gpt-5.6-sol": {"defaultEffort": null, "sampling": []}, "openai/gpt-6.2-sol": {"defaultEffort": "medium", "sampling": []}, "anthropic/claude-opus-5.5": {"defaultEffort": "high", "sampling": [], "explicitCache": "anthropic"}, "anthropic/claude-sonnet-5.5": {"defaultEffort": "high", "sampling": [], "explicitCache": "anthropic"}, "anthropic/claude-sonnet-4.6": {"defaultEffort": "high", "sampling": [], "explicitCache": "anthropic"}}));
   function routerOptionsV029(settings){let inherited={};try{if(typeof root.getRoutingSettingsV029==='function')inherited=root.getRoutingSettingsV029()||{};}catch{}return {...inherited,...(settings||{})};}
   const forcedRouterReasoning=model=>/^(?:z-ai\/glm-5\.3|google\/gemini-4-argon)/.test(model);
   function canToggleReasoning(profile){
@@ -457,7 +464,8 @@
     if(Array.isArray(fields))return samplingFields.filter(([,field])=>fields.includes(field)).map(([key])=>key);
   }
   function routerReasoning(model){
-    return {supported:routerModelRow(model)?.supportsReasoning,usesDefault:!!vettedOpenRouterModels.get(model)?.defaultEffort};
+    const known=vettedOpenRouterModels.get(model);
+    return {supported:routerModelRow(model)?.supportsReasoning,usesDefault:!!known?.defaultEffort,binary:!!known?.binary};
   }
   function clearModelCache(){
     const storage=root.localStorage;
@@ -589,7 +597,10 @@
     const o=options||{}, profile=profileOf(o.profile);
     let s=o.settings||{};
     const flavor=flavorOf(profile), kind=o.kind||'chat', isChat=kind==='chat';
-    const effort=isChat&&['low','medium','high'].includes(s.reasoning)?s.reasoning:!isChat&&isHelium(profile)?'medium':'off';
+    const extended=['xhigh','max'].includes(s.reasoning)&&officialIds.includes(profile.id)&&officialReasoningFor(profile).levels?.[s.reasoning];
+    // A level kept from a model that offers xhigh or max falls back to high, never silently to off.
+    const chosen=['xhigh','max'].includes(s.reasoning)&&!extended?'high':s.reasoning;
+    const effort=isChat&&(extended||['low','medium','high'].includes(chosen))?chosen:!isChat&&isHelium(profile)?'medium':'off';
     const model=plain(profile.model).trim();
     if(!model) throw new ApiError(0,'还没有选择模型','请在设置中填写服务商提供的模型 ID。','configuration');
     if(!Array.isArray(o.messages)||!o.messages.length) throw new ApiError(0,'没有可发送的内容','请先输入一条消息。','configuration');
@@ -627,10 +638,10 @@
     const providerDefault=effort==='off'&&(rule?.usesDefault?rule.defaultEffort:capability?.defaultEffort);
     const budgetEffort=effort!=='off'?effort:providerDefault||(forcedReasoning?'low':'off');
     // Keep default Chat Completions identical to the custom OpenAI endpoint.
-    const addReasoningReserve=flavor==='openrouter'||rule?.supported&&(native||isChat&&effort!=='off');
+    const addReasoningReserve=flavor==='openrouter'||rule?.supported&&(native||isChat&&(effort!=='off'||model==='gpt-6.3-astra'));
     if(budgetEffort!=='off'&&addReasoningReserve) {
-      const share={low:.8,medium:.5,high:.2}[budgetEffort];
-      const minimum={low:2048,medium:4096,high:8192}[budgetEffort];
+      const share={low:.8,medium:.5,high:.2,xhigh:.2,max:.2}[budgetEffort];
+      const minimum={low:2048,medium:4096,high:8192,xhigh:8192,max:8192}[budgetEffort];
       total=Math.max(base+minimum,Math.ceil(base/share));
     } else if(effort!=='off'&&flavor==='deepseek') {
       total=base+({low:4096,medium:8192,high:16384}[effort]);
@@ -652,7 +663,8 @@
       if(providerDefault){
         const label={medium:'中',high:'高'}[providerDefault];
         warnings.push('这个模型必须使用推理，已省略关闭参数，按模型默认运行。本地按“'+label+'”预留输出余量。');
-      }else payload.reasoning=effort==='off'?(forcedReasoning?{effort:'low'}:{enabled:false}):{effort};
+      }else if(capability?.binary)payload.reasoning={enabled:effort!=='off'};
+      else payload.reasoning=effort==='off'?(forcedReasoning?{effort:'low'}:{enabled:false}):{effort};
       if(forcedReasoning&&!providerDefault&&effort==='off') warnings.push('这个模型的推理不能关闭，本次按“低”推理发送，并预留了输出余量。');
       if(isChat) warnings.push('OpenRouter 的推理开关和档位取决于所选模型；强制推理模型可能不能关闭。');
     } else if(rule){
@@ -770,6 +782,8 @@
       }
     }
     if(flavor==='openrouter'){const route=root.MizukiRouterTransportV029.preference(routerOptionsV029(s));if(route.error)throw new ApiError(0,route.error,'','configuration');if(route.mode!=='none')payload.provider={order:route.order,allow_fallbacks:route.mode!=='only'};
+      if(model==='deepseek/deepseek-v3.2'&&route.mode==='only'&&route.order.every(slug=>slug.split('/')[0]==='deepseek'))
+        throw new ApiError(0,'DeepSeek 官方已不提供 V3.2。请在服务商偏好中加入支持该模型的第三方服务商，或取消锁定。','','configuration');
       if(model==='google/gemini-4-argon'&&route.mode==='only'&&!route.order.includes('google-vertex'))
         warnings.push('当前锁定的服务商不含 Google Vertex，无法调用 Argon。请加入 google-vertex 或取消锁定。');
     }

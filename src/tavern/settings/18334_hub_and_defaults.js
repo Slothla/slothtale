@@ -4,7 +4,7 @@ function tavernMountHubV027(){
  let hub=$('tavernHubV027');
  if(!hub){
   hub=document.createElement('details');hub.id='tavernHubV027';hub.className='section tavern-hub-v027';
-  wsEl(hub,'summary','酒馆兼容');settings.querySelector('h1')?.after(hub);
+  wsEl(hub,'summary','酒馆插件与导入默认值');settings.querySelector('h1')?.after(hub);
  }
  const legacy=$('tavernGlobalSettingsV025'),scripts=$('scriptGlobalV026');
  hub.replaceChildren(hub.firstElementChild);
@@ -49,7 +49,7 @@ async function tavernPrepareRoleV027(c,dialog){
    await scriptSavePermissionV026(latest,{run:true});
   }
  }
- if(!installed)showToast('角色设置已应用。兼容插件可从设置里的“酒馆兼容”导入插件包。');
+ if(!installed)showToast('角色设置已应用。可在设置的“角色卡显示与插件”里导入插件包。');
  else showToast('兼容插件和角色设置已准备好。');
 }
 function tavernRenderRoleTabV027(parent,c){

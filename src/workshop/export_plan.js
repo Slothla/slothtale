@@ -57,15 +57,17 @@ const WorkshopExport=Object.freeze({
       let output={card:built.card};
       if(opts.target==='personal')output={card:{spec:'slothtale_personal_card',schema_version:1,payload:{card:built.card,intent:{mode:opts.mode}}}};
       if(opts.target==='od'){output=workshopODFiles(built,opts,loss,writeTracker,rp);if(rp)output.files.push({name:'creator_notes.txt',text:d.creator_notes});}
-      function inspectText(fieldId,path,text){
+      // L22 follows the text this target actually emits. OD emits files; source-only V2 text stays in the project.
+      function inspectText(fieldId,path,text,emitted=true){
         if(typeof text!=='string')return;
         if(/<!--\s*(?:image|photo)\s*:/i.test(text))loss('L08',fieldId,path,'旧图像块原样保留');
         if(/{{(?!user}}|char}})[^}]+}}/i.test(text))loss('L19',fieldId,path,'未知占位符原样保留');
         if(opts.target==='od'&&text.includes('<!--'))loss('L09',fieldId,path,'隐藏块保持原文，目标展示需核对');
-        if(text.length>(cap.maxTextLength??Infinity))loss('L22',fieldId,path,'超出目标文字限额','block');
+        if(emitted&&text.length>(cap.maxTextLength??Infinity))loss('L22',fieldId,path,'超出目标文字限额','block');
       }
-      for(const k of WorkshopCCv2.textFields)inspectText('F04',k,d[k]);
-      if(Array.isArray(d.alternate_greetings))d.alternate_greetings.forEach((v,i)=>inspectText('F05','alternate_greetings['+i+']',v));
+      const written=new Set((output.files??[]).map(f=>f.text)),inOutput=v=>opts.target!=='od'||written.has(v);
+      for(const k of WorkshopCCv2.textFields)inspectText('F04',k,d[k],inOutput(d[k]));
+      if(Array.isArray(d.alternate_greetings))d.alternate_greetings.forEach((v,i)=>inspectText('F05','alternate_greetings['+i+']',v,inOutput(v)));
       for(const file of output.files??[])if(file.name.endsWith('.txt'))inspectText('F03',file.name,file.text);
       const size=new TextEncoder().encode(JSON.stringify(output.card??output)).length;
       if(opts.target==='personal'&&size>4194304)loss('L22','F12','file','个人卡超过'+/*@if:site*/'上传到小站的'+/*@endif*/'上限（4 MiB），请精简个人卡副本','block');
@@ -104,7 +106,7 @@ const WorkshopCardCodec=Object.freeze({
       const original=typeof input==='string'?new TextEncoder().encode(input):new Uint8Array(input);
       const text=new TextDecoder('utf-8',{fatal:true}).decode(original),doc=JSON.parse(text);
       if(fields.sourceHasCredentials(text))throw Error('原件含受限配置，请仅保留文件引用');
-      let role,layout,scene,resources=[],losses=[];
+      let role,layout,scene,unknownPublic,resources=[],losses=[];
       const publicMaterials=Object.create(null),omittedPublic=[];
       if(format==='od'){
         if(!doc.fields||!doc.header||!Array.isArray(doc.greetings))throw Error('需要已识别的 OD 字段及开场');
@@ -141,11 +143,22 @@ const WorkshopCardCodec=Object.freeze({
           }
           for(const sourcePath of omittedPublic)losses.push({id:'L20',sourcePath,preservedAt:'原件',message:'此子项仅保留在原件'});
 
+        }else if(ext&&Object.hasOwn(ext,'slothtale_workshop_v1')){
+          // An unknown version is unsupported material: carry it verbatim or leave it in the original file.
+          const w=ext.slothtale_workshop_v1,path='cardV2.data.extensions.slothtale_workshop_v1';
+          let kept=false;
+          try {
+            fields.data({material:w});
+            kept=WorkshopCCv2.publicCell(['cardV2','data','extensions','slothtale_workshop_v1'],w);
+          } catch { kept=false; }
+          if(kept)unknownPublic={value:structuredClone(w)};
+          losses.push({id:'L20',sourcePath:path,preservedAt:kept?'卡内原样':'原件',message:kept?'未知版本的公共扩展原样保留，未启用':'未知版本的公共扩展仅保留在原件'});
         }
       }
       let current=model.fromRole(role);
-      if(layout||Object.keys(publicMaterials).length||omittedPublic.length){
+      if(layout||unknownPublic||Object.keys(publicMaterials).length||omittedPublic.length){
         const hints={publicMaterials,omittedPublic};if(layout)hints.textLayout=layout;
+        if(unknownPublic)hints.unknownPublic=unknownPublic;
         current=model.edit(current,['workshop','authoring','targetHints'],{present:true,value:hints});
       }
       if(scene)current=model.edit(current,['workshop','visual','sceneProtocol'],{present:true,value:scene});

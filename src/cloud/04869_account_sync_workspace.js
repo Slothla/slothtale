@@ -28,7 +28,7 @@ function mzUpdateStatus(){
   $('mzSiteBtn').textContent=mzMe.email+' · '+mzSyncStatus();
 }
 async function mzExportData(){
-  const result={version:'v0.34.1',email:mzMe.email,chats:[],cards:[],companion:[]};
+  const result={version:'v0.34.2',email:mzMe.email,chats:[],cards:[],companion:[]};
   for(const name of ['chats','cards','companion']){
     for(const item of (await syncAdapterV030().list(name)).rows){
       if(!item.deleted&&!item.withdrawn) result[name].push(await syncAdapterV030().get(name,item.id));
@@ -320,6 +320,8 @@ async function mzCardPanel(container, mode) {
   if (id) {
     const link = mzCards.get(id);
     mzCardText(container, 'h3', (currentCharacter.displayName || currentCharacter.name) + ' · ' + mzCardBadge(id));
+    const review=wsEl(container,'div');
+    cloudReviewEntryV035(review,id,reload);
     if(link?.remoteId){
       const remote=await syncAdapterV030().get('cards',link.remoteId).catch(()=>null),record=remote||link;
       const stamp=fmtWhen(record.updatedAt);
@@ -336,7 +338,14 @@ async function mzCardPanel(container, mode) {
     preview();
     mzCardButton(container, link?.remoteId ? '更新到云端' : mzMe?.github?'上传到云端':'上传到小站', async () => {
       if (!(await mzConsent())) return;
-      await mzCardJob('write:' + id, () => mzPublishCard(id, 'private'));
+      try{
+        await mzCardJob('write:' + id, () => mzPublishCard(id, 'private'));
+      }catch(error){
+        if(error.code!=='CARD_REVIEW')throw error;
+        review.replaceChildren();
+        cloudReviewEntryV035(review,id,reload);
+        return;
+      }
       showToast(mzMe?.github?'角色卡已上传到云端。':'角色卡已保存到小站。');
       await reload();
     });

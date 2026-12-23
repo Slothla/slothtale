@@ -31,6 +31,11 @@ async def main():
             await pg.fill('#apiKey','sk-offline-test-not-a-real-key');await pg.dispatch_event('#apiKey','change')
             options=await pg.locator('#modelPreset option').evaluate_all('(xs)=>xs.map(x=>x.value)')
             assert 'z-ai/glm-5.3-flash' in options and '__custom' in options
+            assert options[0]=='deepseek/deepseek-v4.1-flash-1214'
+            assert 'deepseek/deepseek-v3.2' in options and 'google/gemini-3.8-flash' in options
+            await pg.select_option('#modelPreset','deepseek/deepseek-v3.2')
+            await pg.wait_for_function("document.querySelector('#reasoningHint').textContent.includes('仅支持开启或关闭')")
+            assert await pg.locator('#reasoning option:not([hidden])').evaluate_all('(xs)=>xs.map(x=>x.textContent)')==['关闭','开启']
             await pg.select_option('#modelPreset','z-ai/glm-5.3-flash');await pg.click('#testConnection')
             await pg.wait_for_function("!document.getElementById('testConnection').disabled")
             assert LOG['all'][-1]['model']=='z-ai/glm-5.3-flash'

@@ -148,8 +148,61 @@ function createWorkshopProject(services, model, fields) {
       fields.data(n.output);requireValue(n.outputHash===contentHash(n.output)&&verifiedHash(n)===n.verifiedHash);
     } else requireValue(['running','pending'].includes(n.status)&&n.output===null&&n.outputHash===null&&n.verifiedHash===null);
   }
+  // W3 creation state. Optional, so schema 1 files written before W3 stay valid as they are.
+  const creationKeys=['schemaVersion','entry','roleMode','language','workflow','brief','interview','tier','modules','draft','auditState','ledger'];
+  const creationDefaults=()=>({schemaVersion:1,entry:'idea',roleMode:'rp',language:'zh',workflow:'unset',brief:[],
+    interview:{rounds:0,granted:4,stop:null,asked:[]},tier:null,modules:[],draft:{head:null,base:null,lineage:[]},
+    auditState:{cycle:0,audits:0,repairs:0,verifies:0,blocked:false,status:'idle'},ledger:[]});
+  function creationOK(c,versions) {
+    exact(c,creationKeys);fields.data(c);
+    requireValue(c.schemaVersion===1&&['idea','adjust','convert','review'].includes(c.entry)&&['rp','companion'].includes(c.roleMode)&&
+      word(c.language)&&['unset','summary','direct'].includes(c.workflow)&&(c.tier===null||['light','standard','runtime-heavy'].includes(c.tier)));
+    requireValue([c.brief,c.modules,c.ledger].every(Array.isArray));
+    const ids=new Set();
+    for(const b of c.brief) {
+      exact(b,['id','slot','text','label','source','locked'],['match']);
+      requireValue(word(b.id)&&!ids.has(b.id)&&word(b.slot)&&typeof b.text==='string'&&labels.includes(b.label)&&word(b.source)&&
+        typeof b.locked==='boolean'&&(!own(b,'match')||Array.isArray(b.match)&&b.match.every(word)));
+      // An assumption is never user-confirmed canon, and the model cannot sign a user decision.
+      requireValue(b.source==='user'||b.label==='assumed'&&!b.locked);
+      ids.add(b.id);
+    }
+    exact(c.interview,['rounds','granted','stop','asked']);
+    requireValue(integer(c.interview.rounds)&&integer(c.interview.granted)&&c.interview.rounds<=c.interview.granted&&
+      [null,'ready','delegated','checkpoint'].includes(c.interview.stop)&&Array.isArray(c.interview.asked));
+    exact(c.draft,['head','base','lineage']);
+    requireValue(Array.isArray(c.draft.lineage)&&[c.draft.head,c.draft.base,...c.draft.lineage].every(id=>id===null||versions.has(id)));
+    exact(c.auditState,['cycle','audits','repairs','verifies','blocked','status']);
+    requireValue(['cycle','audits','repairs','verifies'].every(k=>integer(c.auditState[k]))&&typeof c.auditState.blocked==='boolean'&&
+      word(c.auditState.status)&&c.auditState.repairs<=c.auditState.cycle&&c.auditState.verifies<=c.auditState.repairs);
+    for(const row of c.ledger) requireValue(fields.record(row)&&word(row.step)&&integer(row.planned)&&integer(row.sent)&&word(row.status));
+  }
+  // Adds the creation state to a project that predates it. Idempotent; existing state is left alone.
+  function migrate(p) {
+    validate(p);
+    if(!own(p,'creation')) {p.creation=creationDefaults();p.checkpointSeq++;}
+    return p;
+  }
   function validate(p) {
-    exact(p,['format','schemaVersion','projectId','activeRevision','versions','sources','nodes','checkpointSeq','persistedSeq']);
+    exact(p,['format','schemaVersion','projectId','activeRevision','versions','sources','nodes','checkpointSeq','persistedSeq'],['creation','jobCalls','jobPlans']);
+    if(own(p,'jobPlans')) {
+      requireValue(Array.isArray(p.jobPlans)&&new Set(p.jobPlans.map(x=>x.job)).size===p.jobPlans.length);
+      for(const plan of p.jobPlans) {
+        exact(plan,['job','fingerprint','sourceHash','ruleHash','selectionHash','leafTemplate','mergeTemplate','roleMode','leaves']);
+        requireValue([plan.job,plan.fingerprint,plan.sourceHash,plan.ruleHash,plan.selectionHash,plan.leafTemplate,plan.mergeTemplate].every(digest));
+        requireValue(['rp','companion'].includes(plan.roleMode)&&Array.isArray(plan.leaves)&&plan.leaves.every(digest));
+      }
+    }
+    if(own(p,'jobCalls')) {
+      requireValue(Array.isArray(p.jobCalls));
+      for(const row of p.jobCalls) {
+        exact(row,['job','input','capability','estimated','state','prompt','completion','cost','reservedCost']);
+        requireValue([row.job,row.input,row.capability].every(digest)&&integer(row.estimated)&&
+          ['sent','done','failed','unknown','refused'].includes(row.state)&&
+          [row.prompt,row.completion].every(n=>n===null||integer(n))&&
+          [row.cost,row.reservedCost].every(n=>n===null||Number.isFinite(n)&&n>=0));
+      }
+    }
     requireValue(p.format===format && p.schemaVersion===1 && word(p.projectId) && integer(p.checkpointSeq) &&
       integer(p.persistedSeq)&&p.persistedSeq<=p.checkpointSeq);
     requireValue([p.versions,p.sources,p.nodes].every(Array.isArray));
@@ -160,6 +213,7 @@ function createWorkshopProject(services, model, fields) {
       prior.add(v.id);
     }
     requireValue(p.versions.some(v=>v.id===p.activeRevision&&v.state==='accepted'));
+    if(own(p,'creation')) creationOK(p.creation,prior);
     p.sources.forEach(sourceOK);requireValue(new Set(p.sources.map(s=>s.id)).size===p.sources.length);
     const nodes=new Map();
     for(const n of p.nodes) {
@@ -263,8 +317,18 @@ function createWorkshopProject(services, model, fields) {
     const p=validate(JSON.parse(text));
     // A validated file is a durable boundary. Interrupted requests need fresh tickets.
     p.persistedSeq=p.checkpointSeq;
+    for(const call of p.jobCalls??[])if(call.state==='sent'){call.state='unknown';p.checkpointSeq++;}
     for(const n of p.nodes) if(n.status==='running') {n.status='pending';n.baseRevision++;p.checkpointSeq++;}
     return attach(p);
   }
-  return {create,validate,propose,decide,addSource,matchSource,begin,commit,invalidate,status,save,open,resumeStorage};
+  // Remove obsolete job nodes and all transitive consumers in one topological pass.
+  function discard(p,ids) {
+    const removed=new Set(ids);
+    p.nodes=p.nodes.filter(n=>{
+      if(!removed.has(n.nodeId)&&!n.dependencies.some(id=>removed.has(id)))return true;
+      removed.add(n.nodeId);return false;
+    });
+    if(removed.size)p.checkpointSeq++;
+  }
+  return {create,validate,propose,decide,addSource,matchSource,begin,commit,invalidate,discard,status,save,open,resumeStorage,migrate};
 }

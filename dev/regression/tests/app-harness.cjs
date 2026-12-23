@@ -32,12 +32,13 @@ class Element{
  getBoundingClientRect(){return {top:0,left:0,width:600,height:400}}focus(){}showModal(){this.open=true}close(v){if(v!==undefined)this.returnValue=v;this.open=false;for(const f of this.listeners.close||[])f({target:this})}click(){this.onclick?.({target:this})}
 }
 class MemoryDatabase{
- constructor(){this.maps=Object.fromEntries(['meta','chatIndex','chats','characters','secrets','snapshots'].map(n=>[n,new Map()]));this.events=[];this.name='test-double-memory-idb';}
+ constructor(){this.maps=Object.fromEntries(['meta','chatIndex','chats','characters','secrets','snapshots','roleAssets','assetBlobs'].map(n=>[n,new Map()]));this.events=[];this.name='test-double-memory-idb';}
  close(){}
  transaction(storeNames,mode='readonly'){
   const names=Array.isArray(storeNames)?storeNames:[storeNames],db=this,writable=mode==='readwrite';
   const local=Object.fromEntries(names.map(n=>[n,writable?new Map([...db.maps[n]].map(([k,v])=>[k,cl(v)])):db.maps[n]]));
-  const tx={active:true,pending:0,error:null,objectStore(name){if(!names.includes(name))throw Error('Unknown store '+name);const map=local[name],keyPath=['meta','secrets'].includes(name)?'key':'id';return {
+  const tx={active:true,pending:0,error:null,objectStore(name){if(!names.includes(name))throw Error('Unknown store '+name);const map=local[name],keyPath=({roleAssets:'roleId',assetBlobs:'hash'})[name]||(['meta','secrets'].includes(name)?'key':'id');return {
+   getKey:key=>request(()=>map.has(key)?key:undefined),getAllKeys:()=>request(()=>[...map.keys()]),
    get:key=>request(()=>cl(map.get(key))),getAll:()=>request(()=>cl([...map.values()])),put:value=>request(()=>{if(!writable)throw Error('Readonly write');const v=cl(value);if(v[keyPath]===undefined)throw Error('Missing '+keyPath);map.set(v[keyPath],v);return v[keyPath]}),
    add:value=>request(()=>{
     if(!writable)throw Error('Readonly write');

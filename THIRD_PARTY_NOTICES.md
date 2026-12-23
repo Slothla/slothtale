@@ -13,8 +13,11 @@
 | jose | 6.2.18（站点锁文件） | 自部署 Worker 身份令牌验证，由 npm ci 安装 | MIT · licenses/jose.txt（取自 npm 包 jose@6.2.18 的 LICENSE.md） |
 | Wrangler | 4.168.0 | 自部署 CLI，由 npm ci 安装 | MIT OR Apache-2.0 · 版本和许可声明见 site-template/package-lock.json（下载站点包为 package-lock.json）；依赖包自带原文 |
 | Open-Meteo | 在线服务，无捆绑版本 | 可选天气数据 | CC BY 4.0 · https://open-meteo.com/ · 在线服务，按 CC BY 4.0 署名，许可正文见链接 https://creativecommons.org/licenses/by/4.0/ ，不随包附带 |
+| Stable Character Builder（方法） | v2026111703 | 角色创作与审计的方法来源：改编进 `src/workshop/scb_templates.js`；改动：用中文重写，并重组为按任务发送的模板 | CC BY 4.0 · 作者 sloth03 · 按 CC BY 4.0 署名并注明改动，许可正文见链接 https://creativecommons.org/licenses/by/4.0/ ，方法原包不随包附带 |
 
 随包分发的第三方组件，许可证完整原文都在 `licenses/` 目录。有两项不随包分发，所以 `licenses/` 里没有对应正文：Wrangler 由使用者自己用 npm 安装，许可原文在它的依赖包里；Open-Meteo 是在线数据服务，本项目不分发它的任何代码或数据，只按 CC BY 4.0 的要求署名并给出许可链接。
+
+Stable Character Builder 是 sloth03 创作的角色卡写作方法，采用 CC BY 4.0。本项目没有分发方法原包，只把其中一部分规则改编成 `src/workshop/scb_templates.js` 里的任务模板：文字用中文重写，结构重组为按任务发送的模板，每个模板记录了对应的原包文件和版本。原方法的署名只针对方法本身，不延伸到用户自己写的角色内容。
 
 独立编写的 TavernHelper 兼容代码保留插件目录内的 LICENSE.txt 与 THIRD_PARTY_NOTICES.txt。
 

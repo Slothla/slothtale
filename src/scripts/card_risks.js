@@ -111,6 +111,7 @@ function scanCardScriptRisks(card){
   const candidates=script&&literals(text),beforeNetwork=result.network?.count||0,beforeFrame=result.frame?.count||0;
   for(const match of text.matchAll(/\b(?:window\s*\.\s*(?:parent|top)|(?:parent|top)\s*\.\s*document)\b/g))hit('host');
   for(const match of text.matchAll(/\b(?:localStorage|indexedDB)\b/g))hit('storage');
+  for(const match of text.matchAll(/\bsetChatMessages?\s*(?:\?\.)?\s*\(/g))hit('editHistory');
   for(const match of text.matchAll(/\beval\s*\(|\bnew\s+Function\b/g))hit('code');
   for(const match of text.matchAll(/\b(import|importScripts|fetch|WebSocket|EventSource|sendBeacon)\s*\(\s*/g)){
    const arg=text.slice(match.index+match[0].length);

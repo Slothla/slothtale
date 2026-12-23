@@ -122,7 +122,7 @@ async def main():
             checks.append('F images and 320-message asynchronous bottom pin; user scroll releases; G latest-only desktop/mobile status and plain-card absence')
             await open_settings(page)
             groups=page.locator('.settings-group-v028 > summary')
-            await expect(groups).to_have_text(['基础设置','平台兼容','备份与恢复','同步','高级设置'])
+            await expect(groups).to_have_text(['基础设置','角色卡显示与插件','备份与恢复','同步','高级设置'])
             for summary in await groups.all():
                 await expect(summary).to_be_visible()
             sync=page.locator('#syncSettingsV030 #wsSiteSettings')

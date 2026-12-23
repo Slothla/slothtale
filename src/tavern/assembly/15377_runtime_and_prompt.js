@@ -170,7 +170,7 @@ librarianPack=function(items,budget,chat){
 };
 function tavernAssembleRPV025(chat,options={}){
  const c=mvuRequestCharacterV028(currentCharacter,chat),d=c.cardV2.data,s=state.settings,t=trackerOn(c)?ensureTracker(chat,c):null;
- const messages=[],blocks=[],currentState=[],depthRows=[];
+ const messages=[],blocks=[],currentState=[];
  const push=(id,text,layer='D',stability='每轮变化',role='system')=>{if(text!==''&&text!=null){blocks.push({id,text,layer,stability,role,index:messages.length});messages.push({role,content:text});}};
  const expand=(text,key,mode='prefix')=>{
   const named=tavernExpandV025(contextText(text),chat,key,mode,currentState);
@@ -191,6 +191,7 @@ function tavernAssembleRPV025(chat,options={}){
  if(chat.voiceSnapshot)for(const row of stableCardBlocks({...chat,worldBookSnapshot:[]},c))push('常驻资料',expand(row.content,'stable:'+messages.length),'B','冻结');
  if(mode==='librarian'&&mvuWorldSnapshotV028(chat)?.length){const en=companionLanguage(c)==='en';push('常驻资料',(en?'[Persistent world book · reference facts]':'[常驻资料 · 世界书]')+'\n'+mvuWorldSnapshotV028(chat).map((e,i)=>tavernBookTextV025({...e,id:'snapshot:'+i},chat,'prefix',currentState)).join('\n\n'),'B','冻结');}
  if(chat.memo?.trim())push('手写记忆','[User-authored continuity notes]\n'+contextText(chat.memo),'B','稳定');
+ const depthRows=chatInstructionRows(chat,text=>push('本对话指令',text,'B','稳定'));
  if(world){
   const constants=world.constants.filter(e=>e.position!==4);
   if(constants.length)push('常驻世界书（'+constants.length+' 条）','[常驻资料 · 世界书]\n'+constants.map(e=>tavernBookTextV025(e,chat,'prefix',currentState)).join('\n\n'),'C','冻结');
@@ -207,10 +208,8 @@ function tavernAssembleRPV025(chat,options={}){
   depthRows.push({id:'深度注入',depth:n,role,text:expand(depth.prompt,'depth-prompt',n?'prefix':'tail')});
  }
  for(const entry of world?.depthEntries||[])depthRows.push({id:'世界书深度 · '+entry.title,depth:entry.depth,role:entry.role,text:tavernBookTextV025(entry,chat,entry.depth?'prefix':'tail',currentState)});
- for(let i=0;i<=history.length;i++){
-  for(const entry of depthRows.filter(e=>e.depth>0&&Math.max(0,history.length-e.depth)===i))push(entry.id,entry.text,'C','每轮变化',entry.role);
-  if(i<history.length)push('消息 · '+history[i].id,history[i].content,'C','稳定',history[i].role);
- }
+ pushHistoryWithDepth(history,depthRows,entry=>push(entry.id,entry.text,'C','每轮变化',entry.role),
+  m=>push('消息 · '+m.id,m.content,'C','稳定',m.role));
  const historyEnd=messages.length;
  const selected=selectedMemories(chat);
  if(selected?.text&&mode!=='tavern')push('图书管理员','[Reference library · selected memories]\n'+(selected.tavernProcessed?selected.text:tavernExpandV025(selected.text,chat,'librarian','tail',currentState)));
@@ -243,6 +242,7 @@ promptMessages=function(chat,options={}){
   const original=tavernLegacyPromptV025(chat,options),assembly=companionAssemblyResults.get(chat),currentState=[],history=[...(chat.companion.tail||[]).map(m=>({role:m.role,content:companionMessage(m)})),...tavernHistoryV025(chat,ContextWindow.tail(chat,companionWindowStart(chat)))];let hi=0;
   const messages=original.map((m,i)=>{
    const block=assembly?.blocks.find(b=>b.index===i),layer=block?.layer||'D';
+   if(block?.id==='instructions')return m;
    if(block?.id==='history'){const archived=history[hi++];return archived?{role:archived.role,content:archived.content}:m;}
    return {...m,content:typeof m.content==='string'?tavernExpandV025(m.content,chat,'companion:'+i,layer==='D'?'tail':'prefix',currentState):m.content};
   });

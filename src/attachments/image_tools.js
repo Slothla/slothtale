@@ -228,7 +228,14 @@ function exportProjectLabels(sessions) {
  return new Map([...earliest].sort(([a,dateA],[b,dateB])=>dateA.localeCompare(dateB)||a.localeCompare(b))
    .map(([id],i)=>[id,'项目 '+(i+1)]));
 }
+const flash38Intro=Date.now()<Date.UTC(2027,0,1);
+const rpPresetRates={
+ 'gpt-5.6-sol':[5,30],'gpt-6.3-astra':[8,40],'claude-sonnet-4-6':[3,15],
+ 'gemini-3.8-flash':flash38Intro?[.75,3.75]:[1.5,7.5],
+ 'google/gemini-3.8-flash':[.825,4.125],'deepseek/deepseek-v3.2':[.26,.38]
+};
 const importRatePerMillion={
+ ...rpPresetRates,
  'deepseek-flash':[0.30,1.20], 'deepseek-v4-pro':[1.32,3.96],
  'deepseek/deepseek-v4.1-flash-1017':[0.02,0.20], 'deepseek/deepseek-v4-pro-0813':[0.111,4.30],
  'deepseek/deepseek-v4-pro':[0.84683,1.5228]

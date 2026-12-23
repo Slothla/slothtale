@@ -963,7 +963,7 @@ function companionEmotionResult(result) {
  return Number.isInteger(score)&&score>=1&&score<=5?
   {emotion:score,emotionNote:Array.from(safe(result.emotionNote??result.note).replace(/\s+/gu,' ').trim()).slice(0,20).join('')}:{};
 }
-const eventEstimateRates={"gemini-helium": [1.5, 7.5], "google/gemini-helium": [1.5, 7.5], "google/gemini-4-argon": [4.0, 20.0], "google/gemini-4-hydrogen": [1.5, 7.5], "google/gemini-4-carbon": [4.0, 20.0], "google/gemini-4-neon": [3.0, 15.0], "openai/gpt-5.6-sol": [5.0, 30.0], "openai/gpt-6.2-sol": [2.0, 10.0], "anthropic/claude-opus-5.5": [4.0, 20.0], "anthropic/claude-sonnet-5.5": [2.0, 10.0], "anthropic/claude-sonnet-4.6": [3.0, 15.0]};
+const eventEstimateRates={...rpPresetRates,"gemini-helium": [1.5, 7.5], "google/gemini-helium": [1.5, 7.5], "google/gemini-4-argon": [4.0, 20.0], "google/gemini-4-hydrogen": [1.5, 7.5], "google/gemini-4-carbon": [4.0, 20.0], "google/gemini-4-neon": [3.0, 15.0], "openai/gpt-5.6-sol": [5.0, 30.0], "openai/gpt-6.2-sol": [2.0, 10.0], "anthropic/claude-opus-5.5": [4.0, 20.0], "anthropic/claude-sonnet-5.5": [2.0, 10.0], "anthropic/claude-sonnet-4.6": [3.0, 15.0]};
 function emotionBackfillPlan(archive) {
  const days=Object.values(archive.days||{}).filter(row=>safe(row.summary).trim()&&eventScoresMissing(row)).map(row=>row.date).sort();
  const batches=Math.ceil(days.length/20),model=auxProfile().model;
@@ -1502,6 +1502,7 @@ async function renderCompanionPersonaNotice(parent,c,{chat=false}={}){
  wsButton(box,'生成人设草稿 / 手写',async()=>{
   await wsGo('character/'+encodeURIComponent(c.id)+'/card');
   const button=[...$('wsPage').querySelectorAll('button')].find(x=>x.textContent==='从记忆档案生成草稿');
+  const section=button?.closest('details');if(section)section.open=true;
   (button?.closest('section')||$('wsPage').querySelector('[data-persona-description]'))?.scrollIntoView({block:'center'});
  });
 }

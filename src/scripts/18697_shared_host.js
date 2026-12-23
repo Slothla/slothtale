@@ -168,6 +168,7 @@ async function scriptUpgradeDefaultsV028({installMissing=false,quiet=false,force
   if(writes.includes(method))scriptCheckBindingV028(record,ctx);
   if(method==='setVariables'&&args[2]?.expectedRevision!==undefined&&args[2].expectedRevision!==record.mirror.revision)throw Object.assign(Error('变量已变化，请重新读取后再更新'),{code:'REVISION_CONFLICT'});
   if(method==='createChatMessages')return scriptCreateMessagesV028(record,args[0],args[1],ctx);
+  if(method==='editMessage'&&args[0]===0)return scriptSwitchGreeting(record,args[1],ctx);
   if(method==='refreshOneMessage'){scriptCheckContextV026(record,ctx);if(!currentChat.messages.some(m=>m.id===args[0]))throw Error('消息不在当前对话中');renderChat();return {ok:true};}
   if(method==='runCommand'){
    const command=String(args[0]||'').trim();

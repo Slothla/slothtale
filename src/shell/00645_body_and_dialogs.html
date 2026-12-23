@@ -44,7 +44,7 @@
   </div>
  </noscript></div>
 </main>
-<div id="blockingNotice" class="notice-full" hidden><div><span class="eyebrow">SLOTHTALE · v0.34.1</span><h1 id="blockingTitle"></h1><p id="blockingText"></p><code>http://127.0.0.1:18771/</code><div class="actions"><a href="http://127.0.0.1:18771/">打开正确的聊天页面</a><button id="emergencyExport" hidden>下载仍可读取的数据</button><button id="blockingTakeover" hidden>强制接管</button></div><details><summary>详细信息</summary><pre id="blockingDetail"></pre></details></div></div>
+<div id="blockingNotice" class="notice-full" hidden><div><span class="eyebrow">SLOTHTALE · v0.34.2</span><h1 id="blockingTitle"></h1><p id="blockingText"></p><code>http://127.0.0.1:18771/</code><div class="actions"><a href="http://127.0.0.1:18771/">打开正确的聊天页面</a><button id="emergencyExport" hidden>下载仍可读取的数据</button><button id="blockingTakeover" hidden>强制接管</button></div><details><summary>详细信息</summary><pre id="blockingDetail"></pre></details></div></div>
 <div class="app" id="app" inert hidden>
  <nav id="wsNav" aria-label="主导航"><div id="wsNavItems"></div>
   <button id="themeToggle" class="quiet" type="button" aria-label="切换主题" title="切换主题" aria-haspopup="dialog" aria-controls="themePanel">
@@ -60,7 +60,7 @@
   <footer><button id="themeQuickImport">导入主题…</button><button id="themeManage" class="quiet">管理主题</button></footer>
  </dialog>
  <aside class="sidebar" id="sidebar">
-  <div class="brand"><span class="eyebrow">A little room for stories</span><h1>SlothTale<span style="color:var(--accent)">.</span></h1><small>树懒物语 · v0.34.1</small></div>
+  <div class="brand"><span class="eyebrow">A little room for stories</span><h1>SlothTale<span style="color:var(--accent)">.</span></h1><small>树懒物语 · v0.34.2</small></div>
   <button id="newChat" class="primary">＋ 新建对话</button><button id="importChatBtn" class="quiet">↑ 导入以前的聊天</button>
   <div id="chatList" class="chat-list" aria-label="对话列表"></div>
   <div class="side-foot" id="saveStatus">正在读取本地记录…</div>
@@ -276,7 +276,8 @@
    <div data-advanced="cost" id="advancedCost" hidden></div>
    <div data-advanced="routing" id="advancedRouting" hidden></div>
   </div></details>
-  <details id="memoryPanel" class="advanced"><summary>记忆与剧情 · 手写记忆 / 自动摘要</summary><div class="advanced-body">
+  <details id="memoryPanel" class="advanced"><summary>记忆与剧情 · 置顶记忆 / 本对话指令</summary><div class="advanced-body">
+   <div id="rpMemoryContext">
    <p id="contextInfo" class="help"></p>
    <div id="chatMemoryLimits" hidden>
     <div class="actions" id="chatLimitsCustom" hidden><strong>本段自定</strong><button id="resetChatLimits" type="button">恢复跟随全局</button></div>
@@ -288,15 +289,24 @@
     <small class="help" id="chatLimitsHint" role="status"></small>
     <div id="chatReplyLengthField"></div>
    </div>
-   <p id="cacheStats" class="help"></p><details class="summary-usage-details"><summary>最近一次整理的 token 用量</summary><p id="summaryUsage" class="help"></p></details><label class="field"><span>手写长期记忆</span><textarea id="memo" rows="5" placeholder="可粘贴你原来的剧情记忆；只对当前对话生效。"></textarea><small class="help">输入会自动保存。修改历史剧情后，请检查这里是否还写着未来事件。</small></label>
+   <p id="cacheStats" class="help"></p><details class="summary-usage-details"><summary>最近一次整理的 token 用量</summary><p id="summaryUsage" class="help"></p></details>
+   </div>
+   <label class="field"><span>置顶记忆</span><textarea id="memo" rows="5" placeholder="可粘贴你原来的剧情记忆；只对当前对话生效。"></textarea><small class="help">输入会自动保存。修改历史剧情后，请检查这里是否还写着未来事件。</small></label>
+   <label class="field"><span>本对话指令</span><textarea id="instructions" rows="4" placeholder="写给模型的规则和设定，只在这段对话生效。例如，她只说中文，故事里一直在下雨。"></textarea><small class="help">输入会自动保存。贴近最新消息时，模型更容易遵守指令，但插入位置之后的缓存会失效。</small></label>
+   <div class="grid">
+    <label class="field"><span>指令位置</span><select id="instructionPosition"><option value="start">开头</option><option value="near">贴近最新消息</option></select></label>
+    <label class="field" id="instructionDepthField" hidden><span>从末尾往前数（条）</span><select id="instructionDepth"></select><small class="help">1 放在最新消息前，0 放在末尾。</small></label>
+   </div>
+   <div id="rpMemorySummary">
    <label class="field"><span>自动摘要</span><textarea id="autoMemory" rows="7"></textarea><small id="autoMemoryStatus" class="help"></small></label>
    <button id="focusChatMaxChars" type="button" hidden style="background:none;border:0;text-decoration:underline">调整本段摘要上限</button>
    <small id="autoMemorySizeStatus" class="help"></small><div class="actions"><button id="summarizeNow">现在整理记忆</button><button id="stopSummary" hidden>停止整理</button><button id="clearAutoMemory" class="danger">清空自动摘要</button></div><p class="help">清空前会保留恢复副本；聊天原文不会删除。摘要失败时保留旧摘要和检查点。</p>
    <button id="openSplit">把其他平台的旧摘要整理进来…</button>
+   </div>
   </div></details>
   <details id="characterPanel" class="advanced"><summary>当前角色 · 简介 / 补充设定 / 资料库</summary><div class="advanced-body">
    <p class="help">角色卡原文独立保留。补充内容只在你的本地角色副本中生效。</p><label class="field"><span>可选简介（仅展示，不发送给模型）</span><textarea id="characterIntro"></textarea></label><div class="actions"><button id="setAvatar">更换头像</button><button id="exportCard">导出角色 Chub V2 JSON</button><button id="importCharacter">导入角色 JSON / PNG</button><button id="settingsODImport">导入 OD 角色卡</button><button id="exportODOriginal" hidden>导出 OD 原始文件</button><button id="exportODCurrent" hidden>导出 OD 与当前 07</button></div>
-<p class="help">{{char}} 暂未适配 OD 的群聊规则。单角色按当前角色名字替换。</p><div id="odCharacterFields" hidden><h3 class="group-label">OD 头部字段</h3><label class="field"><span>角色名字（必填）</span><input id="odc_name"></label>
+<p class="help" title="{{char}}">角色名占位符会替换为当前角色的名字，暂不支持 OD 群聊规则。</p><div id="odCharacterFields" hidden><h3 class="group-label">OD 头部字段</h3><label class="field"><span>角色名字（必填）</span><input id="odc_name"></label>
 <label class="field"><span>Personality · 性格（可留空，支持长文本）</span><textarea id="odc_personality" rows="3"></textarea></label>
 <label class="field"><span>Age · 年龄</span><input id="odc_age"></label>
 <label class="field"><span>Occupation · 职业</span><input id="odc_occupation"></label>
@@ -309,7 +319,7 @@
   </div></details>
   <section class="section" id="backupFileSettingsV030"><h3>备份到文件</h3>
    <div class="actions"><button id="exportAll" class="primary">下载全部备份</button><button id="importBtn">导入备份</button></div>
-   <p class="help">完整 JSON 含所有角色、会话、分支、摘要和恢复副本，<strong class="backup-no-key-v030">不含 Key</strong>。</p>
+   <p class="help">完整 JSON 含所有角色、会话、分支、摘要和恢复副本，<strong class="backup-no-key-v030">不含 Key</strong>。素材图片不在备份里，请用导出 CHARX 保存。</p>
    <label class="check"><input id="backupWithoutImages" type="checkbox">不包含原图（保留缩略图，文件更小）</label>
    <div class="actions"><button id="downloadMigrationBackup" hidden>下载 v0.8 升级前备份</button></div>
    <p id="importStage" class="help" role="status" aria-live="polite" hidden></p>
@@ -319,10 +329,10 @@
   <section class="section" id="backupRecoverySettingsV030"><h3>找回删掉的内容</h3>
    <div class="actions"><button id="showRecovery">回收站与恢复副本</button><button id="restoreBuiltinCard">恢复内置示范卡</button></div>
   </section>
-  <p class="help">树懒物语 SlothTale v0.34.1 · 无统计与遥测 · 除你选的模型接口外，不自动连接外部服务。</p>
+  <p class="help">树懒物语 SlothTale v0.34.2 · 无统计与遥测 · 除你选的模型接口外，不自动连接外部服务。</p>
  </div>
 </dialog>
-<dialog id="setupDialog" class="sheet setup"><div class="dialog-head"><h2>先连接你的模型</h2><span class="tag">v0.34.1</span></div><div class="dialog-body"><div class="step-dots"><i></i><i></i><i></i></div><div id="setupBody"></div><div id="setupError" class="error-panel" hidden></div><div class="setup-actions"><button id="setupBack">上一步</button><button id="setupNext" class="primary">下一步</button></div><button id="setupLater" class="quiet" style="margin-top:15px;font-size:12px">稍后填写，先看看本地记录</button></div></dialog>
+<dialog id="setupDialog" class="sheet setup"><div class="dialog-head"><h2>先连接你的模型</h2><span class="tag">v0.34.2</span></div><div class="dialog-body"><div class="step-dots"><i></i><i></i><i></i></div><div id="setupBody"></div><div id="setupError" class="error-panel" hidden></div><div class="setup-actions"><button id="setupBack">上一步</button><button id="setupNext" class="primary">下一步</button></div><button id="setupLater" class="quiet" style="margin-top:15px;font-size:12px">稍后填写，先看看本地记录</button></div></dialog>
 <dialog id="errorDialog" class="sheet setup"><div class="dialog-head"><h2>这次没有完成</h2><button data-close="errorDialog" aria-label="关闭错误提示">×</button></div><div class="dialog-body"><div id="errorContent" class="error-panel"></div><div class="actions"><button id="errorSettings">去设置</button><button data-close="errorDialog">知道了</button></div></div></dialog>
 <dialog id="splitDialog" class="sheet"><div class="dialog-head"><h2>整理旧摘要</h2><button data-close="splitDialog" aria-label="关闭整理窗口">×</button></div><div class="dialog-body"><p class="help">模型先分出三份草稿，你可以全部修改。只有点“确认写入”后才影响聊天；取消不会生效。</p><label class="field"><span>从其他平台带来的摘要</span><textarea id="splitSource" rows="7"></textarea></label><button id="splitRun" class="primary">生成整理草稿</button><div id="splitError" class="error-panel" hidden></div><div id="splitReview" hidden><label class="field"><span class="review-label">1 · 角色补充设定草稿</span><textarea id="splitCharacter" rows="4"></textarea></label><label class="field"><span class="review-label">2 · 剧情记忆草稿（追加到当前手写记忆）</span><textarea id="splitMemory" rows="6"></textarea></label><span class="review-label">3 · 资料库草稿</span><div id="splitLore"></div><label class="field"><span>待确认、设想或脑补（仅供核对，不自动写入）</span><textarea id="splitUncertain" rows="4"></textarea></label><button id="splitApply" class="primary">我已核对，确认写入三份草稿</button></div></div></dialog>
 <dialog id="importChatDialog" class="sheet"><div class="dialog-head"><h2>导入以前的聊天</h2><button id="icClose" aria-label="关闭导入窗口">×</button></div><div class="dialog-body">

@@ -1,9 +1,13 @@
 function isDraft(chat){return chat?.draft===true}
+// Keep the same object while browsing so greeting selection and other per-chat state survive.
+let parkedDraft=null;
 function discardDraft(){
- if(!isDraft(currentChat))return;
- delete currentChat.pending;
- attachmentDrafts.delete(currentChat.id);
- currentChat=null;
+ const draft=parkedDraft||(isDraft(currentChat)?currentChat:null);
+ if(!draft)return;
+ delete draft.pending;
+ attachmentDrafts.delete(draft.id);
+ if(currentChat===draft)currentChat=null;
+ parkedDraft=null;
  $('messageBox').value='';growBox();
 }
 let chatListCleanup=null;
@@ -145,6 +149,11 @@ function greetingDefaultIndexV030(greetings){
  if(index<0)index=greetings.findIndex(g=>g.language==='default');
  return index<0?0:index;
 }
+function greetingLabel(g,index){
+ const language={zh:'中文',en:'英文',ja:'日文',ko:'韩文',de:'德文',fr:'法文',es:'西班牙文',ru:'俄文',it:'意大利文',pt:'葡萄牙文'}[String(g.language).toLowerCase().split('-')[0]];
+ const title=(typeof g.title==='string'&&g.title.trim())||'开场白 '+(index+1);
+ return title+(language?'（'+language+'）':'')+(g.groupOnly?' · 群聊专用来源':'');
+}
 function greetingChoice(greetings,character=currentCharacter){
  if(greetings.length<2)return Promise.resolve(0);
  const preferred=greetingDefaultIndexV030(greetings);
@@ -152,7 +161,8 @@ function greetingChoice(greetings,character=currentCharacter){
  for(const [index,g] of greetings.entries()){
   const row=wsEl(body,'label',null,'greeting-choice');
   const radio=wsEl(row,'input');radio.type='radio';radio.name='greeting-index';radio.value=String(index);radio.checked=index===preferred;
-  const info=wsEl(row,'span');wsEl(info,'strong',(index+1)+' · '+g.language+(g.groupOnly?' · 群聊专用来源':''));
+  row.dataset.language=g.language;row.title=g.language;
+  const info=wsEl(row,'span');wsEl(info,'strong',greetingLabel(g,index));
   wsEl(info,'small',odGreetingDisplay(g.text,character).split(/\r?\n/).filter(line=>line.trim()).slice(0,2).join('\n'));
  }
  return new Promise(resolve=>{
@@ -170,18 +180,20 @@ function renderGreetingNavigation(bubble,chat){
  const next=wsButton(row,'›',()=>switchDraftGreeting(chat,selected+1));next.setAttribute('aria-label','下一条开场白');next.disabled=selected===choices.length-1;
 }
 const draftGreetingIndices=new WeakMap();
-async function switchDraftGreeting(chat,index){
+async function switchDraftGreeting(chat,index,checkCurrent){
  const choice=roleGreetings(currentCharacter)[index];
  if(!isDraft(chat)||chat!==currentChat||!choice)return;
- delete chat.pending;
  // An unfinished settlement belongs to the original greeting instance.
  const next={...chat,messages:[{id:uid(),role:'assistant',kind:'greeting',content:choice.text,createdAt:iso()}]};
+ delete next.pending;
  tavernRollbackV025(next,[]);mvuInitChatV026(next,currentCharacter,{greeting:choice.text,force:true});await tavernArchiveMessageV025(next,next.messages[0]);
+ checkCurrent?.();
+ if(chat!==currentChat||!isDraft(chat))return;
  currentChat=next;draftGreetingIndices.set(next,index);
  worldReplay(next);renderAll();
 }
 
-const APP_VERSION='v0.34.1',APP_VERSION_LINE='树懒物语 SlothTale '+APP_VERSION;
+const APP_VERSION='v0.34.2',APP_VERSION_LINE='树懒物语 SlothTale '+APP_VERSION;
 // Hotfix 0.31: tools/assemble.py replaces the token with a fingerprint of the built page, so testers can tell builds apart.
 const APP_BUILD_V031='@SRCFP@';
 const ROLE_TABS=[
@@ -305,16 +317,35 @@ function photoPurposeSettingV024(model){
  select.value=photoReferencePurposeV024(model);select.disabled=!model?.references;
  select.onchange=()=>runUI(async()=>{if(!model)return;await setPhotoPreference('referencePurposes',{...photoPrefs().referencePurposes,[model.id]:select.value});});
 }
+function assetCountText({emotion,background,other}){
+ return (emotion+background+other)+' 张（表情 '+emotion+' 张、背景 '+background+' 张、其他 '+other+' 张）';
+}
+function renderAssetReport(body,counts){
+ if(!counts)return;
+ if(Array.isArray(counts)){
+  if(counts.length)wsEl(body,'p','旧版报告中有 '+counts.length+' 条未导入资源。','help');
+  return;
+ }
+ wsEl(body,'h3','素材保存情况');
+ wsEl(body,'p','已保存 '+assetCountText(counts)+'。');
+ if(counts.skipped)wsEl(body,'p','已选择只导入角色，未保存 '+counts.skipped+' 张素材。');
+ if(counts.quota)wsEl(body,'p','本机空间不足，'+counts.quota+' 张未存上，已计入缺失。');
+ wsEl(body,'p',counts.external+' 张是外部网址，未下载。'+counts.missing+' 张未找到或未能保存。','help');
+ if(counts.unsupported)wsEl(body,'p','已保存的素材中有 '+counts.unsupported+' 个文件不支持显示。','help');
+ if(counts.unreferenced)wsEl(body,'p','压缩包里另有 '+counts.unreferenced+' 个未引用文件，未保存。','help');
+ if(counts.skippedBlocks)wsEl(body,'p','已跳过 '+counts.skippedBlocks+' 个关键字过长的 PNG 素材块。','help');
+}
 function showCardImportReportV024(report,c,focusRisks=false){
  const d=$('v016Details'),body=$('v016DetailsBody');body.replaceChildren();$('v016DetailsTitle').textContent='酒馆卡导入报告';
  if(c&&!focusRisks)importSummaryV028(body,report,c);
+ renderAssetReport(body,report.resources);
  const risks=renderCardScriptRisks(body,report.scriptRisks);
  const detail=wsEl(body,'details',null,'advanced');
  wsEl(detail,'summary','技术明细');
  const technical=wsEl(detail,'div',null,'advanced-body');
  wsEl(technical,'p','来源格式：'+(c?.cardImportReport?.format||report.format));
  if(report.note)wsEl(technical,'p',report.note,'help');
- for(const [key,label] of [['normalized','已归一化'],['mapped','已映射'],['unimported','未导入字段'],['unsupported','保留原值但不执行的内容'],['resources','未导入资源']]){
+ for(const [key,label] of [['normalized','已归一化'],['mapped','已映射'],['unimported','未用于对话的字段'],['unsupported','保留原值但不执行的内容']]){
   if(!report[key]?.length)continue;wsEl(technical,'h3',label);for(const value of report[key])wsEl(technical,'p',value,'help');
  }
  if(c&&!focusRisks)wsButton(body,'一键准备好这张卡',()=>tavernPrepareRoleV027(c,d),'primary');

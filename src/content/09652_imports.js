@@ -168,8 +168,8 @@ function standaloneWorldBook(lore){
  }
  return {entries};
 }
-// The original binding in app/04000 is frozen. Both card formats share this snapshot.
-exportCharacter=async function(character=currentCharacter,format='json'){
+// The original binding in app/04000 is frozen. All card formats share this snapshot.
+async function exportCharacterCard(character){
  if(!character)throw appError('请先选择一个角色。');
  const card=ODImport.compactV2(character.od?ODImport.toV2(character.od,character.tracker?.definition||null,character.cardV2):character.cardV2);
  const data=card.data,ext=data.extensions??={},lore=clone(character.lore||[]);
@@ -190,6 +190,90 @@ exportCharacter=async function(character=currentCharacter,format='json'){
   pack.scriptPermission=character.scriptPermission||'ask';
  }
  if(data.character_book)await writeEmbeddedBook(data.character_book,lore,character.worldBookImports||[]);
+ return card;
+}
+
+// ZIP32, method 0. Keep each file as a separate Blob part so we can drop its IDB buffer.
+function charxWriter(){
+ const encoder=new TextEncoder(),paths=new Set(),parts=[],central=[];
+ let offset=0,directorySize=0;
+ function add(path,bytes,crc){
+  Content.checkAssetPath(path);
+  if(paths.has(path))throw appError('CHARX 内有重复的文件路径。');
+  if(paths.size>=65535)throw appError('CHARX 最多可包含 65535 个文件。');
+  const name=encoder.encode(path),size=bytes.byteLength;
+  if(name.length>65535)throw appError('CHARX 内的文件路径过长。');
+  if(offset+directorySize+76+2*name.length+size+22>0xffffffff)throw appError('CHARX 超过 4 GB，无法导出。');
+  paths.add(path);
+  const local=new DataView(new ArrayBuffer(30)),entry=new DataView(new ArrayBuffer(46));
+  local.setUint32(0,0x04034b50,true);
+  local.setUint16(4,20,true);
+  local.setUint16(6,0x800,true); // UTF-8
+  local.setUint16(12,33,true); // 1980-01-01
+  local.setUint32(14,crc,true);
+  local.setUint32(18,size,true);
+  local.setUint32(22,size,true);
+  local.setUint16(26,name.length,true);
+  entry.setUint32(0,0x02014b50,true);
+  entry.setUint16(4,20,true);
+  new Uint8Array(entry.buffer,6,26).set(new Uint8Array(local.buffer,4));
+  entry.setUint32(42,offset,true);
+  parts.push(new Blob([local,name,bytes]));
+  central.push(entry,name);
+  offset+=30+name.length+size;
+  directorySize+=46+name.length;
+ }
+ function finish(){
+  const end=new DataView(new ArrayBuffer(22));
+  end.setUint32(0,0x06054b50,true);
+  end.setUint16(8,paths.size,true);
+  end.setUint16(10,paths.size,true);
+  end.setUint32(12,directorySize,true);
+  end.setUint32(16,offset,true);
+  return new Blob([...parts,...central,end],{type:'application/zip'});
+ }
+ return {add,finish};
+}
+function generatedAssetPath(type,index,ext,mime){
+ const folder=/^[\w-]+$/.test(type)?type:'other';
+ const suffix=/^[a-z0-9]+$/i.test(ext||'')?ext:mime?.split('/')[1]||'bin';
+ return 'assets/'+folder+'/images/'+index+'.'+suffix;
+}
+async function exportCharx(card,character,directory){
+ const zip=charxWriter(),assets=[],items=directory?.items||[];
+ for(const item of items){
+  const {type,name,ext}=item;
+  let uri=item.uri;
+  if(item.hash){
+   const path=item.origin==='card'&&uri?.startsWith('embeded://')?uri.slice(10):
+    generatedAssetPath(type,assets.length+1,ext,item.mime);
+   const blob=await db.getAssetBlob(item.hash);
+   if(!blob)throw appError('本机缺少已登记的素材，无法完整导出。请用原卡更新导入。');
+   zip.add(path,blob.bytes,blob.crc32);
+   uri='embeded://'+path;
+  }
+  assets.push({type,uri,name,ext});
+ }
+ if(!assets.some(item=>item.type==='icon')&&character.avatar?.startsWith('data:image/')){
+  const bytes=Content.decodeBase64(character.avatar.split(',')[1]),mime=Content.assetMime(bytes);
+  if(mime){
+   const ext=mime.slice(6),path=generatedAssetPath('icon',assets.length+1,ext,mime);
+   zip.add(path,bytes,Content.crc32(bytes));
+   assets.push({type:'icon',name:'main',ext,uri:'embeded://'+path});
+  }
+ }
+ const data={...card.data,...directory?.v3Extras,group_only_greetings:[],modification_date:Math.floor(Date.now()/1000),assets};
+ const json=new TextEncoder().encode(JSON.stringify({spec:'chara_card_v3',spec_version:'3.0',data}));
+ zip.add('card.json',json,Content.crc32(json));
+ return zip.finish();
+}
+exportCharacter=async function(character=currentCharacter,format='json'){
+ const card=await exportCharacterCard(character),data=card.data;
+ if(format==='charx'){
+  const directory=await db.getRoleAssets(character.id);
+  downloadBlob(await exportCharx(card,character,directory),cleanFilename(character.name)+'.charx');
+  return;
+ }
  const name=cleanFilename(character.name)+'_Chub_V2_'+APP_VERSION;
  if(format==='png')downloadBlob(await Content.exportCardPNG(card,character.avatar),name+'.png');
  else {
@@ -198,6 +282,12 @@ exportCharacter=async function(character=currentCharacter,format='json'){
    data.assets=[icon,...(data.assets||[]).filter(a=>a?.type!=='icon'||a.name!=='main')];
   }
   downloadJSON(card,name+'.json');
+ }
+ const directory=await db.getRoleAssets(character.id);
+ if(directory?.items.length){
+  const counts={emotion:0,background:0,other:0};
+  for(const item of directory.items)counts[Content.assetGroup(item.type)]++;
+  showToast('这张卡有素材 '+assetCountText(counts)+'。V2 格式带不了，要带素材请用「导出 CHARX」。');
  }
 };
 function worldBookReport(data,role=null) {
@@ -1348,7 +1438,7 @@ async function renderRolePersonaDraft(host,c) {
   const latest=await db.getCharacter(c.id),fresh=await getCompanionArchive(c.id);
   if(!hasPersonaArchive(fresh))return;
   const draft=await requestPersonaDraft(fresh,await companionPersonaVoice(c.id,latest.voiceSamples),undefined,latest.cardV2.data.description);
-  const old=host.querySelector('[data-persona-description]');
+  const old=host.closest('.ws-role-body').querySelector('[data-persona-description]');
   showPersonaComparison(latest,draft,old);
  });
  if(!hasPersonaArchive(archive)){
