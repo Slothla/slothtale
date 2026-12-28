@@ -1,0 +1,17 @@
+<style>
+#replyBar {
+ display:flex;align-items:center;justify-content:center;gap:.55rem;
+ height:3rem;padding:0 .7rem;background:var(--surface);color:var(--text);
+ border-bottom:1px solid var(--line);font-size:.9rem;
+}
+#replyBar:not([hidden]) + #app {height:calc(100dvh - 3rem)}
+#replyStatus {display:flex;min-width:0;white-space:nowrap}
+#replyName {overflow:hidden;text-overflow:ellipsis}
+#replyState {flex:none}
+#replyBar button {flex:none;padding:.28rem .65rem;min-height:2.25rem}
+#replyBusyReason {display:block;text-align:right;color:var(--muted);overflow-wrap:anywhere}
+@media(max-width:480px) {
+ #replyBar {gap:.35rem;padding-inline:.45rem;font-size:.82rem}
+ #replyBar button {padding-inline:.5rem}
+}
+</style>

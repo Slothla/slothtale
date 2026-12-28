@@ -12,6 +12,7 @@ function setAttachmentItems(chat,items) {
  if(currentChat?.id===chat.id)updateButtons();
 }
 const imageAttachment=a=>a?.kind==='image';
+const plainRemote=a=>a?.kind==='deepseek-file';
 const imageVisionKey=p=>JSON.stringify([p.id,p.baseUrl,p.model]);
 function visionCatalog() {
  if(!attachmentVisionCatalog){
@@ -52,7 +53,9 @@ function refreshAttachmentVision(p=profile()) {
    const entries=data.filter(item=>typeof item?.id==='string'&&Array.isArray(item.architecture?.input_modalities))
     .map(item=>[item.id,item.architecture.input_modalities.includes('image')]);
    const prices=data.filter(item=>typeof item?.id==='string').map(item=>[item.id,openRouterPriceRowV031(item)]).filter(([,row])=>row);
-   attachmentVisionCatalog={expires:Date.now()+86400000,models:Object.fromEntries(entries),prices:Object.fromEntries(prices)};
+   const contexts=data.filter(item=>typeof item?.id==='string'&&Number.isSafeInteger(item.context_length)&&item.context_length>0)
+    .map(item=>[item.id,item.context_length]);
+   attachmentVisionCatalog={expires:Date.now()+86400000,models:Object.fromEntries(entries),prices:Object.fromEntries(prices),contexts:Object.fromEntries(contexts)};
    try{localStorage.setItem(attachmentVisionCache,JSON.stringify(attachmentVisionCatalog));}catch{}
   }catch{attachmentVisionRetryAt=Date.now()+60000;}
   finally{attachmentVisionFetch=null;if(uiReady)updateButtons();}
@@ -66,9 +69,10 @@ function useAttachmentVisionSetting() {
 }
 const attachmentVisionHint='当前模型不能看图片，请换一个能看图的模型，或者去掉图片再发。';
 function attachmentBlocked() {
- return attachmentItems().some(imageAttachment)&&attachmentVision()===false;
+ return attachmentItems().some(imageAttachment)&&attachmentVision(currentChat?.plain?chatProfile():profile())===false;
 }
 function attachmentLabel(a) {
+ if(plainRemote(a))return '[DeepSeek 文件：'+a.name+']';
  return imageAttachment(a)?a.caption||('[图片：'+a.name+']'):'[文件：'+a.name+' · 约 '+a.chars+' 字]';
 }
 function attachmentEvidence(message,body=safe(message?.content)) {
@@ -135,6 +139,7 @@ function attachmentTextChars(items) {
  return items.reduce((n,a)=>n+(a.kind==='text'?a.chars:0),0);
 }
 function attachmentCharLabel(a) {
+ if(plainRemote(a))return 'DeepSeek · '+(a.purpose==='user_data'?'文本':a.purpose==='text_recognition'?'只要文字':'带图');
  return (a.truncated?'已截断，保留前 ':'')+a.chars.toLocaleString('en-US')+' 字';
 }
 // Drafts are rendered on every keystroke. Keep estimates off the saved attachment.
@@ -169,10 +174,17 @@ function renderAttachmentDraft() {
   }
   const title=wsEl(item,'div',null,'attachment-name');
   wsEl(title,'b',a.name);wsEl(title,'small',formatAttachmentBytes(a.size),'help');
+  if(plainRemote(a))wsEl(title,'small',attachmentCharLabel(a),'help');
   if(a.truncated)wsEl(title,'small',attachmentCharLabel(a),'help');
   const remove=wsEl(item,'button','×');
   remove.type='button';remove.disabled=locked;remove.setAttribute('aria-label','移除 '+a.name);
   remove.onclick=()=>setAttachmentItems(currentChat,attachmentItems().filter(x=>x.id!==a.id));
+  if(plainRemote(a))remove.onclick=()=>runUI(async()=>{
+   const chat=currentChat,ids=await plainRemoval(chat,[{attachments:[a]}],'移除此附件？','移除附件','移除');
+   if(!ids)return;
+   setAttachmentItems(chat,attachmentItems(chat).filter(x=>x.id!==a.id));
+   if(ids.length)await deletePlainFiles(ids);
+  });
  }
  warning.hidden=!blocked;
 }
@@ -201,7 +213,7 @@ function addSelectedAttachments(files) {
  if(loading||operationBusy){showToast('请等当前操作完成，再添加附件。');return;}
  runUI(()=>addChatAttachments(files));
 }
-function showAttachmentPreview(a) {
+function showAttachmentPreview(a,message) {
  const dialog=$('attachmentPreview'),body=$('attachmentPreviewBody');
  $('attachmentPreviewTitle').textContent=a.name;body.replaceChildren();
  if(imageAttachment(a)){
@@ -210,6 +222,19 @@ function showAttachmentPreview(a) {
    const img=wsEl(body,'img');img.src=original||thumb;img.alt=a.caption||a.name;
   }
  if(!original)wsEl(body,'p','原图只保存在发送它的设备上。部分生图服务会在自己网站的后台保留一段时间的生成记录，需要原图时可以去那里找找看。','help');
+ }else if(plainRemote(a)){
+  wsEl(body,'p',attachmentCharLabel(a)+'。原文件和解析结果不能下载。引用失效时，请移除后重新添加。');
+  const chat=currentChat;
+  if(chat?.plain)wsButton(body,'移除引用',async()=>{
+   if(!idle()||currentChat!==chat)return;
+   const ids=await plainRemoval(chat,[{attachments:[a]}],'从这条消息移除文件引用？','移除引用','移除');
+   if(!ids)return;
+   await db.snapshotChat(chat,'移除文件引用前');
+   message.attachments=message.attachments.filter(x=>x.id!==a.id);
+   if(!message.content&&!message.attachments.length)message.content='[已移除文件引用]';
+   chat.updatedAt=iso();await persistChat(chat);dialog.close();renderAll();
+   if(ids.length)await deletePlainFiles(ids);
+  });
  }else wsEl(body,'pre',a.text);
  dialog.showModal();
 }
@@ -225,7 +250,7 @@ function renderMessageAttachments(bubble,message) {
   }
   const button=wsEl(list,'button',null,'sent-attachment');
   button.type='button';button.setAttribute('aria-label','查看附件 '+a.name);
-  button.onclick=()=>showAttachmentPreview(a);
+  button.onclick=()=>showAttachmentPreview(a,message);
   if(imageAttachment(a)){
    const src=safeAttachmentData(a.data)||safeAttachmentThumb(a.thumb);
    if(currentChat?.sourceTranscript)lazyTranscriptImage(button,a.name,src,a);
@@ -238,7 +263,7 @@ function renderMessageAttachments(bubble,message) {
 function bindAttachments() {
  const input=$('attachmentPicker'),zone=$('chatScroll').parentElement;
  input.accept=attachmentAccept;
- $('attachmentOpen').onclick=()=>input.click();
+ $('attachmentOpen').onclick=()=>currentChat?.plain&&plainOfficial(chatProfile())?runUI(()=>pickPlainAttachment(input)):input.click();
  input.onchange=()=>{const files=Array.from(input.files);input.value='';addSelectedAttachments(files);};
  $('messageBox').addEventListener('paste',event=>{
   const files=Array.from(event.clipboardData?.files||[]).filter(file=>attachmentImageExt.test(attachmentExtension(file)));

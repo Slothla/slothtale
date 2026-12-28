@@ -1,13 +1,14 @@
 // v0.13 NPC and clock helpers. They share the existing settlement requests.
 function actorHas(table){return !!(table&&((table.entities?.length||0)+(table.clocks?.length||0)))}
 function actorCharacter(chat){
+ if(replyFor(chat))return replyRole(chat);
  if(currentCharacter?.id===chat?.characterId||!chat?.characterId)return currentCharacter;
  return characters.find(c=>c.id===chat.characterId)||currentCharacter;
 }
 function actorView(chat,message){
  return !message||chat.messages.some(m=>m===message||message.id&&m.id===message.id)?chat:{...chat,messages:[...chat.messages,message]};
 }
-function actorCurrent(chat,table=worldTable()){
+function actorCurrent(chat,table=worldTable(actorCharacter(chat),chat)){
  if(!chat||!table)return {entities:{},clocks:{},worldState:{},fields:{}};
  const value=Actors.replay(table,chat.messages),definition=trackerDefinition(actorCharacter(chat));
  const initial=definition?ODTracker.initial(definition):{};
@@ -94,7 +95,7 @@ function actorClockContributions(clock,chat,end,chosen,worldState){
  return contributions;
 }
 function actorTrackerFields(chat,definition,startFields){
- const table=worldTable(actorCharacter(chat)),fields=[...startFields];
+ const table=worldTable(actorCharacter(chat),chat),fields=[...startFields];
  if(!worldEnabled(chat,table)||!actorHas(table))return fields;
  const current=actorCurrent(chat,table),keys=new Set([...(definition?.fields||[]).map(f=>f.key),...fields.map(f=>f.id)]);
  const idFor=name=>{let id=name;while(keys.has(id))id+='_';keys.add(id);return id};
@@ -153,7 +154,7 @@ function actorSplitTracker(updates,fields){
 }
 function actorApplyStory(chat,message,result){
  if(!result||!message)return;
- const table=worldTable(actorCharacter(chat));if(!table)return;
+ const table=worldTable(actorCharacter(chat),chat);if(!table)return;
  const view=actorView(chat,message),current=actorCurrent(view,table),normalize=x=>String(x??'').trim().toLowerCase();
  for(const change of result.entities||[]){
   const entity=table.entities?.find(e=>e.id===change.id&&e.enabled!==false),before=entity&&current.entities[entity.id];
@@ -185,7 +186,7 @@ function actorApplyStory(chat,message,result){
 }
 async function actorSurface(chat,id){
  if(!chat||!idle())return;
- const table=worldTable(actorCharacter(chat)),entity=table?.entities?.find(e=>e.id===id);
+ const table=worldTable(actorCharacter(chat),chat),entity=table?.entities?.find(e=>e.id===id);
  if(!worldEnabled(chat,table)||!entity||entity.enabled===false||entity.surface?.manual!==true)return;
  const message=chat.messages.at(-1);if(!message)return;
  if(actorCurrent(chat,table).entities[id].present){showToast('这个 NPC 已经在场。');return}
@@ -202,7 +203,7 @@ async function actorSurface(chat,id){
 // Re-evaluate a reply from its pre-settlement state when the user explicitly
 // retries the existing tracker request. Nothing here invokes a model.
 function actorPrepareRetry(chat,message){
- const table=worldTable(actorCharacter(chat));
+ const table=worldTable(actorCharacter(chat),chat);
  if(!message||!worldEnabled(chat,table)||!actorHas(table))return null;
  const names=['entities','clocks','clockStory','actorOutputs','actorRolls','diceStory','actorSettled','actorStageTicket','entityRequests'];
  const saved=Object.fromEntries(names.filter(k=>Dice.own(message,k)).map(k=>[k,clone(message[k])]));
@@ -239,7 +240,7 @@ function actorFinishRetry(chat,message,checkpoint,successful){
   else delete chat.pending;
   return null;
  }
- const table=worldTable(actorCharacter(chat));
+ const table=worldTable(actorCharacter(chat),chat);
  if(!table)return reuseItems;
  // A manual arrival was made after the old reply. Preserve that user choice
  // after replaying the reply's evidence, just like ordinary tracker overrides.
@@ -629,6 +630,7 @@ function diceSource(character){
  return {scenario:o?.scenario??d.scenario,ed:o?.ed??d.description,lore:(character.lore||[]).map(({title,content})=>({title,content}))};
 }
 async function diceDraft(character){
+ if(activeReply)throw appError(replyBusyText());
  const schema=Dice.template();schema.items=[Dice.itemTemplate('example')];
  schema.entities=[Actors.entityTemplate('example_npc')];schema.clocks=[Actors.clockTemplate('example_clock')];
  const {response}=await worldRequest([
@@ -640,7 +642,7 @@ async function diceDraft(character){
 const diceDraftKey=id=>'mizuki.dice.draft:'+id;
 function diceAnalyze(character){
  if(character.mode==='companion')return;
- if(!state.settings.diceAutoAnalyze||!uiReady||character.cardV2.data.extensions?.[worldKey])return;
+ if(activeReply||!state.settings.diceAutoAnalyze||!uiReady||character.cardV2.data.extensions?.[worldKey])return;
  const source=diceSource(character);
  if(!source.scenario?.trim()&&!source.ed?.trim()&&!source.lore.length)return;
  // Import is already saved. This task only writes an author-side draft.

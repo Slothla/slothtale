@@ -205,7 +205,7 @@ async function importStep(job,signal){const i=job.index,n=job.chunks.length,d=jo
 let importState={sessions:null,selected:null,extra:[]};
 function fmtNum(n,u=''){return n>=10000?(n/10000).toFixed(n>=100000?0:1)+' 万'+u:n+' '+u}
 function icShow(step){$('icSessionControls').hidden=step!=='icSessions';$('icCompanionPanel').hidden=step!=='icCompanion';for(const id of ['icPick','icSessions','icPrepare','icReview'])$(id).hidden=id!==step}
-async function openImportChat(purpose=''){if(!idle())return;historyImportPurpose=purpose;$('icError').hidden=true;$('icProgress').textContent='';const job=await db.getMeta('importJob').catch(()=>null);$('icResume').hidden=!job;if(job){$('icResumeText').textContent=job.done?`上次导入的《${job.title}》已经整理完，还没有确认。`:`上次导入的《${job.title}》已完成 ${job.index} / ${job.kind==='companion'?job.days.length+' 天':job.chunks.length+' 段'}，可以接着整理。`;$('icResumeGo').textContent=job.done?'查看整理结果':'继续整理'}icShow('icPick');if(!$('importChatDialog').open)$('importChatDialog').showModal()}
+async function openImportChat(purpose='',roleId=''){if(!idle())return;historyImportPurpose=purpose;plainImportRoleId=roleId;$('icError').hidden=true;$('icProgress').textContent='';const job=await db.getMeta('importJob').catch(()=>null);$('icResume').hidden=!job;if(job){$('icResumeText').textContent=job.done?`上次导入的《${job.title}》已经整理完，还没有确认。`:`上次导入的《${job.title}》已完成 ${job.index} / ${job.kind==='companion'?job.days.length+' 天':job.chunks.length+' 段'}，可以接着整理。`;$('icResumeGo').textContent=job.done?'查看整理结果':'继续整理'}icShow('icPick');if(!$('importChatDialog').open)$('importChatDialog').showModal()}
 async function loadImportFile(file){if(!file)return;$('icError').hidden=true;$('icProgress').textContent='正在读取文件…';try{importState.sessions=await readChatExport(file)}finally{$('icProgress').textContent=''}const list=$('icSessionList');list.replaceChildren();importState.single=importState.sessions.length===1;if(importState.single){selectImportSession(importState.sessions[0]);return}for(const s of importState.sessions){const b=document.createElement('button');b.className='ic-item';const t=document.createElement('span');t.textContent=s.title;const m=document.createElement('small');m.textContent=`${s.rounds} 轮 · 约 ${fmtNum(s.chars,'字')}`+(s.updatedAt?` · ${s.updatedAt.slice(0,10)}`:'');b.append(t,m);b.onclick=()=>selectImportSession(s);list.append(b)}$('icSessionsHint').textContent=`找到 ${importState.sessions.length} 段对话，按内容多少排序。选一段要搬过来的角色扮演：`;icShow('icSessions')}
 function selectImportSession(s){importState.selected=s;importState.extra=[];$('icRun').dataset.resume='';const od=s.source==='od';const info=[`《${s.title}》：${s.rounds} 轮对话，有效文字约 ${fmtNum(s.chars,'字')}。`];const removed=[];if(s.think)removed.push(`思考过程约 ${fmtNum(s.think,'字')}`);if(s.risk)removed.push(`风控提示 ${s.risk} 条`);if(s.dropped)removed.push(`被拦截的回复 ${s.dropped} 条`);if(s.otherVersions)removed.push(`“重新生成”留下的其他版本 ${s.otherVersions} 条`);if(s.empty)removed.push(`没有文字的图片消息 ${s.empty} 条`);if(s.merged)removed.push(`同一方连续发言合并 ${s.merged} 处`);if(removed.length)info.push('已经自动处理：'+removed.join('、')+'。');if(s.comments)info.push(`隐藏注释块 ${s.comments} 个原样保留，状态和出图标记会跟着记录走。`);if(s.multi)info.push(`有多个角色发言（${s.speakers.join('、')}），每条回复开头标了说话人。`);if(od)info.push('OD 导出只有当前这条线；重新生成的其他版本和角色卡本身都不在文件里。');$('icInfo').textContent=info.join('\n');$('icFilesWarn').hidden=!s.files.length;$('icFilesList').textContent=`共 ${s.files.length} 个：\n`+s.files.join('\n');
  $('icCanon').value=s.prefix||'';$('icCanonNote').textContent=s.prefix?`文件开头、第一条发言之前有一段手动加的文字（约 ${fmtNum(chars(s.prefix),'字')}），看起来是设定，已经放进上面这一栏。请看一眼：是设定就留着；不是的话清空即可。`:od?'OD 导出不含角色卡。手里有这张卡的设定（APD / ED / 开场等）的话粘贴到这里，整理会准确很多。':'原来的角色卡或人设如果不在这段对话里，可以粘贴到这里。';
@@ -306,7 +306,7 @@ function bindChatNotes(){
  };
 }
 function bind(defaultTheme){
- bindAppearance(defaultTheme);bindImport();bindV08();bindAttachments();bindPhoto();
+ bindReplyBar();bindAppearance(defaultTheme);bindImport();bindV08();bindAttachments();bindPhoto();
  for(const button of document.querySelectorAll('[data-close]'))button.onclick=()=>$(button.dataset.close).close();
  $('settingsBtn').onclick=openSettings;$('menuBtn').onclick=()=>setDrawer(!$('sidebar').classList.contains('open'));bindLayout();$('chooseCharacter').onclick=()=>runUI(async()=>{if(!idle())return;await flushEdits();await reloadCharacters();setHome(true)});
  $('autoTurnForm').onsubmit=event=>{
@@ -317,8 +317,8 @@ function bind(defaultTheme){
  };
  bindWebHelperSettings();
  $('apiKey').addEventListener('input',()=>invalidateModelList(profile()));
- $('apiKey').addEventListener('change',()=>{renderAuxModel();renderWorldModel();officialAuxNotice()});
- $('clearModelCache').onclick=()=>runUI(()=>{API.clearModelCache();renderBudget();showToast('已清除模型列表和采样限制。')});
+ $('apiKey').addEventListener('change',()=>{renderRouteProviders();renderAuxModel();checkModelRoutes();officialAuxNotice()});
+ $('clearModelCache').onclick=()=>runUI(()=>{API.clearModelCache();routeLists.clear();renderBudget();showToast('已清除模型列表和采样限制。')});
  for(const id of ['model','customModel','auxModel','webHelperCustom','trackerModel','worldModel','rerollModelId'])bindModelList($(id));
  $('thinkingQuick').onclick=()=>runUI(toggleThinkingQuick);
  $('resetModelGeneration').onclick=()=>runUI(resetModelGeneration);
@@ -326,8 +326,14 @@ function bind(defaultTheme){
  $('webSearchAuto').onchange=e=>runUI(async()=>{state.settings.webSearchAuto=e.target.checked;await persistSettings();});
  $('cacheBreakdownOpen').onclick=showCacheBreakdown;
  $('newChat').onclick=()=>runUI(()=>wsNewChat(currentCharacter.id));$('send').onclick=()=>runUI(send);$('continueBtn').onclick=()=>runUI(()=>generate());$('reroll').onclick=rerollOpen;$('stop').onclick=()=>activeRequest?.abort();$('messageBox').onkeydown=e=>{if(e.key==='Enter'&&!e.shiftKey&&!e.isComposing&&e.keyCode!==229&&(!matchMedia('(pointer: coarse)').matches||!$('messageBox').value.trim())){e.preventDefault();runUI(send)}};
- for(const id of [...stringFields,...boolFields,...Object.keys(numericFields),'model','customModel','customApiFlavor','customImageInput'])$(id).onchange=()=>{if(operationBusy||loading){renderSettings();return}runUI(readSettings)};
- $('modelPreset').onchange=e=>{if(operationBusy||loading){renderSettings();return}chooseModelPreset(e.target.value)};$('provider').onchange=e=>{if(operationBusy||loading){e.target.value=state.settings.provider;return}const id=e.target.value;runUI(()=>switchProvider(id))};$('customBaseUrl').onchange=e=>{if(operationBusy||loading){e.target.value=state.settings.profiles.custom.baseUrl;return}runUI(changeCustomEndpoint)};$('apiKey').oninput=e=>{liveKeys.set(secretId(),e.target.value.trim());$('testResult').textContent=''};$('apiKey').onchange=()=>saveKeyFrom($('apiKey')).catch(showError);$('rememberKey').onchange=()=>{if(operationBusy||loading){$('rememberKey').checked=!!profile().rememberKey;return}runUI(()=>rememberKeyChange())};$('testConnection').onclick=()=>runUI(()=>testConnection());
+ for(const id of [...stringFields,...boolFields,...Object.keys(numericFields),'model','customModel','customApiFlavor','customImageInput'])$(id).onchange=()=>{
+  if(activeReply&&replyDisplayFields.has(id)){
+   state.settings[id]=boolFields.includes(id)?$(id).checked:$(id).value;
+   updateComposer();persistSettings().catch(showError);return;
+  }
+  if(operationBusy||!idle()){renderSettings();return}runUI(readSettings)
+ };
+ $('modelPreset').onchange=e=>{if(operationBusy||loading){renderSettings();return}chooseModelPreset(e.target.value)};$('provider').onchange=e=>{if(operationBusy||!idle()){e.target.value=state.settings.provider;return}const id=e.target.value;runUI(()=>switchProvider(id))};$('customBaseUrl').onchange=e=>{if(operationBusy||loading){e.target.value=state.settings.profiles.custom.baseUrl;return}runUI(changeCustomEndpoint)};$('apiKey').oninput=e=>{if(activeReply){e.target.value=keyFor();idle();return}liveKeys.set(secretId(),e.target.value.trim());$('testResult').textContent=''};$('apiKey').onchange=()=>idle()&&saveKeyFrom($('apiKey')).catch(showError);$('rememberKey').onchange=()=>{if(operationBusy||loading){$('rememberKey').checked=!!profile().rememberKey;return}runUI(()=>rememberKeyChange())};$('testConnection').onclick=()=>idle()&&runUI(()=>testConnection());
  bindChatNotes();
  $('autoMemory').oninput=e=>{if(!currentChat||loading)return;repairMemory(currentChat);currentChat.memory.summary=e.target.value;delete currentChat.memory.prepared;const h=currentChat.memory.history.at(-1);if(h&&h.throughId===currentChat.memory.throughId)h.text=e.target.value;currentChat.updatedAt=iso();renderMemory();clearTimeout(summaryTimer);const c=currentChat;summaryTimer=setTimeout(()=>{summaryTimer=null;persistChat(c).catch(()=>{})},300)};
  bindChatMemoryLimits();

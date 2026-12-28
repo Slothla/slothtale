@@ -33,6 +33,7 @@ function roleChangesV027(before,after,path=[],changes=[]){
  return changes;
 }
 async function roleWriteV027(id,mutate,source='card-save',options={}){
+ checkReplyRole(id);
  const current=await db.updateCharacter(id,mutate,null,source,options);
  if(current&&currentCharacter?.id===id)currentCharacter=current;
  return current;

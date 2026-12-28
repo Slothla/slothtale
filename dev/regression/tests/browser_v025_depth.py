@@ -83,6 +83,9 @@ async def card_depth_ui(server,checks):
 class ReasoningModel(CacheModel):
  async def route(self,route):
   if route.request.method=='OPTIONS':return await handle(route)
+  # 换模型时的检查会取模型列表；离线假接口不提供列表，按“无法确认”处理。
+  if route.request.method=='GET' and route.request.url.split('?')[0].rstrip('/').endswith('/models'):
+   await route.fulfill(status=404,headers={'access-control-allow-origin':'*'},content_type='application/json',body='{"error":{"message":"offline mock has no model list"}}');return
   packet=json.loads(route.request.post_data);self.requests.append(packet)
   content='Lina 检查完合成日志。<status>HP: 80</status>'
   if packet.get('stream'):

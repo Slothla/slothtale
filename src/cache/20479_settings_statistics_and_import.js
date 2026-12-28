@@ -21,6 +21,7 @@ function cacheRecommendationV029(c){
   note:'按开场白、示例对话和卡体常见关键词本地估算；不是实际触发量、token 数或服务商命中承诺。'};
 }
 async function cacheClassifyImportV029(c){
+ if(activeReply)return;
  const entries=(c.lore||[]).filter(e=>e.worldBook&&typeof e.content==='string');
  const unlabeled=entries.filter(e=>!['background','conditional'].includes(e.cacheClassV029?.kind));
  if(!unlabeled.length)return c.cacheImportV029?.classification||{source:'已有标签',tokens:null,count:0};

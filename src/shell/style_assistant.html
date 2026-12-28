@@ -1,0 +1,64 @@
+<style>
+#wsNavItems button[data-path=assistant]>span[aria-hidden]{
+ display:block;width:23px;height:23px;margin:.15rem auto .25rem;font-size:0;background:currentColor;
+ mask:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='1.7' stroke-linejoin='round' stroke-linecap='round'%3E%3Cpath d='M10 4Q11 12 19 13Q11 14 10 22Q9 14 1 13Q9 12 10 4ZM19 2V8M16 5H22'/%3E%3C/svg%3E") center/contain no-repeat
+}
+#assistantPanel,#assistantToggle,#assistantClose,#assistantWelcome,#assistantShade{display:none}
+#app.assistant-page #assistantPanel{
+ display:flex;flex-direction:column;min-width:0;min-height:0;gap:.8rem;
+ padding:1rem .85rem .65rem;background:var(--surface);border-right:1px solid var(--line)
+}
+#assistantPanel header,#assistantPanel footer{display:flex;align-items:center;gap:.4rem}
+#assistantPanel header :is(strong,select){flex:1;min-width:0;font-size:1.04em;text-overflow:ellipsis;overflow:hidden;white-space:nowrap}
+#assistantPanel header strong{padding-left:.5rem}
+#assistantPanel header button,#assistantToggle{font-size:1.3em;padding:.35rem .6rem;line-height:1.15}
+#assistantPanel footer{justify-content:space-around;flex-wrap:wrap;border-top:1px solid var(--line);padding-top:.55rem}
+#assistantPanel footer button{font-size:.86em;padding:.4rem}
+#assistantSearch{width:100%;border-radius:.7rem;font-size:.92em}
+#assistantNewChat:before{content:'＋';margin-right:.5rem}
+#assistantList{flex:1;min-height:0;overflow:auto;overscroll-behavior:contain}
+#assistantList h3{margin:1.25rem .6rem .4rem;color:var(--muted);font-size:.8em;font-weight:600}
+#assistantList h3:first-child{margin-top:.45rem}
+.assistant-row{display:flex;align-items:center;border-radius:.7rem;margin-bottom:.16rem}
+.assistant-row:hover,.assistant-row:focus-within{background:var(--hover)}
+.assistant-row:has([aria-current]){background:var(--active-bg);color:var(--accent)}
+#assistantList button{padding:.62rem;border:0;color:inherit;background:transparent;font-size:.94em}
+#assistantList .assistant-title{flex:1;min-width:0;text-align:left;overflow:hidden;white-space:nowrap;text-overflow:ellipsis;-webkit-touch-callout:none}
+#assistantList .assistant-more{font-size:.78em;letter-spacing:.08em}
+@media(hover:hover){
+ .assistant-row:not(:hover,:focus-within,:has([aria-current])) .assistant-more{opacity:0}
+}
+#assistantActions{width:min(22rem,94vw)}
+#assistantActions .dialog-body{display:grid;gap:.5rem}
+#assistantActions h2{overflow-wrap:anywhere}
+#assistantSettings{width:min(38rem,96vw)}
+#assistantSettings .plain-fields{gap:.7rem}
+#assistantSettings .field{min-width:0;margin:0}
+#assistantSettings .assistant-pair{display:flex;align-items:end;gap:.7rem;flex-wrap:wrap}
+#assistantSettings .assistant-pair label{flex:1 1 14rem}
+#assistantSettings .assistant-pair :is(input,select){min-width:0;width:100%}
+#assistantSettings textarea{min-height:6rem}
+#assistantSettings .assistant-memory{color:var(--accent);margin:0}
+#assistantSettings button.primary{justify-self:stretch}
+#app.assistant-page.assistant-empty #assistantWelcome{display:block;text-align:center;line-height:1.4;margin:0 0 1.5rem;font-size:clamp(1.45rem,2.4vw,2rem)}
+#app.assistant-page #chooseCharacter #status{display:none}
+@media(min-width:761px){
+ #app[data-ws-page=chat].assistant-page{grid-template-columns:7rem clamp(15rem,21vw,20rem) minmax(0,1fr)}
+ #app[data-ws-page=chat].assistant-page .main{grid-column:3}
+ #app[data-ws-page=chat].assistant-page :is(#composerWrap,#chatContent){max-width:50rem}
+ #app[data-ws-page=chat].assistant-page.assistant-empty #chatScroll{flex:1 1 0;padding:0}
+ #app[data-ws-page=chat].assistant-page.assistant-empty .main:after{content:'';flex:1 1 0}
+}
+@media(max-width:760px){
+ #wsNavItems{gap:.1rem}
+ #wsNavItems button{min-width:0}
+ #wsNavItems button>span:last-child{font-size:clamp(10px,3vw,13px)}
+ #app.assistant-page #assistantPanel{position:fixed;inset:0 auto 0 0;width:min(85vw,21rem);z-index:110;box-shadow:var(--shadow);padding-bottom:max(.7rem,env(safe-area-inset-bottom))}
+ #app.assistant-page #assistantPanel:not(.drawer-open){display:none}
+ #app.assistant-page #assistantShade:not([hidden]){display:block;position:fixed;inset:0;background:#11182766;z-index:109}
+ #app.assistant-page :is(#assistantToggle,#assistantClose){display:inline-block}
+ #app.assistant-page :is(#menuBtn,#topAvatar){display:none}
+ #app.assistant-page.assistant-empty #assistantWelcome{flex:1 1 0;min-height:0;overflow:hidden;margin:0}
+ #app.assistant-page.assistant-empty #chatScroll{flex:1 1 0;padding:0}
+}
+</style>

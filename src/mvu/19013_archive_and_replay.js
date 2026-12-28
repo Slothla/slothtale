@@ -60,7 +60,7 @@ async function mvuTransactionV028(chat,message,source,before,{hooks=true}={}){
  return {variables,content,report,ledger,usedHooks};
 }
 async function mvuArchiveV028(chat,message,{isEdit=false}={}){
- if(!mvuEnabledV026(currentCharacter,chat)||message.role!=='assistant')return;
+ if(!mvuEnabledV026(replyRole(chat),chat)||message.role!=='assistant')return;
  const raw=String(message.content||'');
  if(!isEdit&&message.mvuSourceV026===raw&&message.mvuReportV026)return;
  const existing=mvuArchiveInFlightV028.get(chat);if(existing)throw MvuV028.error('mvu_busy','这段对话的变量正在结算，请稍后重试。');
@@ -68,14 +68,14 @@ async function mvuArchiveV028(chat,message,{isEdit=false}={}){
  const before=clone(chat.tavernVariables||{}),beforeChat=clone(chat);
  try{
   let source=(message.mvuCarryV026||'')+raw;
-  if(mvuAuxEnabledV028(currentCharacter,chat)&&message.kind!=='greeting'){
+  if(mvuAuxEnabledV028(replyRole(chat),chat)&&message.kind!=='greeting'){
    if(isEdit){source=message.mvuAuxV028?.status==='done'?message.mvuAuxV028.source:'';}
    else if(!message.partial){
     const aux=await requestMvuAuxV028({chat,message,replyText:raw,baseVariables:before,signal:typeof activeRequest!=='undefined'?activeRequest?.signal:null});
     message.mvuAuxV028=aux;addUsageRecords(message,aux.usage||[]);source=aux.status==='done'?aux.source:'';
    }else{message.mvuAuxV028={status:'partial',error:'回复尚未完成；继续生成完成后再更新变量。',source:'',attempts:0};source='';}
   }
-  if(message.mvuAuxV028&&message.mvuAuxV028.status!=='done'&&mvuAuxEnabledV028(currentCharacter,chat)){message.mvuSourceV026=raw;message.mvuReportV026={success:0,skipped:0,diagnostics:[]};return;}
+  if(message.mvuAuxV028&&message.mvuAuxV028.status!=='done'&&mvuAuxEnabledV028(replyRole(chat),chat)){message.mvuSourceV026=raw;message.mvuReportV026={success:0,skipped:0,diagnostics:[]};return;}
   if(!before.stat_data||typeof before.stat_data!=='object'){
    const report=mvuApplyStateLegacyV028(chat.tavernVariables,source);message.mvuSourceV026=raw;message.mvuReportV026=report;return;
   }
@@ -110,7 +110,7 @@ function mvuReplaySingleV028(variables,message){
  return result;
 }
 mvuReplayAfterHistoryV026=function(chat,index=0){
- if(!mvuEnabledV026(currentCharacter,chat)||!chat)return {replayed:0};
+ if(!mvuEnabledV026(replyRole(chat),chat)||!chat)return {replayed:0};
  index=Math.max(0,Math.min(chat.messages.length,Math.trunc(index)||0));
  const baseline=index?chat.messages[index-1].tavernVariableSnapshot:chat.tavernVariableInitial;
  let current=mvuFieldsV028(baseline||{}),replayed=0;

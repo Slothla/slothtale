@@ -1,0 +1,16 @@
+<style>
+@container (min-width:54rem){
+ .creation-purpose .creation-grid{grid-template-columns:repeat(3,minmax(0,1fr))}
+ .creation-actions.plain-create{grid-template-columns:2fr 1fr}
+}
+.plain-fields{display:grid;gap:1rem;min-width:0}
+.plain-fields textarea{resize:vertical;min-height:8rem}
+.plain-fields button{justify-self:start}
+.plain-summary{white-space:pre-wrap;overflow-wrap:anywhere}
+#plainContext{display:flex;flex-wrap:wrap;align-items:center;gap:.3rem .6rem;margin:0 0 .4rem;font-variant-numeric:tabular-nums}
+#plainContext button{font:inherit;min-height:28px;padding:.2rem .55rem}
+#plainWarning{flex-basis:100%;color:var(--text);font-weight:600}
+.plain-chat #photoOpen,.plain-chat #photoQuota{display:none}
+.plain-chat :is(#thinkingQuick,#webQuick):disabled{opacity:.5}
+.plain-formula:has(math[display=block]){display:block;max-width:100%;overflow-x:auto;padding:.45rem 0}
+</style>

@@ -1,5 +1,5 @@
 /* v0.8 · OD runtime. Source text is immutable; requests and display use copies. */
-function macroText(text,chat=currentChat,character=currentCharacter){
+function macroText(text,chat=currentChat,character=replyRole(chat)){
  return safe(text).replace(/\{\{user\}\}|<USER>|\{\{char\}\}|<BOT>/gi,match=>/user/i.test(match)?personaFor(chat).name:character?.name||CARD.name);
 }
 function macroData(value,chat=currentChat){
@@ -16,7 +16,7 @@ function trackerCompatibleValues(def,source){
  for(const field of def.fields){if(source&&Object.hasOwn(source,field.key)){const checked=ODTracker.validateValue(field,source[field.key]);if(checked.valid)values[field.key]=clone(checked.value)}}
  return ODTracker.recalculate(def,values);
 }
-function ensureTracker(chat=currentChat,character=currentCharacter){
+function ensureTracker(chat=currentChat,character=replyRole(chat)){
  const config=trackerConfig(character);if(!chat||!config)return null;
  const revision=config.revision||'imported-v08';
  if(!chat.tracker){chat.tracker={revision,values:ODTracker.initial(config.definition),status:'idle',lastError:'',lastUserId:null};
@@ -35,7 +35,7 @@ function snapshotTracker(chat,message,status){
  message.trackerSnapshot={revision:chat.tracker.revision,values:clone(chat.tracker.values),status:status||chat.tracker.status,lastError:chat.tracker.lastError||'',lastUserId:chat.tracker.lastUserId||null,at:iso()};
 }
 function restoreTrackerAt(chat,endIndex=chat.messages.length-1,{clearPending=true}={}){
- const config=trackerConfig();if(!config||!chat)return;
+ const config=trackerConfig(replyRole(chat));if(!config||!chat)return;
  const last=chat.messages.slice(0,endIndex+1).filter(m=>m.role==='assistant'&&m.trackerSnapshot).at(-1);
  const snap=last?.trackerSnapshot;
  chat.tracker={revision:config.revision||'imported-v08',values:snap?trackerCompatibleValues(config.definition,snap.values):ODTracker.initial(config.definition),status:snap?.status||'idle',lastError:snap?.lastError||'',lastUserId:snap?.lastUserId||null};
@@ -83,11 +83,11 @@ async function requestTrackerSide(chat,round,side,replyText='',parentSignal=acti
  const abort=()=>controller.abort();if(parentSignal?.aborted)abort();else parentSignal?.addEventListener('abort',abort,{once:true});
  let timedOut=false;const timeout=setTimeout(()=>{timedOut=true;controller.abort()},45000);
  const p=trackerProfile();
- if(chat.tracker&&eligible.length){chat.tracker.status='settling';renderTrackerHUD()}
+ if(chat.tracker&&eligible.length){chat.tracker.status='settling';if(replyVisible(chat))renderTrackerHUD()}
  let response;
  const usageLedger=Usage.collect(),onUsage=usageLedger.begin('tracker-'+side);
  try{
-  response=await API.request({profile:p,settings:clone(state.settings),key:keyFor(),kind:'tracker',stream:false,maxTokens:Math.min(16000,Math.max(2048,eligible.reduce((n,f)=>n+(Number(f.maxLength)||100),0)*2+worldFields.length*400+1000)),messages:stateModelMessages(chat,round,side,replyText,worldFields),signal:controller.signal,onUsage});
+  response=await API.request({profile:p,settings:clone(state.settings),key:keyFor(p),kind:'tracker',stream:false,maxTokens:Math.min(16000,Math.max(2048,eligible.reduce((n,f)=>n+(Number(f.maxLength)||100),0)*2+worldFields.length*400+1000)),messages:stateModelMessages(chat,round,side,replyText,worldFields),signal:controller.signal,onUsage});
   if(response.refusal||response.finishReason==='content_filter'||response.finishReason==='length'||!response.text.trim())throw appError('状态模型没有返回完整的 JSON。');
   // P9-B12：解析用的是“粘贴 07 追踪器代码”的同一个函数，它的报错是写给粘贴场合的；这里是模型的回复不成格式，换成对得上场合的说明。
   let parsed;try{parsed=round.diceCombined||worldFields.length?diceParseTracker(response.text):ODTracker.parseUpdates(response.text)}catch{throw appError(TRACKER_FORMAT_MESSAGE_V030)}
@@ -98,18 +98,18 @@ async function requestTrackerSide(chat,round,side,replyText='',parentSignal=acti
   const attempt={at:iso(),side,model:response.model||p.model,usage:response.usage||null,usageRecord:usageLedger.records()[0],status:'success',rejected:applied.rejected,ignoredText:!!parsed.ignoredText};attempts.push(attempt);
   return {status:'success',updates:clone(parsed.updates),...(worldFields.length?{worldUpdates,actorUpdates}:{}),values:applied.values,rejected:applied.rejected,attempts,at:iso()};
  }catch(error){
-  const message=timedOut?'状态请求超过 45 秒，已保留原值':parentSignal?.aborted?'本次状态结算已停止':API.redact(safe(error.message)||'状态请求失败',keyFor());
+  const message=timedOut?'状态请求超过 45 秒，已保留原值':parentSignal?.aborted?'本次状态结算已停止':trackerFailure(error,p);
   attempts.push({at:iso(),side,model:p.model,usage:response?.usage||null,usageRecord:usageLedger.records()[0],status:'failed',error:message});
   return {status:'failed',updates:{},values:before,rejected:[],attempts,error:message,at:iso()};
  }finally{clearTimeout(timeout);parentSignal?.removeEventListener('abort',abort)}
 }
 async function prepareTrackerRound(chat,{continuing=false,retry=false}={}){
- if(!trackerOn())return null;ensureTracker(chat);
+ if(!trackerOn(replyRole(chat)))return null;ensureTracker(chat);
  const user=latestTrackerUser(chat);if(!user||/^\/analyze(?:\s|$)/i.test(user.content.trim()))return null;
  let round=user.trackerRound;
  if(!round||round.revision!==chat.tracker.revision){
   if(continuing||retry){const userIndex=chat.messages.indexOf(user);restoreTrackerAt(chat,userIndex-1,{clearPending:false})}
-  round={version:1,userId:user.id,revision:chat.tracker.revision,definition:clone(trackerDefinition()),bothOnce:!!state.settings.trackerBothOnce,baseValues:clone(chat.tracker.values),createdAt:iso(),manualOverrides:{},pendingManualOverrides:clone(user.trackerPreReplyOverrides||{})};
+  round={version:1,userId:user.id,revision:chat.tracker.revision,definition:clone(trackerDefinition(replyRole(chat))),bothOnce:!!state.settings.trackerBothOnce,baseValues:clone(chat.tracker.values),createdAt:iso(),manualOverrides:{},pendingManualOverrides:clone(user.trackerPreReplyOverrides||{})};
   user.trackerRound=round;
  }
  round.auto=autoUser(user);
@@ -127,10 +127,10 @@ async function prepareTrackerRound(chat,{continuing=false,retry=false}={}){
  if(chat.companion)applyCompanionTrackerTime(round.definition,userValues);
  round.preReplyValues=ODTracker.recalculate(round.definition,userValues);round.phase='chat';
  chat.tracker.values=clone(round.preReplyValues);chat.tracker.lastUserId=user.id;
- trackerStateStatus(chat,round);await persistChat(chat);renderTrackerHUD();return round;
+ trackerStateStatus(chat,round);await persistChat(chat);if(replyVisible(chat))renderTrackerHUD();return round;
 }
 async function finishTrackerRound(chat,message,round,{skipRequest=false,reason=''}={}){
- if(!round||!trackerOn())return;
+ if(!round||!trackerOn(replyRole(chat)))return;
  round.assistantId=message.id;round.phase='character';snapshotTracker(chat,message,'settling');
  // The role reply has already been committed by generate. A state failure cannot remove it.
  try{
@@ -152,11 +152,11 @@ async function finishTrackerRound(chat,message,round,{skipRequest=false,reason='
   chat.tracker.status='failed';chat.tracker.lastError='状态保存未完成：'+API.redact(safe(error.message),keyFor());snapshotTracker(chat,message,'failed');
   try{await persistChat(chat)}catch{}
  }
- renderTrackerHUD();
+ if(replyVisible(chat))renderTrackerHUD();
 }
 async function retryTrackerState(){
  if(!idle()||!currentChat||!trackerOn())return;
- if(!keyFor())throw appError('请先填好模型接口的 Key，再重试状态。','CONNECTION');
+ if(!keyFor(trackerProfile()))throw appError(trackerFailure({code:'missing_key'},trackerProfile()),'CONNECTION');
  const chat=currentChat,user=latestTrackerUser(chat);if(!user)return;
  const index=chat.messages.indexOf(user),message=chat.messages.slice(index+1).filter(m=>m.role==='assistant').at(-1);
  if(!message)throw appError('这条玩家消息还没有角色回复。请点“生成回复”。');

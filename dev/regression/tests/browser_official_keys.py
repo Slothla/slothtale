@@ -5,6 +5,7 @@ from pathlib import Path
 from urllib.parse import urlsplit
 
 from browser_common import USAGE_ACCEPTED
+from aux_provider import check_aux_provider
 from playwright.sync_api import expect, sync_playwright
 
 ROOT = Path(__file__).resolve().parents[3]
@@ -210,4 +211,5 @@ if __name__ == '__main__':
         for provider in MODELS:
             check(browser, provider, app, reports)
             print('PASS', provider, 'model list, key isolation, billing notice, effort, SSE and JSON', flush=True)
+        check_aux_provider(browser, app, reports)
         browser.close()

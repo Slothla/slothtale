@@ -73,6 +73,9 @@ function scriptDeletePathV026(data,path){
 }
 function scriptPermissionNameV026(permission){return {generate:'替你发送和生成（会产生模型费用）',editHistory:'修改聊天记录（会改变历史前缀和缓存）',injectPrompt:'影响下一次发给模型的内容',network:'访问已选择的网络地址'}[permission]||permission;}
 async function scriptAuthorizeV026(record,permission,method,args,ctx={}){
+ if(activeReply?.chatId===record.chatId&&!replyVisible(activeReply.chat)){
+  await waitForReplyPage(activeReply.chat,ctx.signal||activeReply.controller.signal);
+ }
  scriptCheckContextV026(record,ctx);
  if(record.authorizing)throw Error('请先处理当前脚本授权。');
  record.authorizing=true;
@@ -95,8 +98,8 @@ function scriptQueueGenerationV026(record,kind,text,ctx){
  if(kind==='sendMessage'&&($('messageBox').value.trim()||attachmentItems().length))throw Error('输入框已有草稿，请先由你处理后再让脚本发送。');
  if(kind==='continue'&&currentChat.messages.at(-1)?.role!=='assistant')throw Error('只有最后一条是角色回复时才能继续。');
  if(kind==='reroll'&&!currentChat.messages.some(m=>m.role==='user'))throw Error('当前没有可重写的回复。');
- const requestId=uid();scriptGenerationBusyV026=true;operationBusy=true;updateButtons();scriptGenerationV026={requestId,chatId:currentChat.id};
- Promise.resolve().then(async()=>{
+ const requestId=uid();scriptGenerationBusyV026=true;scriptGenerationV026={requestId,chatId:currentChat.id};
+ void runUI(async()=>{
   try{
    scriptCheckContextV026(record);
    // Direct generate/continue can be called from the opening frontend before
@@ -109,7 +112,7 @@ function scriptQueueGenerationV026(record,kind,text,ctx){
    if(kind==='sendMessage'){$('messageBox').value=String(text);tavernSendLiteralV025=true;try{await send();}finally{tavernSendLiteralV025=false;}}
    else if(kind==='reroll')await reroll();else await generate(kind==='continue'?'continue':'reply');
   }catch(error){scriptLogV026(record.characterId,{level:'error',message:error.message});scriptEmitV026('generation_ended',{requestId,status:'error',messageId:null});}
-  finally{scriptGenerationBusyV026=false;scriptGenerationV026=null;operationBusy=false;updateButtons();}
+  finally{scriptGenerationBusyV026=false;scriptGenerationV026=null;}
  });
  return {started:true,requestId};
 }
@@ -212,7 +215,12 @@ function scriptDestroyV026(key,reason='已停止',{retainInjections=false}={}){
  const r=scriptFramesV026.get(key);if(!r)return;scriptFramesV026.delete(key);r.sandbox?.destroy(reason);if(r.messageId&&r.host?.isConnected)scriptStaticV026(r.host,r.html,r.messageId,reason);else r.wrapper?.remove();
  if(!retainInjections)for(const [id,p] of scriptInjectionsV026)if(p.sandboxId===key)scriptInjectionsV026.delete(id);
 }
-function scriptDestroyAllV026(reason='已离开对话'){for(const key of [...scriptFramesV026.keys()])scriptDestroyV026(key,reason);scriptInjectionsV026.clear();scriptActiveChatV026='';$('scriptPanelV026')?.remove();}
+function scriptDestroyAllV026(reason='已离开对话'){
+ const keep=reason==='已离开对话'&&activeReply;
+ for(const [key,record] of scriptFramesV026)scriptDestroyV026(key,reason,{retainInjections:keep&&record.chatId===keep.chatId});
+ for(const [id,p] of scriptInjectionsV026)if(!keep||p.chatId!==keep.chatId)scriptInjectionsV026.delete(id);
+ scriptActiveChatV026='';$('scriptPanelV026')?.remove();
+}
 function scriptScheduleV026(){if(!scriptFeatureV026('B')||scriptReconcileQueuedV026)return;scriptReconcileQueuedV026=true;queueMicrotask(()=>{scriptReconcileQueuedV026=false;void scriptReconcileV026().catch(e=>scriptLogV026(currentCharacter?.id,{level:'error',message:e.message}));});}
 async function scriptCreateV026(key,host,html,messageId,scripts,extra={}){
  const c=currentCharacter,chat=currentChat;if(scriptFramesV026.has(key)||!scriptPermissionsV026(c,chat).run)return;

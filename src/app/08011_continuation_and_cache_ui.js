@@ -14,10 +14,10 @@ function autoCount(messages){
 }
 function updateComposer(){
  const button=$('send'),box=$('messageBox');
- const canContinue=(!currentChat?.companion||currentChat.messages.at(-1)?.role==='user')&&state.settings.emptyInput==='continue'&&!attachmentItems().length;
+ const canContinue=!currentChat?.plain&&(!currentChat?.companion||currentChat.messages.at(-1)?.role==='user')&&state.settings.emptyInput==='continue'&&!attachmentItems().length;
  const continueScene=canContinue&&!box.value.trim();
  button.classList.toggle('continue-scene',continueScene);
- box.placeholder=canContinue?'写下你的话，或一个动作……；不输入直接发送 = 让剧情继续':'写下你的话，或一个动作……';
+ box.placeholder=currentChat?.plain?'输入消息…':canContinue?'写下你的话，或一个动作……；不输入直接发送 = 让剧情继续':'写下你的话，或一个动作……';
  const label=button.querySelector('.composer-label')||button;label.textContent=continueScene?'继续 ▸':'发送';
  button.title=continueScene?AUTO_SEND_HELP:'发送';button.setAttribute('aria-label',continueScene?'继续 ▸':'发送');
  const hint=$('autoSendStreak'),count=autoCount(currentChat?.messages||[]);
@@ -46,7 +46,7 @@ function openAutoTurnEditor(replyId){
 }
 async function convertAutoTurn(replyId,text){
  if(!idle()||!currentChat)return;
- if(!keyFor()){showError(appError('请先填写 API Key，再重写这轮发言。','CONNECTION'));return}
+ if(!keyFor(chatProfile())){showError(appError('请先填写 API Key，再重写这轮发言。','CONNECTION'));return}
  const index=currentChat.messages.findIndex(m=>m.id===replyId);
  if(index<=0||!autoUser(currentChat.messages[index-1])||currentChat.messages[index].role!=='assistant')return;
  if(index<currentChat.messages.length-1){
@@ -95,7 +95,7 @@ const REQUEST_LABELS={
 };
 const M1_REQUEST_LABELS={
  'day-draft':'暂记',librarian:'图书管理员',archive:'每日整理','cross-chat':'跨对话检索',
- review:'回复复核','review-fix':'复核后改写'
+ review:'回复复核','review-fix':'复核后改写',expression:'表情识别'
 };
 
 function addUsageRecords(message,records){

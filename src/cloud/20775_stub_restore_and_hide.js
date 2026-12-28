@@ -203,7 +203,7 @@ function cloudOriginBadgeV029(parent,role){
 }
 function cloudMissingChatV029(row,chat,surface){
  if(!cloudAccountV029()||characters.some(role=>role.id===(chat.characterId||'mizuki'))||!cloudRemoteForChatV029(chat))return;
- wsButton(row,'从云端恢复这张卡',async()=>{if(await cloudRestoreChatV029(chat,{ask:false}))await wsGo('chat/'+encodeURIComponent(chat.id));},'cloud-restore-v029'+(surface==='desktop'?' ws-desktop-action-v030':''));
+ wsButton(row,'从云端恢复这张卡',async()=>{if(!idle())return;if(await cloudRestoreChatV029(chat,{ask:false}))await wsGo('chat/'+encodeURIComponent(chat.id));},'cloud-restore-v029'+(surface==='desktop'?' ws-desktop-action-v030':''));
 }
 function cloudStubVisibleV029(){
  const cached=cloudCachedV029(),hidden=new Set(cached.hidden),locals=new Set(characters.map(role=>role.id));
@@ -217,12 +217,12 @@ function cloudAppendStubsV029(target){
  if(rows.length)for(const child of [...target.children])if(child.tagName==='P'&&child.classList.contains('help'))child.remove();
  for(const row of rows){
   const item=wsEl(target,'article',null,'ws-role-card cloud-stub-v029');item.dataset.remoteId=row.remoteId;
-  const open=async()=>{const id=await cloudHydrateRoleV029(row.remoteId);await wsGo('character/'+encodeURIComponent(id));};
+  const open=async()=>{if(!idle())return;const id=await cloudHydrateRoleV029(row.remoteId);await wsGo('character/'+encodeURIComponent(id));};
   const main=wsButton(item,'',open,'ws-card-main');avatarInto(wsEl(main,'span',null,'avatar'),{name:row.name,avatar:row.thumb});
   wsEl(main,'strong',row.name);wsEl(main,'small','云端','tag cloud-origin-v029');wsEl(main,'small','点开后下载到这台设备','help');
   if(row.updatedAt)wsEl(main,'small',fmtWhen(row.updatedAt),'help');
-  wsButton(item,'开始新对话',async()=>wsNewChat(await cloudHydrateRoleV029(row.remoteId)),'role-start');
-  wsButton(item,'移除',()=>cloudDeleteChoiceV029(row),'danger');
+  wsButton(item,'开始新对话',async()=>idle()&&wsNewChat(await cloudHydrateRoleV029(row.remoteId)),'role-start');
+  wsButton(item,'移除',()=>idle()&&cloudDeleteChoiceV029(row),'danger');
  }
  const cached=cloudCachedV029(),hidden=new Set(cached.hidden);
  if(cached.cards.some(row=>!row.deleted&&hidden.has(row.remoteId))){

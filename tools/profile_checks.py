@@ -15,7 +15,7 @@ OPEN_SOURCE_ATTRIBUTIONS = tuple('('+name+')' for name in ('Claude','Codex','GPT
 LOCAL_EXEMPTIONS = {
     # The two approved first-use disclosures describe optional sync destinations.
     'ui/usage_notice.js': 'a00a552ff274dea7448c847a4486eff91371065f904ef57da4bf5a149bf1f514',
-    'data/08199_release_changes.js': 'c3710cd86039d22e50555da79f115bdbf8f021edf11b45c8266fe99e131adb0d',
+    'data/08199_release_changes.js': 'bc7e34f63d5ed37725c4e09d86a553c03fa687622e4a9055fbaee4eb3ea7978c',
     'sandbox/16945_shared_core.js': '228fb32046bbc8fb4878fa268b248aef2e3271aa3a2db00aa92f2261f89b6fd3',
     'sandbox/17401_serialized_bootstrap.js': 'fd2c7a30819aa9e94bc8ce4cc37cdf359d645a2f484ef4d54fd75de41724d896',
     'scripts/21262_mirror_coalescing.js': 'c8e36aed7d1b628b376eeaa69d8f488a4b981b02a9aed3181cdada6344889b00',

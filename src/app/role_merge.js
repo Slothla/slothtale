@@ -63,7 +63,7 @@ async function mergeRoleChatsV028(sourceId,targetId,expected=null){
 }
 async function openRoleMergeV028(source){
  const expectedLife=await roleLifecycleExpectedV035(source);
- const candidates=characters.filter(role=>role.id!==source.id&&!role.roleArchived);
+ const candidates=characters.filter(role=>role.id!==source.id&&!role.roleArchived&&role.mode!=='plain');
  if(!candidates.length)throw appError('先创建或导入另一个角色。');
  const dialog=document.createElement('dialog');dialog.className='sheet role-merge-v028';
  const body=wsEl(dialog,'div',null,'dialog-body');wsEl(body,'h2','合并到……');
@@ -75,6 +75,7 @@ async function openRoleMergeV028(source){
  const refresh=async()=>{const token=++seq;plan=null;preview.textContent='正在统计对话……';try{const next=await roleMergePlanV028(source.id,select.value);if(token!==seq)return;plan=next;preview.textContent=SlothCloud.formatRoleMergePreview(next,'将移动 '+next.localCount+' 段本机对话。');}catch(error){if(token!==seq)return;plan=null;preview.textContent=API.redact(error.message,keyFor());}};
  select.onchange=refresh;void refresh();
  wsButton(body,'移动这些对话',async()=>{
+  if(!idle())return;
   if(!plan)throw appError('请等对话统计完成。');
   const targetId=plan.target.id,expected={localIds:plan.chats.map(row=>row.id),remoteIds:plan.remote.map(row=>row.id)};
   if(!await siteConfirm(preview.textContent+' 继续吗？','合并对话','合并'))return;

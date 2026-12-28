@@ -1,0 +1,28 @@
+<style>
+dialog.quick-workshop{box-sizing:border-box;width:min(36rem,calc(100vw - 24px));max-height:calc(100dvh - 32px);padding:1.25rem;overflow-wrap:anywhere;
+ color:var(--text);background:var(--surface);border:1px solid var(--line);border-radius:16px;box-shadow:var(--shadow)}
+.quick-workshop::backdrop{background:rgb(8 14 25 / 52%)}
+dialog.quick-workshop[open]{display:flex;flex-direction:column;gap:.9rem}
+.quick-workshop :is(header,footer){display:flex;align-items:center;gap:.6rem;justify-content:space-between;flex-wrap:wrap}
+.quick-workshop :is(h2,h3,p,label,ol){margin:0}
+.quick-workshop h2{font-size:1.18rem}
+.quick-workshop ol{display:flex;padding:0;gap:.4rem;list-style:none}
+.quick-workshop li{flex:1;padding-bottom:.45rem;text-align:center;border-bottom:3px solid var(--line);font-size:.9rem;color:var(--muted)}
+.quick-workshop [aria-current=step]{font-weight:bold;color:var(--accent);border-color:currentColor}
+.quick-workshop section{display:grid;gap:.65rem;overflow:auto;min-height:6rem;padding:3px}
+.quick-workshop textarea{width:100%;line-height:1.6;resize:vertical;font-size:1rem}
+.quick-workshop .quick-option{display:grid;gap:.3rem;white-space:normal;text-align:left;line-height:1.5;padding:.85rem;overflow-wrap:anywhere;min-width:0;background:var(--field)}
+.quick-workshop .quick-option:is(:hover,:focus-visible){border-color:var(--accent)}
+.quick-workshop .quick-option strong,.quick-workshop h3{color:var(--accent)}
+.quick-workshop progress{width:100%;accent-color:var(--accent)}
+.quick-workshop details{background:var(--field);border-radius:8px;padding:.6rem .8rem;font-size:.92rem}
+.quick-workshop summary{cursor:pointer}
+.quick-workshop details p{margin-top:.55rem}
+.quick-workshop :is(.quick-cost,.quick-text){white-space:pre-wrap;line-height:1.6}
+.quick-workshop .quick-cost,.quick-workshop small{color:var(--muted);font-size:.83rem;font-weight:normal}
+.quick-workshop .quick-error{color:var(--danger)}
+.quick-workshop :is(p,small):empty{display:none}
+.quick-workshop footer button{min-height:44px}
+.quick-workshop footer .primary{margin-left:auto}
+@media(max-width:480px){dialog.quick-workshop{padding:.9rem}.quick-workshop section{font-size:.95rem}}
+</style>

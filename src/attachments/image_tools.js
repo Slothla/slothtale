@@ -757,7 +757,7 @@ function renderGeneratedPhotoControls(list,message,attachment) {
  wsEl(details,'small',attachment.caption,'help');
  const retake=wsEl(details,'button','重拍');retake.type='button';
  retake.disabled=!photoPrefs().enabled||!!photoJob||photoUsed()>=photoPrefs().limit;
- retake.onclick=()=>startPhoto(target,'',false,attachment).catch(showError);
+ retake.onclick=()=>idle()&&startPhoto(target,'',false,attachment).catch(showError);
  if(attachment.versions?.length)wsButton(details,'查看旧图',()=>showPhotoVersions(target,attachment));
  wsButton(details,'删除',async()=>{
   const count=attachment.versions?.length||0;
@@ -799,21 +799,22 @@ const webBoundaries={
   companion:'You just found this in the real world. Speak naturally in your voice about one or two relevant points. You may offer your view. Avoid lists, headings, and details absent from the source.'
  }
 };
-const webAllowedInChat=chat=>!!chat&&(!!chat.companion||state.settings.webSearchRP===true);
+const webAllowedInChat=chat=>!!chat&&(chat.plain||!!chat.companion||state.settings.webSearchRP===true);
 function webProvider(){
  const id=profile().id;
  if(id==='openrouter'||id==='deepseek')return id;
  return keyFor(API.profiles.deepseek)?'deepseek':'';
 }
-const webEnabled=chat=>state.settings.webSearchEnabled===true&&webAllowedInChat(chat)&&!!webProvider();
+const plainWebSupported=(chat=currentChat)=>['openrouter','deepseek'].includes(chatProfile(chat).id);
+const webEnabled=chat=>chat?.plain?chat.plainWeb===true&&plainWebSupported(chat):state.settings.webSearchEnabled===true&&webAllowedInChat(chat)&&!!webProvider();
 // Preserve the original role prompts. DeepSeek lookup data belongs only in D.
-const openRouterWebEnabled=chat=>profile().id==='openrouter'&&webEnabled(chat);
+const openRouterWebEnabled=chat=>chatProfile(chat).id==='openrouter'&&webEnabled(chat);
 const webLanguage=chat=>(chat.companion?.language||chat.language)==='en'?'en':'zh';
 const webHelperModel=()=>safe(state.settings.webHelperModel).trim()||webHelperDefault;
 
 function pickWebMode(chat,text) {
  if(!webEnabled(chat))return '';
- if(manualWebTurns.has(chat.id))return 'manual';
+ if(chat.plain||manualWebTurns.has(chat.id))return 'manual';
  if(!chat.companion)return '';
  const search=Content.stripHidden(safe(text)).toLowerCase();
  return state.settings.webSearchAuto!==false&&explicitWebWords.some(word=>search.includes(word))?'auto':'';
@@ -840,12 +841,28 @@ function renderWebButton() {
  button.disabled=thinking.disabled=loading||operationBusy||!currentChat;
  button.title='智能搜索 · 本轮使用 '+(provider==='deepseek'?'DeepSeek':'OpenRouter')+' 查询';
  button.setAttribute('aria-pressed',String(webEnabled(currentChat)&&manualWebTurns.has(currentChat.id)));
- thinking.hidden=!currentChat||!API.canToggleReasoning(profile());
+ const plain=currentChat?.plain;
+ const label=plain?'联网搜索':'智能搜索';
+ button.querySelector('.composer-label').textContent=label;button.setAttribute('aria-label',label);
+ thinking.hidden=!currentChat||!API.canToggleReasoning(chatProfile());
  thinking.title='深度思考 · 仅对当前对话生效';
- thinking.setAttribute('aria-pressed',String(!thinking.hidden&&chatReasoning(currentChat,profile())!=='off'));
+ thinking.setAttribute('aria-pressed',String(!thinking.hidden&&chatReasoning(currentChat,chatProfile())!=='off'));
+ if(plain){
+  button.hidden=false;
+  button.disabled||=!plainWebSupported();
+  button.title=plainWebSupported()?'联网搜索 · 当前对话每轮查询，可能产生额外费用':'当前服务商不支持联网搜索，仅支持 DeepSeek 官方和 OpenRouter';
+  button.setAttribute('aria-pressed',String(webEnabled(currentChat)));
+  thinking.disabled||=thinking.hidden;
+  if(thinking.hidden)thinking.title='当前模型不支持切换深度思考';
+  thinking.hidden=false;
+ }
 }
 async function toggleWebQuick() {
  const chat=currentChat;
+ if(chat?.plain){
+  if(!idle()||!plainWebSupported())return;
+  chat.plainWeb=!chat.plainWeb;renderWebButton();await persistChat(chat);return;
+ }
  if(!webAllowedInChat(chat)||!webProvider())return;
  if(!webEnabled(chat)){
   const cost=webProvider()==='deepseek'?$('deepSeekWebHint').textContent:'每次搜索另外收费约 $0.007。';
@@ -880,7 +897,7 @@ function actualWebCount(message) {
   .reduce((n,u)=>n+u.webSearchCount,0);
 }
 function webTimeZone(chat){
- const city=currentCharacter?.companionSettings?.weatherCity;
+ const city=replyRole(chat)?.companionSettings?.weatherCity;
  return chat.companion&&validWeatherCity(city)?city.timezone:Intl.DateTimeFormat().resolvedOptions().timeZone;
 }
 function webTime(at,zone,language){
@@ -1004,13 +1021,13 @@ async function prepareWebHelper(chat,mode,signal,{preview=false}={}){
  const user=latestTrackerUser(chat);
  if(!user||!webEnabled(chat)||!['reply','reroll'].includes(mode))return null;
  if(mode==='reply'&&(preview?manualWebTurns.has(chat.id):manualWebTurns.delete(chat.id)))user.webMode='manual';
- if(!user.webMode)return null;
+ if(!chat.plain&&!user.webMode)return null;
  const cached=user.webHelper,age=Date.now()-Date.parse(cached?.fetchedAt);
  if(cached&&Array.isArray(cached.items)&&age>=0&&age<webHelperMaxAge){
   return {data:cached,records:user.webHelperUsage||[],reused:true};
  }
- const deepSeek=webProvider()==='deepseek';
- const helper=deepSeek?API.profiles.deepseek:{...profile(),model:webHelperModel()};
+ const deepSeek=(chat.plain?chatProfile(chat).id:webProvider())==='deepseek';
+ const helper=deepSeek?API.profiles.deepseek:{...chatProfile(chat),model:webHelperModel()};
  const language=webLanguage(chat),zone=webTimeZone(chat),key=keyFor(helper);
  const records=Usage.collect(),fetchedAt=iso(),time=webTime(fetchedAt,zone,language);
  const question=Content.stripHidden(safe(user.content)).trim();
@@ -1034,7 +1051,7 @@ async function prepareWebHelper(chat,mode,signal,{preview=false}={}){
     messages:[{role:'system',content:system},{role:'user',content:JSON.stringify({question:webResultText(question,3000),recent:previous})}]});
   }catch(error){
    if(signal.aborted)throw signal.reason;
-   if(deepSeek&&!preview)showToast(deepSeekWebError(error),true);
+   if(deepSeek&&!preview)replyNotice(chat,deepSeekWebError(error),true);
    continue;
   }
   if(deepSeek){

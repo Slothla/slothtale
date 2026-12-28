@@ -210,7 +210,8 @@ function workshopDispatchFile(file,context=workshopTakeImportContext()){
   if(!file)return Promise.resolve();
   if(workshopActiveFiles.has(file))return workshopActiveFiles.get(file);
   const task=workshopImportQueue.then(async()=>{
-    while(loading||operationBusy)await new Promise(r=>setTimeout(r,100));
+    while(operationBusy&&!loading)await new Promise(r=>setTimeout(r,100));
+    if(loading&&!idle())return;
     await runUI(async()=>{
       let raw,kind,text,textBytes=file.size;
       if(/\.json$/i.test(file.name)){

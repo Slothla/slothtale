@@ -603,9 +603,9 @@ async function cardReceiveC1({id,before,candidate,remoteId,patch,source,account,
  if(originalRole)for(const path of Object.keys(RoleFieldsC1.originals(role)))RoleFieldsC1.write(role,JSON.parse(path),{present:false});
  if(!before){
   role.id=id;role.builtIn=false;role.createdAt=iso();role.versionSource=source;role.cardVersion=1;
-  if(['rp','companion'].includes(candidate.mode))role.mode=candidate.mode;
+  if(['rp','companion','plain'].includes(candidate.mode))role.mode=candidate.mode;
   if(role.tracker&&trackerRevision)role.tracker.revision=trackerRevision;
-  role.scriptPermission=role.mode==='companion'?'deny':'ask';
+  role.scriptPermission=['companion','plain'].includes(role.mode)?'deny':'ask';
   role.scriptControlsV026={confirmed:false,generate:false,editHistory:false,injectPrompt:false,network:false,domains:[]};
  }
  if(candidate.cloudSource)role.cloudSource=clone(candidate.cloudSource);

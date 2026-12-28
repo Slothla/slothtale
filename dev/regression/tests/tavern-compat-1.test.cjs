@@ -64,10 +64,18 @@ async function main(){
  // The canvas double supplies a 1x1 transparent PNG. The real encoder writes tEXt and its CRC.
  const pixel='iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mNk+A8AAQUBAScY42YAAAAASUVORK5CYII=';
  const create=context.document.createElement;
- context.document.createElement=tag=>tag==='canvas'?{toDataURL:()=>'data:image/png;base64,'+pixel}:create(tag);
+ context.createImageBitmap=async blob=>{
+  assert.deepEqual(Buffer.from(await blob.arrayBuffer()),Buffer.from(pixel,'base64'));
+  return {width:1,height:1,close(){}};
+ };
+ context.document.createElement=tag=>tag==='canvas'?{getContext:()=>({drawImage(){}}),toDataURL:()=>'data:image/png;base64,'+pixel}:create(tag);
  const bytes=Buffer.from(await (await api.Content.exportCardPNG(plain,'')).arrayBuffer());
- const avatar='data:image/png;base64,'+bytes.toString('base64');
- assert.equal(json(await parse(png(bytes))),json({...expected,avatar}));
+ const avatar='data:image/png;base64,'+pixel;
+ const imported=await parse(png(bytes));
+ assert.equal(json(imported),json({...expected,avatar}));
+ const roundTrip=await api.Content.exportCardPNG(imported.cardV2,imported.avatar);
+ assert.deepEqual(Buffer.from(await roundTrip.arrayBuffer()),bytes);
+ assert.equal(json((await parse(roundTrip)).cardV2),json(plain));
  const padded=await parse(png(Buffer.concat([bytes,Buffer.from([0,5,255])])));
  assert.equal(padded.avatar,avatar);assert.ok(padded.report.normalized[0].includes('IEND'));
  const bad=Buffer.from(bytes);bad[bad.length-1]^=1;
@@ -84,7 +92,7 @@ async function main(){
   return png(Buffer.concat([bytes.subarray(0,bytes.indexOf('tEXt')-4),chunk,bytes.subarray(-12)]));
  }
  await assert.rejects(parse(metadata('tEXt',Buffer.from('!!!!'))),/编码无效/);
- console.log('PASS byte-exact V2 PNG, IEND tail ignored, bad CRC, missing IEND/IHDR, overflow and invalid base64 rejected');
+ console.log('PASS V2 PNG image-only avatar, IEND tail ignored, bad CRC, missing IEND/IHDR, overflow and invalid base64 rejected');
  const big=v2({description:'x'.repeat(8*1024*1024)});
  assert.equal(json((await parse(file(big))).cardV2),json(big));
  const bigPNG=await api.Content.exportCardPNG(big,'');

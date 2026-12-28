@@ -53,7 +53,7 @@ function mvuReadOnlyInitV026(value,chat,c,source='init',depth=0,budget={left:Mvu
  if(value&&typeof value==='object'){const out={};for(const [k,v] of Object.entries(value))Object.defineProperty(out,k,{value:mvuReadOnlyInitV026(v,chat,c,source+'.'+k,depth+1,budget),writable:true,configurable:true,enumerable:true});return out;}
  return value;
 }
-function mvuInitChatV026(chat,c=currentCharacter,{greeting='',force=false}={}){
+function mvuInitChatV026(chat,c=replyRole(chat),{greeting='',force=false}={}){
  if(!mvuEnabledV026(c,chat)||!chat)return false;
  // A completed initialization also covers an explicit later deletion of its
  // fields. Do not silently restore deleted stat_data/schema from InitVar.
@@ -86,7 +86,7 @@ function mvuApplyStateUpdatesV026(variables,source){
  return result;
 }
 function mvuArchiveV026(chat,m,{isEdit=false}={}){
- if(!mvuEnabledV026(currentCharacter,chat)||m.role!=='assistant')return;
+ if(!mvuEnabledV026(replyRole(chat),chat)||m.role!=='assistant')return;
  const raw=m.content||'';
  if(!isEdit&&m.mvuSourceV026===raw&&m.mvuReportV026)return;
  const result=mvuApplyStateUpdatesV026(chat.tavernVariables,(m.mvuCarryV026||'')+raw);
@@ -139,7 +139,7 @@ function mvuApplyManualV026(variables,ledger){
 }
 const mvuLegacyCheckpointV026=tavernVariableCheckpointV025;
 tavernVariableCheckpointV025=async function(chat=currentChat){
- if(mvuEnabledV026(currentCharacter,chat)&&chat?.messages?.length){
+ if(mvuEnabledV026(replyRole(chat),chat)&&chat?.messages?.length){
   const message=chat.messages.at(-1),before=message.tavernVariableSnapshot||chat.tavernVariableInitial||{},after=chat.tavernVariables||{};
   const ledger=clone(message.mvuManualV026||{stat_data:[],schema:[]});
   for(const field of ['stat_data','schema']){
@@ -153,11 +153,11 @@ tavernVariableCheckpointV025=async function(chat=currentChat){
 };
 let mvuReplayAfterHistoryV026;
 const mvuLegacyMacroAllowedV026=tavernMacroAllowedV025;
-tavernMacroAllowedV025=function(chat=currentChat,c=currentCharacter){return mvuLegacyMacroAllowedV026(chat,c)||mvuEnabledV026(c,chat);};
+tavernMacroAllowedV025=function(chat=currentChat,c=replyRole(chat)){return mvuLegacyMacroAllowedV026(chat,c)||mvuEnabledV026(c,chat);};
 const mvuLegacyActiveV026=tavernActiveV025;
-tavernActiveV025=function(chat=currentChat,c=currentCharacter){return mvuLegacyActiveV026(chat,c)||mvuEnabledV026(c,chat);};
+tavernActiveV025=function(chat=currentChat,c=replyRole(chat)){return mvuLegacyActiveV026(chat,c)||mvuEnabledV026(c,chat);};
 const mvuLegacyMacroContextV026=tavernMacroContextV025;
-tavernMacroContextV025=function(chat=currentChat,c=currentCharacter){return mvuMacroContextV026(mvuLegacyMacroContextV026(chat,c));};
+tavernMacroContextV025=function(chat=currentChat,c=replyRole(chat)){return mvuMacroContextV026(mvuLegacyMacroContextV026(chat,c));};
 const mvuLegacyWorldEntriesV026=tavernWorldEntriesV025;
 tavernWorldEntriesV025=function(c=currentCharacter){const rows=mvuLegacyWorldEntriesV026(c);return mvuEnabledV026(c,null)?rows.filter(e=>!mvuInitEntryV026(e)):rows;};
 const mvuLegacyStableCardDataV026=stableCardData;
@@ -169,7 +169,7 @@ const mvuLegacyPromptV026=promptMessages;
 promptMessages=function(chat,options={}){
  if(!chat.companion&&chat.worldBookSnapshot?.some(row=>/<%[\s\S]*?%>/.test(safe(row.content))))
   chat.worldBookSnapshot=chat.worldBookSnapshot.filter(row=>!/<%[\s\S]*?%>/.test(safe(row.content)));
- if(mvuEnabledV026(currentCharacter,chat)){
+ if(mvuEnabledV026(replyRole(chat),chat)){
   mvuInitChatV026(chat);
   if(chat.worldBookSnapshot)chat.worldBookSnapshot=chat.worldBookSnapshot.filter(e=>!mvuInitEntryV026(e));
  }

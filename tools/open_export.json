@@ -33,6 +33,36 @@
       "transform": "project"
     },
     {
+      "source": "src/shell/style_quick_workshop.html",
+      "target": "src/shell/style_quick_workshop.html",
+      "reason": "客户端源码片段",
+      "transform": "project"
+    },
+    {
+      "source": "src/shell/style_role_asset_manager.html",
+      "target": "src/shell/style_role_asset_manager.html",
+      "reason": "客户端源码片段",
+      "transform": "project"
+    },
+    {
+      "source": "src/shell/style_create_import.html",
+      "target": "src/shell/style_create_import.html",
+      "reason": "客户端源码片段",
+      "transform": "project"
+    },
+    {
+      "source": "src/shell/style_assistant.html",
+      "target": "src/shell/style_assistant.html",
+      "reason": "客户端源码片段",
+      "transform": "project"
+    },
+    {
+      "source": "src/shell/style_plain_chat.html",
+      "target": "src/shell/style_plain_chat.html",
+      "reason": "客户端源码片段",
+      "transform": "project"
+    },
+    {
       "source": "src/companion/citation_marker.js",
       "target": "src/companion/citation_marker.js",
       "transform": "project"
@@ -361,6 +391,24 @@
       "transform": "project"
     },
     {
+      "source": "src/shell/style_role_sprites.html",
+      "target": "src/shell/style_role_sprites.html",
+      "reason": "客户端源码片段",
+      "transform": "project"
+    },
+    {
+      "source": "src/shell/style_background_reply.html",
+      "target": "src/shell/style_background_reply.html",
+      "reason": "客户端源码片段",
+      "transform": "project"
+    },
+    {
+      "source": "src/content/zip_drop.js",
+      "target": "src/content/zip_drop.js",
+      "reason": "客户端源码片段",
+      "transform": "project"
+    },
+    {
       "source": "src/content/theme_import.js",
       "target": "src/content/theme_import.js",
       "reason": "客户端源码片段",
@@ -577,6 +625,18 @@
       "transform": "project"
     },
     {
+      "source": "src/workshop/quickstart.js",
+      "target": "src/workshop/quickstart.js",
+      "reason": "客户端或站点 Worker 的源码；去除维护者专用分支",
+      "transform": "project"
+    },
+    {
+      "source": "src/workshop/quickstart_ui.js",
+      "target": "src/workshop/quickstart_ui.js",
+      "reason": "客户端或站点 Worker 的源码；去除维护者专用分支",
+      "transform": "project"
+    },
+    {
       "source": "src/content/workshop_card_import.js",
       "target": "src/content/workshop_card_import.js",
       "reason": "客户端或站点 Worker 的源码；去除维护者专用分支",
@@ -621,6 +681,12 @@
     {
       "source": "src/app/04000_settings_archive_and_models.js",
       "target": "src/app/04000_settings_archive_and_models.js",
+      "reason": "客户端或站点 Worker 的源码；去除维护者专用分支",
+      "transform": "project"
+    },
+    {
+      "source": "src/app/background_reply.js",
+      "target": "src/app/background_reply.js",
       "reason": "客户端或站点 Worker 的源码；去除维护者专用分支",
       "transform": "project"
     },
@@ -1219,8 +1285,62 @@
       "transform": "project"
     },
     {
+      "source": "src/app/expression_detection.js",
+      "target": "src/app/expression_detection.js",
+      "reason": "客户端源码片段",
+      "transform": "project"
+    },
+    {
+      "source": "src/ui/role_sprites.js",
+      "target": "src/ui/role_sprites.js",
+      "reason": "客户端源码片段",
+      "transform": "project"
+    },
+    {
+      "source": "src/app/role_asset_manager.js",
+      "target": "src/app/role_asset_manager.js",
+      "reason": "客户端源码片段",
+      "transform": "project"
+    },
+    {
+      "source": "src/content/role_assets.js",
+      "target": "src/content/role_assets.js",
+      "reason": "客户端源码片段",
+      "transform": "project"
+    },
+    {
       "source": "src/ui/21291_model_region_hints.js",
       "target": "src/ui/21291_model_region_hints.js",
+      "reason": "客户端或站点 Worker 的源码；去除维护者专用分支",
+      "transform": "project"
+    },
+    {
+      "source": "src/app/plain_chat.js",
+      "target": "src/app/plain_chat.js",
+      "reason": "客户端或站点 Worker 的源码；去除维护者专用分支",
+      "transform": "project"
+    },
+    {
+      "source": "src/attachments/plain_files.js",
+      "target": "src/attachments/plain_files.js",
+      "reason": "客户端或站点 Worker 的源码；去除维护者专用分支",
+      "transform": "project"
+    },
+    {
+      "source": "src/ui/plain_chat_ui.js",
+      "target": "src/ui/plain_chat_ui.js",
+      "reason": "客户端或站点 Worker 的源码；去除维护者专用分支",
+      "transform": "project"
+    },
+    {
+      "source": "src/ui/assistant_workspace.js",
+      "target": "src/ui/assistant_workspace.js",
+      "reason": "客户端或站点 Worker 的源码；去除维护者专用分支",
+      "transform": "project"
+    },
+    {
+      "source": "src/display/plain_math.js",
+      "target": "src/display/plain_math.js",
       "reason": "客户端或站点 Worker 的源码；去除维护者专用分支",
       "transform": "project"
     },
@@ -1251,6 +1371,12 @@
     {
       "source": "src/data/21332_attachment_pdf_engine.html",
       "target": "src/data/21332_attachment_pdf_engine.html",
+      "reason": "客户端或站点 Worker 的源码；去除维护者专用分支",
+      "transform": "project"
+    },
+    {
+      "source": "src/data/plain_katex_engine.html",
+      "target": "src/data/plain_katex_engine.html",
       "reason": "客户端或站点 Worker 的源码；去除维护者专用分支",
       "transform": "project"
     },
@@ -2422,7 +2548,7 @@
       "target": "dev/regression/tests/browser_v014.py",
       "reason": "浏览器套件及其实际引用的辅助函数",
       "upstream": "dev/regression/tests/browser_v014.py",
-      "upstream_sha256": "b8f2ed28fc763aae07182dd90ec85167fee67fe58ac1ac393d656aacffff8b5e"
+      "upstream_sha256": "3574543b65ad09c7c941ec1da7a168964e87108d51aa95fa5186e261534f4433"
     },
     {
       "source": "dev/regression/tests/browser_v0141.py",
@@ -2439,7 +2565,7 @@
       "target": "dev/regression/tests/browser_v016.py",
       "reason": "浏览器套件及其实际引用的辅助函数",
       "upstream": "dev/regression/tests/browser_v016.py",
-      "upstream_sha256": "dc3c5a983574754eab74d484cb29a1dd9b2c84aaa86f9f4c1fb2aaef68343f41"
+      "upstream_sha256": "13a25f77cb58f7e908c9f68f83c0bc0a9aaae098d91cfc61ad61d97a98c1c3d0"
     },
     {
       "source": "packaging/open/dev/regression/tests/browser_actors.py",
@@ -2453,7 +2579,7 @@
       "target": "dev/regression/tests/browser_reactive.py",
       "reason": "浏览器套件及其实际引用的辅助函数",
       "upstream": "dev/regression/tests/browser_reactive.py",
-      "upstream_sha256": "ce942ad94af61500d455c332f09c516058beeeb0657fb75a070777ba49040ffc"
+      "upstream_sha256": "4b52a09ca22f1f1ebdc78f64cc87d3ef693f161ea419d707c8fc236a61cd82cd"
     },
     {
       "source": "dev/regression/tests/browser_feedback_v021.py",
@@ -2549,7 +2675,7 @@
       "target": "dev/regression/tests/browser_v026_plugins.py",
       "reason": "浏览器套件及其实际引用的辅助函数",
       "upstream": "dev/regression/tests/browser_v026_plugins.py",
-      "upstream_sha256": "58bb11c9d6e721413ed748b4d2e8ad78bac1f2142e5c8664a12afe03bcac2fb8"
+      "upstream_sha256": "f3a391b03b2ad0be58a6a92dd973b3fd6724cd146b905685a25cf8f8442785c0"
     },
     {
       "source": "dev/regression/tests/browser_v027_card.py",
@@ -2679,7 +2805,7 @@
       "target": "dev/regression/tests/browser_v030_o5_refusal_ask.py",
       "reason": "公开测试输入适配；保留用例断言及合成资料",
       "upstream": "dev/regression/tests/browser_v030_o5_refusal_ask.py",
-      "upstream_sha256": "d8b855c5467cb0b92beb87f3cbf54ae0a358f9ffca9154fe5754cbcfa9cab0c1"
+      "upstream_sha256": "71f9fe6ad768454e2041950c30ea171d64242c7db36b5f7919063bf365c51dfc"
     },
     {
       "source": "packaging/open/dev/regression/tests/browser_v030_o1_builtin.py",

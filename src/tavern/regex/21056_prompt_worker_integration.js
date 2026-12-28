@@ -14,17 +14,17 @@ async function tavernPreparePromptRegexV029(chat,options={}){
   const live=companionWindowTurns.get(chat);
   if(prior.startId!==live?.startId||prior.archive!==live?.archive)companionAssemblySendCache.delete(chat);
  }
- if(!chat||!tavernRegexAllowedV025(chat)||!TavernRegexV025.hasScripts(tavernScriptsV025()))return;
- const character=currentCharacter,tail=ContextWindow.tail(chat,companionWindowStart(chat));
+ if(!chat||!tavernRegexAllowedV025(chat)||!TavernRegexV025.hasScripts(tavernScriptsV025(replyRole(chat))))return;
+ const character=replyRole(chat),tail=ContextWindow.tail(chat,companionWindowStart(chat));
  const epoch=companionWindowStart(chat)||tail[0]?.id||'initial';
- const scripts=tavernScriptsV025(),signature=JSON.stringify(scripts);
+ const scripts=tavernScriptsV025(replyRole(chat)),signature=JSON.stringify(scripts);
  const depths=TavernRegexV025.depthSnapshot(chat,tail,epoch);
  const previous=chat.tavernPromptCache;
  const rows=previous?.epoch===epoch&&previous?.signature===signature?{...previous.rows}:{};
  const pendingDiagnostics=[],resolved=[];
  const rawOf=tavernHistoryReader(chat,tail);
  const guard=()=>{
-  if(currentCharacter!==character||JSON.stringify(tavernScriptsV025())!==signature)
+  if(replyRole(chat)!==character||JSON.stringify(tavernScriptsV025(replyRole(chat)))!==signature)
    throw appError('处理提示词时角色或正则设置已改变，请重新发送。','PROMPT_CHANGED');
  };
  for(const message of tail){

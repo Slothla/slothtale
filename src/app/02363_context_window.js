@@ -175,8 +175,9 @@ if (typeof module === 'object' && module.exports) module.exports = ContextWindow
 
 const companionWindowTurns = new WeakMap();
 function boundedCompanionWindow(chat) {
- return !!chat?.companion && !chat.sourceTranscript && currentCharacter?.id===chat.characterId &&
-  companionWindowMode(currentCharacter)==='bounded';
+ const role=typeof replyRole==='function'?replyRole(chat):currentCharacter;
+ return !!chat?.companion && !chat.sourceTranscript && role?.id===chat.characterId &&
+  companionWindowMode(role)==='bounded';
 }
 function companionWindowStart(chat) {
  const turn=chat?.companion&&companionWindowTurns.get(chat),legacy=chat?.contextWindow?.startId;

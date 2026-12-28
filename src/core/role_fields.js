@@ -10,12 +10,12 @@ const RoleFieldsC1=(()=>{
   groups('F02','简介',root+'.fields','intro');
   groups('F03','头部设定',root+'.header','personality age occupation relationship hobby fetish');
   groups('F03','角色设定',root+'.fields','apd ed notes');
-  groups('F05','场景',root+'.fields','scenario');groups('F05','开场白',root,'greetings');
+  groups('F05','剧情场景',root+'.fields','scenario');groups('F05','开场白',root,'greetings');
   groups('F12','导入材料',root,'sources mapping version');
  }
  groups('F04','卡文',data,'description personality mes_example creator_notes system_prompt post_history_instructions');
  groups('F04','RP 默认规则','rpRules','identity agency');
- groups('F05','场景与开场白',data,'scenario first_mes alternate_greetings');groups('F05','开场白语言',ext,'mizuki_greeting_languages');
+ groups('F05','剧情场景与开场白',data,'scenario first_mes alternate_greetings');groups('F05','开场白语言',ext,'mizuki_greeting_languages');
  groups('F06','补充与形象','','supplement avatar voiceSamples');groups('F06','补充',pack,'supplement');
  groups('F07','检索设置','referenceSettings','mode companionMode workMode mixedMode showCompanionCitations budget excerptBudget timeout chapterEvery companionWindow dayDraft crossChat review reviewPrefilter reviewFix dayDraftTuning');
  groups('F08','追踪器','tracker','definition enabled');groups('F08','追踪器',pack+'.tracker','definition enabled');groups('F08','追踪器定义',odm,'tracker');
@@ -39,6 +39,8 @@ const RoleFieldsC1=(()=>{
  local('F17','显示偏好','local','','hideOdGreetingTitle statusSidebarCollapsedV028 cacheImportV029');
  local('F17','历史隐藏字段','local','','hiddenLatestOnly');
  local('F17','角色回复长度','local','','replyLengthPref');
+ local('F17','表情识别','local','','expressionSource');
+ local('F17','立绘','local','','spriteMode');
  local('F17','角色采样参数','local','','generationParams useCardGenerationParams');
  local('F18','本机脚本与插件选择','local','','scriptControlsV026.disabledScripts scriptPluginsV026 scriptToastModeV030');
  local('F19','版本与运行状态','metadata','','tracker.revision photoReferenceStamp companionFieldStamps cardVersion updatedAt');

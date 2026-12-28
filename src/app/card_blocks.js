@@ -115,7 +115,7 @@ function openCardBlocks(messageId){
  notice.setAttribute('role','status');
  const name=tavernFieldV025(body,'角色名','');
  const mode=tavernSelectV025(body,'收录方式','new',[['new','新建角色（RP）'],['update','更新已有角色']]);
- const eligible=c=>c&&!c.roleArchived&&c.mode!=='companion';
+ const eligible=c=>c&&!c.roleArchived&&c.mode!=='companion'&&c.mode!=='plain';
  const targets=characters.filter(eligible).map(c=>[c.id,(c.displayName||c.name)+' · '+roleOriginV028(c).label+' · '+c.id.slice(-6)]);
  const target=tavernSelectV025(body,'要更新的 RP 角色','',[['',targets.length?'请选择角色':'暂无可更新的 RP 角色'],...targets]);
  const actions=wsEl(body,'div',null,'actions');

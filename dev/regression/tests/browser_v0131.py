@@ -54,8 +54,9 @@ async def main():
             await pg.locator('#worldProvider').scroll_into_view_if_needed()
             await pg.select_option('#worldProvider','follow');await pg.fill('#trackerModel','');await pg.dispatch_event('#trackerModel','input')
             assert await pg.locator('#worldModel').is_disabled()
-            t=await pg.locator('#worldEffective').inner_text();assert '实际会使用：OpenRouter · deepseek/deepseek-v4.1-flash-1214' in t and '跟随辅助模型' in t,t
-            a=await pg.locator('#auxEffective').inner_text();assert a.startswith('实际会使用：deepseek/deepseek-v4.1-flash-1214') and '相同' not in a,a
+            # #519：「实际会使用」统一写成「服务商 · 模型」；世界模型跟随追踪器、追踪器留空跟随辅助模型，所以三行一致。
+            t=await pg.locator('#worldEffective').inner_text();assert t.startswith('实际会使用：OpenRouter · deepseek/deepseek-v4.1-flash-1214'),t
+            a=await pg.locator('#auxEffective').inner_text();assert a.startswith('实际会使用：OpenRouter · deepseek/deepseek-v4.1-flash-1214') and '相同' not in a,a
             assert await pg.locator('#auxModel').is_hidden();await pg.select_option('#auxPreset','google/gemini-4-hydrogen');await pg.wait_for_function("document.getElementById('auxEffective').textContent.includes('和聊天模型相同')")
             a=await pg.locator('#auxEffective').inner_text();assert '和聊天模型相同' in a,a
             await pg.select_option('#auxPreset','__custom');assert await pg.locator('#auxModel').is_visible();await pg.select_option('#auxPreset','');await pg.wait_for_function("!document.getElementById('auxEffective').textContent.includes('相同')");assert await pg.locator('#auxModel').is_hidden()

@@ -80,7 +80,7 @@ const WorkshopAudit=Object.freeze({
       need(has('workshop.character.core','cardV2.data.description','od.fields.apd'),'workshop.character.core','人物核心');
       if(byPath.has('workshop.character.core')) {
         need(has('workshop.runtime.rules'),'workshop.runtime.rules','运行规则');
-        need(has('workshop.scenario.premise','cardV2.data.scenario','od.fields.scenario'),'workshop.scenario.premise','当前局势');
+        need(has('workshop.scenario.premise','cardV2.data.scenario','od.fields.scenario'),'workshop.scenario.premise','剧情场景');
       }
       if(stage==='opening') {
         need(has('intro','od.fields.intro'),'intro','简介');

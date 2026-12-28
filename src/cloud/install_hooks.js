@@ -48,6 +48,7 @@ function installSiteHooks(){
    if(link?.[1].deleted&&!c.roleArchived&&card?.remoteId===link[0]){
     const notice=wsEl(host,'p','云端的这份记忆档案已删除，本机副本仍然保留。','help');
     wsButton(notice,'重新同步这份档案',async()=>{
+     if(typeof idle==='function'&&!idle())return;
      if(!await siteConfirm('把本机记忆档案重新上传到自己的云端角色？','重新同步记忆','上传'))return;
      await mzExclusive(async()=>{const next=clone(mzManifest);next.companions[link[0]].revive=true;await mzCommit(next);});
      await changeCompanionArchive(c.id,()=>{});await wsRender();
@@ -127,9 +128,10 @@ function installSiteHooks(){
   renderMissingChatAction(host,chat,surface){cloudMissingChatV029(host,chat,surface);},
   appendRemoteRoleOptions(select){cloudAppendRoleOptionsV029(select);},
   async beforeSelectChat(id){
-   if(!idle())return false;
+   if(!idle('browse'))return false;
    const chat=await db.getChat(id);
    if(chat&&!chat.archivedAt&&cloudAccountV029()&&!await db.getCharacter(chat.characterId||'mizuki')){
+    if(!idle())return false;
     await mzLoadManifest();await cloudLoadStubsV029(cloudAccountV029(),true);
     if(cloudRemoteForChatV029(chat)){
      // Opening a chat downloads the user's own cloud card directly (agreed rule:

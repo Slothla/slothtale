@@ -55,10 +55,10 @@ const SafeHTML = (() => {
     return [...accepted].map(([name, value]) => name + ':' + value).join(';');
   }
 
-  function readTag(raw, at) {
+  function readTag(raw, at, customNames = false) {
     if (raw[at] !== '<') return null;
-    const head = raw.slice(at).match(/^<\s*(\/?)\s*([a-z][a-z0-9:-]*)\b/i);
-    if (!head) return null;
+    const head = raw.slice(at).match(/^<\s*(\/?)\s*([a-z][a-z0-9_:-]*)\b/i);
+    if (!head || (!customNames && head[2].includes('_'))) return null;
     let end = at + head[0].length, quote = '';
     for (; end < raw.length; end++) {
       const char = raw[end];
@@ -118,7 +118,9 @@ const SafeHTML = (() => {
     return raw.length;
   }
 
-  function syntaxTree(value) {
+  // Only for the output of the pinned KaTeX renderer. Ordinary HTML still drops <math>.
+  const MATH_TAGS = new Set(('math semantics mrow mi mn mo mtext mspace mstyle mfrac msqrt mroot msub msup msubsup mover munder munderover mtable mtr mtd mpadded mphantom menclose mmultiscripts mprescripts none').split(' '));
+  function syntaxTree(value, math = false) {
     const raw = string(value), root = {kind:'root', children:[]}, stack = [root];
     let buffer = '', i = 0;
     const parent = () => stack[stack.length - 1];
@@ -156,19 +158,38 @@ const SafeHTML = (() => {
       if (/^<!|^<\?/.test(raw.slice(i, i + 2))) {
         flush(); const end = raw.indexOf('>', i + 2); i = end < 0 ? raw.length : end + 1; continue;
       }
-      const tag = readTag(raw, i);
+      const tag = readTag(raw, i, !literalParent);
       if (!tag) { buffer += raw[i++]; continue; }
       flush(); i = tag.end;
       if (tag.closing) {
         for (let n = stack.length - 1; n > 0; n--) if (stack[n].tag === tag.tag) { stack.length = n; break; }
         continue;
       }
-      if (DROP_CONTENT.has(tag.tag)) { if (!tag.selfClosing) i = blockedEnd(raw, i, tag.tag); continue; }
-      if (!ALLOWED.has(tag.tag)) continue;
+      if (math ? tag.tag === 'annotation' || DROP_CONTENT.has(tag.tag) && tag.tag !== 'math' : DROP_CONTENT.has(tag.tag)) { if (!tag.selfClosing) i = blockedEnd(raw, i, tag.tag); continue; }
+      if (!(math ? MATH_TAGS : ALLOWED).has(tag.tag)) continue;
       const node = {kind:'element', tag:tag.tag, attrs:tag.attrs, children:[]}; parent().children.push(node);
       if (!tag.selfClosing && stack.length < 80) stack.push(node);
     }
     flush(); return root;
+  }
+
+  function renderMath(value) {
+    const tree = syntaxTree(value, true);
+    const root = tree.children.find(node => node.tag === 'math');
+    if (!root) return null;
+    function build(node) {
+      if (node.kind !== 'element') return document.createTextNode(decodeEntities(node.text));
+      const el = document.createElementNS('http://www.w3.org/1998/Math/MathML', node.tag);
+      for (const [key, val] of Object.entries(node.attrs)) {
+        if (key === 'display' && val === 'block' ||
+            ['stretchy','fence','accent','displaystyle','separator','symmetric'].includes(key) && /^(true|false)$/.test(val) ||
+            key === 'mathvariant' && /^(normal|bold|italic|bold-italic|double-struck|script|fraktur|sans-serif|monospace)$/.test(val) ||
+            ['width','lspace','rspace','linethickness'].includes(key) && /^-?(?:[0-9](?:\.[0-9]+)?em|0)$/.test(val)) el.setAttribute(key, val);
+      }
+      for (const child of node.children) el.append(build(child));
+      return el;
+    }
+    return build(root);
   }
 
   function externalImage(attrs) {
@@ -328,6 +349,6 @@ const SafeHTML = (() => {
     wrapper.style.contain = 'paint'; wrapper.style.isolation = 'isolate'; wrapper.style.overflowX = 'auto';
     appendNodes(wrapper, syntaxTree(text).children); tidySpacing(wrapper); fragment.append(wrapper); return fragment;
   }
-  return Object.freeze({render, sanitizeStyle, safeURL, decodeEntities, version:'0.8'});
+  return Object.freeze({render, renderMath, sanitizeStyle, safeURL, decodeEntities, version:'0.8'});
 })();
 

@@ -33,7 +33,7 @@ function personaById(id,book=state.settings.personaProfiles){
  return book.items.find(item=>item.id===id);
 }
 function rolePersona(chat){
- const role=chat?.characterId&&chat.characterId!==currentCharacter?.id?characters.find(c=>c.id===chat.characterId):currentCharacter;
+ const role=replyFor(chat)?.role||(chat?.characterId&&chat.characterId!==currentCharacter?.id?characters.find(c=>c.id===chat.characterId):currentCharacter);
  return personaById(role?.personaProfileId)||personaById(state.settings.personaProfiles.defaultId);
 }
 function selectedPersona(chat){

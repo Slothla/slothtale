@@ -1,5 +1,5 @@
 /* v0.22 B: an explicit one-request profile, with reply versions in the chat. */
-function rerollTargetProfile(modelId='',current=profile()) {
+function rerollTargetProfile(modelId='',current=chatProfile()) {
  const next=clone(current),model=String(modelId||'').trim();
  if(model)next.model=model;
  return next;
@@ -86,8 +86,8 @@ function rerollSelectedModel() {
 }
 function renderRerollModelChoices(keep=false) {
  const select=$('rerollModel'),previous=keep?select.value:'__current';
- select.replaceChildren();select.add(new Option('当前模型（默认） · '+rerollModelLabel(profile().model,profile().id),'__current'));
- for(const item of MODEL_PRESETS[profile().id]||[])select.add(new Option(item.label,item.id));
+ select.replaceChildren();select.add(new Option('当前模型（默认） · '+rerollModelLabel(chatProfile().model,chatProfile().id),'__current'));
+ for(const item of MODEL_PRESETS[chatProfile().id]||[])select.add(new Option(item.label,item.id));
  select.add(new Option('其他模型 ID…','__custom'));
  select.value=[...select.options].some(option=>option.value===previous)?previous:'__current';
  if(!keep)$('rerollModelId').value='';
@@ -96,7 +96,7 @@ function renderRerollModelChoices(keep=false) {
 function updateRerollModelHints() {
  const selected=$('rerollModel').value,custom=selected==='__custom',model=rerollSelectedModel();
  $('rerollModelIdField').hidden=!custom;
- $('rerollCacheHint').hidden=!model||model===profile().model;
+ $('rerollCacheHint').hidden=!model||model===chatProfile().model;
  const target=rerollTargetProfile(model),hint=$('rerollModelCapabilities');
  if(custom&&!model){hint.textContent='填写当前服务商提供的完整模型 ID。';return}
  try{
@@ -117,7 +117,7 @@ async function applyRerollModel() {
  try{outcome=await reroll(note,false,undefined,model,$('rerollReference').checked)}finally{
   rerollPanelApplying=false;updateButtons();
   rerollPanelRetry=outcome!=='sent';
-  if(rerollPanelRetry&&currentChat?.id===rerollPanelChat){
+  if(rerollPanelRetry&&!homeVisible&&currentChat?.id===rerollPanelChat){
    const failure=$('rerollFailure');failure.hidden=false;
    if($('errorDialog').open){
     failure.replaceChildren(...[...$('errorContent').children].filter(node=>!node.classList.contains('actions')).map(node=>node.cloneNode(true)));
@@ -130,7 +130,7 @@ async function applyRerollModel() {
 
 function rerollOpen(){openRerollPanel(null)}
 function openRerollPanel(retryId){
- if(loading||currentChat?.sourceTranscript||(!retryId&&!currentChat?.messages.some(m=>m.role==='user')))return;
+ if(!idle()||currentChat?.sourceTranscript||(!retryId&&!currentChat?.messages.some(m=>m.role==='user')))return;
  rerollRetryId=retryId;
  if(retryId)rerollPanelRetry=false;
  $('rerollInput').parentElement.hidden=$('rerollReference').parentElement.hidden=!!retryId;

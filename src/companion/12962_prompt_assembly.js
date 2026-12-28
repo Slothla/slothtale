@@ -53,7 +53,7 @@ function companionAssembleMessages(chat,options={}){
   companionAssemblySendCache.delete(chat);
   companionAssemblyResults.set(chat,frozen);return clone(frozen);
  }
- const c=currentCharacter,d=c.cardV2.data,s=state.settings,prefs=companionAssemblySettings(chat),lang=chat.companion.language==='en'?'en':'zh';
+ const c=replyRole(chat),d=c.cardV2.data,s=state.settings,prefs=companionAssemblySettings(chat),lang=chat.companion.language==='en'?'en':'zh';
  const messages=[],blocks=[],defaults={};
  const expand=text=>macroText(contextText(text),chat,c);
  const take=(id,text,active=true)=>{
@@ -162,7 +162,7 @@ function companionAssemblyFingerprint(chat,archive){
  const last=chat.messages.at(-1),rows=chat.messages.map(m=>({role:m.role,content:m.content,auto:m.auto,
   createdAt:m===last&&m.role==='user'?undefined:m.createdAt,dayDivider:m.dayDivider,attachments:m.attachments,webMode:m.webMode}));
  const time=companionTurnTime(chat,new Date(),false);
- return JSON.stringify({id:chat.id,time:[time.date,time.showWeather,time.gap>TIME_GAP_HOURS*3600000],character:currentCharacter,settings:state.settings,persona:personaFor(chat),
+ return JSON.stringify({id:chat.id,time:[time.date,time.showWeather,time.gap>TIME_GAP_HOURS*3600000],character:replyRole(chat),settings:state.settings,persona:personaFor(chat),
   companion:chat.companion,memo:chat.memo,instructions:chat.instructions,instructionPosition:chat.instructionPosition,
   instructionDepth:chat.instructionDepth,memory:chat.memory,window:chat.contextWindow,companionStart:companionWindowStart(chat),rows,archive});
 }
@@ -217,7 +217,7 @@ async function prepareCompanionAssemblyTurn(chat,{mode='reply',signal,preview=fa
 }
 async function previewCompanionRequest({original=currentChat,previewText,skipRetrieval=false,signal}={}){
  if(!original?.companion||original.sourceTranscript)throw appError('请先打开这个角色的陪伴对话。');
- if(loading)throw appError('请等本轮回复完成后再预览。');
+ if(loading)throw appError(activeReply?replyBusyText():'请等本轮回复完成后再预览。');
  const chat=clone(original),active=currentChat?.id===original.id;
  const draft=active?$('messageBox').value:'',attachments=active?attachmentItems():[];
  const text=previewText??draft;
@@ -242,6 +242,7 @@ async function previewCompanionRequest({original=currentChat,previewText,skipRet
  return {payload,...assembly,messages:payload.messages,skipRetrieval,model:requestProfile.model};
 }
 async function saveCompanionAssembly(id,update){
+ checkReplyRole(id);
  await changeCompanionArchive(id,archive=>{
   const value=companionAssemblySettingsSafe(archive.settings.assembly)?clone(archive.settings.assembly):{};
   const next=update(value);
@@ -631,7 +632,7 @@ function renderAssemblyReturn(path) {
  const root=path==='settings'?$('wsSettingsPage'):path.startsWith('chat/')?$('wsChatHead'):$('wsPage');
  if(!root)return;
  const button=wsButton(root,'← 返回提示词组装',async()=>{
-  if(!idle()||!(await wsCanLeave()))return;
+  if(!idle('browse')||!(await wsCanLeave()))return;
   history.back();
  },'assembly-return');
  root.prepend(button);
@@ -660,21 +661,56 @@ const assemblyModuleHelp={
 
 
 let nextImportPurpose='',historyImportPurpose='';
+let creationDrag;
+function clearCreationDrop(){
+ if(!creationDrag)return;
+ clearTimeout(creationDrag.timer);
+ creationDrag.controller.abort();
+ creationDrag=null;
+ $('wsPage').classList.remove('drop-hover-v0281');
+}
+function highlightCreationDrop(root){
+ if(!creationDrag){
+  const controller=new AbortController(),options={capture:true,signal:controller.signal};
+  creationDrag={controller};
+  root.classList.add('drop-hover-v0281');
+  // Capture before dialogs and other drop zones stop propagation.
+  window.addEventListener('drop',clearCreationDrop,options);
+  window.addEventListener('dragend',clearCreationDrop,options);
+  window.addEventListener('dragleave',e=>{if(!root.contains(e.relatedTarget))clearCreationDrop();},options);
+  window.addEventListener('keydown',e=>{if(e.key==='Escape')clearCreationDrop();},options);
+ }
+ // An external file drag can end without a final event in this window.
+ clearTimeout(creationDrag.timer);
+ creationDrag.timer=setTimeout(clearCreationDrop,1500);
+}
 function renderCreationV023(root){
  wsEl(root,'h1','创建 / 导入');
  const purpose=wsEl(root,'section',null,'creation-purpose');
- wsEl(purpose,'h2','用途');
+ wsEl(purpose,'h2','先选用途').id='creationPurposeTitle';
+ wsEl(purpose,'p','只选一项，下方的创建和导入都会按这个用途进行。','help');
+ purpose.setAttribute('aria-labelledby','creationPurposeTitle');
  const choices=wsEl(purpose,'div',null,'creation-grid');
  let selected='rp';
  for(const [id,title,help] of [
   ['rp','角色扮演','使用剧情、追踪器、骰子和世界设定。'],
-  ['companion','人机陪伴','一个角色可以有很多段对话，共用一份长期记忆，按真实时间相处。']
+  ['companion','人机陪伴','一个角色可以有很多段对话，共用一份长期记忆，按真实时间相处。'],
+  ['plain','AI助手','写东西、查资料、读文件。直接和 AI 聊，不带角色设定。']
  ]){
-  const button=wsEl(choices,'button',null,'creation-purpose-card');button.type='button';
+  const button=wsEl(choices,'button',null,'creation-purpose-card');button.type='button';button.dataset.purpose=id;
   button.setAttribute('aria-pressed',String(id===selected));
   wsEl(button,'strong',title);wsEl(button,'small',help);
-  button.onclick=()=>{selected=id;editor.panel.hidden=id!=='companion';for(const child of choices.children)child.setAttribute('aria-pressed',String(child===button));};
+  button.onclick=()=>{
+   selected=id;editor.panel.hidden=id!=='companion';quick.hidden=id!=='rp';
+   const plain=id==='plain';
+   for(const node of [name.parentElement,advanced,blank,tools])node.hidden=plain;
+   plainForm.hidden=!plain;grid.classList.toggle('plain-create',plain);
+   for(const child of choices.children)child.setAttribute('aria-pressed',String(child===button));
+   current.textContent=help;
+  };
  }
+ // 窄屏上三张卡缩成一排标签，选中那项的说明单独显示在下面，免得「AI快速创建」被挤到第一屏外。
+ const current=wsEl(purpose,'p','使用剧情、追踪器、骰子和世界设定。','help creation-purpose-current');
  const grid=wsEl(root,'div',null,'creation-grid creation-actions');
  const form=wsEl(grid,'section',null,'creation-card');
  wsEl(form,'h2','直接创建');
@@ -684,18 +720,29 @@ function renderCreationV023(root){
  template.add(new Option('酒馆结构（SillyTavern / Chub V2：描述、性格、场景、开场白、示例对话）','simple'));
  template.add(new Option('OD 结构（Personality、APD、ED、Scenario 等分栏，结构相对简单）','od'));
  const editor=companionRuleEditor(form,name);editor.panel.hidden=true;
- wsButton(form,'新建空白角色',async()=>{
+ const blank=wsButton(form,'新建空白角色',async()=>{
   await roleCreate(template.value,name.value,selected,name,editor.settings);
+ });
+ const quick=wsButton(form,'AI快速创建',openQuickWorkshop,'primary');
+ const plainForm=wsEl(form,'div',null,'plain-fields');plainForm.hidden=true;
+ const plain=plainFields(plainForm);
+ wsButton(plainForm,'创建AI助手',async()=>{
+  const role=await createPlainRole(plain.name.value,plain.instruction.value);
+  await wsNewChat(role.id);
  },'primary');
  const tools=wsEl(grid,'section',null,'creation-card');
  wsEl(tools,'h2','导入角色卡');
  wsEl(tools,'p','可直接拖入文件。酒馆卡支持 JSON / PNG / CHARX，OD 卡支持 01–07 文本文件或 ZIP。','help drop-hint-v0281');
  wsButton(tools,'导入酒馆角色卡（V1 / V2 / V3）',()=>wsStartV2(null,selected));
  wsButton(tools,'导入 OD 角色卡',()=>wsStartOD(null,selected));
- {const dropRoot=$('wsPage'),onCreate=()=>$('app')?.dataset.wsPage==='create',isFiles=e=>[...(e.dataTransfer?.types||[])].includes('Files');
-  dropRoot.ondragover=e=>{if(!onCreate()||!isFiles(e))return;e.preventDefault();e.dataTransfer.dropEffect='copy';dropRoot.classList.add('drop-hover-v0281');};
-  dropRoot.ondragleave=e=>{if(!dropRoot.contains(e.relatedTarget))dropRoot.classList.remove('drop-hover-v0281');};
-  dropRoot.ondrop=e=>{dropRoot.classList.remove('drop-hover-v0281');if(!onCreate()||!isFiles(e))return;e.preventDefault();const files=[...e.dataTransfer.files];if(!files.length)return;
+ {const dropRoot=$('wsPage'),onCreate=()=>selected!=='plain'&&$('app')?.dataset.wsPage==='create',isFiles=e=>[...(e.dataTransfer?.types||[])].includes('Files');
+  dropRoot.ondragover=e=>{
+   if(!onCreate()||!isFiles(e))return;
+   e.preventDefault();e.dataTransfer.dropEffect='copy';highlightCreationDrop(dropRoot);
+  };
+  dropRoot.ondrop=e=>{
+   if(!onCreate()||!isFiles(e)||e.defaultPrevented||singleZipDrop(e.dataTransfer.files))return;
+   e.preventDefault();const files=[...e.dataTransfer.files];if(!files.length)return;
    const cardFiles=files.filter(f=>/\.(png|json|charx|webp)$/i.test(f.name));roleImportTarget=null;nextImportPurpose=selected;
    if(cardFiles.length===files.length){if(cardFiles.length>1)showToast('一次导入一张酒馆卡，先导入第一张：'+cardFiles[0].name);workshopDispatchFile(cardFiles[0]);}
    else{openODImport();runUI(()=>loadODFiles(files));}};}
@@ -782,11 +829,19 @@ function messageActionIcon(button,label){
  if(tavernHasV025('G')&&/复制|拍照/.test(label)&&typeof document.createElementNS==='function'){button.dataset.actionIcon='';const icon=document.createElementNS('http://www.w3.org/2000/svg','svg');icon.setAttribute('viewBox','0 0 24 24');icon.setAttribute('width','16');icon.setAttribute('height','16');icon.setAttribute('aria-hidden','true');icon.style.cssText='display:inline-block;vertical-align:middle;margin-right:8px;fill:none;stroke:currentColor;stroke-width:1.7';const path=document.createElementNS('http://www.w3.org/2000/svg','path');path.setAttribute('d',/复制/.test(label)?'M8 8h12v13H8z M16 8V3H4v13h4':'M3 7h5l2-3h4l2 3h5v13H3z M16 13a4 4 0 1 1-8 0 4 4 0 0 1 8 0');icon.append(path);button.prepend(icon);return;}
  button.dataset.actionIcon=/删除/.test(label)?'×':/编辑/.test(label)?'✏':/分支|接着/.test(label)?'→':/重要/.test(label)?'☆':/隐藏|查看/.test(label)?'≡':/[👍👎]/u.test(label)?'':/重写/.test(label)?'↻':'·';
 }
-async function archiveConversationV023(id) {
+async function archiveConversationV023(id,confirm=false) {
+ if(activeReply?.chatId===id&&!idle())return false;
  const chat=await db.getChat(id);
  if(!chat||chat.archivedAt)return;
+ let files=[];
+ if(confirm||chat.plain&&plainRemoteFiles(attachmentHoldersV030(chat)).length){
+  files=await plainRemoval(chat,attachmentHoldersV030(chat),'把对话「'+(chat.title||'未命名对话')+'」移入回收站？可在“回收站与恢复副本”找回。','移入回收站','移入回收站');
+  if(!files)return false;
+ }
+ if(chat.plain)plainJobs.get(id)?.abort();
  await db.snapshotChat(chat,'移入回收站前');await db.archiveChat(id);SlothCloud.noteChatSave(id);
  if(currentChat?.id===id){currentChat=null;state.activeId=null;await db.setMeta('activeId',null);}
+ if(files.length)await deletePlainFiles(files);
  return true;
 }
 function reviewOriginalEntries(chat){
@@ -823,15 +878,15 @@ function renderChatRowActions(parent,chat,mobileActions,group=false){
  wsButton(details,'改标题',async()=>{details.open=false;await renameChat(chat.id);await wsRender();});
   renderCompanionKindSelect(details,chat,{rowMenu:true});
   wsButton(details,'下载',async()=>{details.open=false;await exportBackup(false,chat.id);});
-  wsButton(details,'导入这段对话',()=>{details.open=false;return openImportChat(chat.companion?'companion':'rp');});
+  wsButton(details,'导入这段对话',()=>{details.open=false;return openImportChat(characters.find(c=>c.id===chat.characterId)?.mode==='plain'?'plain':chat.companion?'companion':'rp',chat.characterId);});
  wsButton(details,'移入回收站',async()=>{
-  const latest=await db.getChat(chat.id);
-  if(!await siteConfirm('把对话「'+(latest?.title||chat.title||'未命名对话')+'」移入回收站？可在“回收站与恢复副本”找回。','移入回收站','移入回收站'))return;
-  const archived=await archiveConversationV023(chat.id);await wsRender();if(archived)showArchiveToastV030(chat.id);
+  const archived=await archiveConversationV023(chat.id,true);
+  if(archived){await wsRender();showArchiveToastV030(chat.id);}
  },'danger');
  if(mobileActions)mobileActions(wsEl(details,'div',null,'ws-mobile-menu-items-v030'));
 }
 async function archiveRoleV023(role,choice=null){
+ if(typeof checkReplyRole==='function')checkReplyRole(role.id);
  if(!choice){const decision=await SlothCloud.beforeArchiveRole(role);if(decision.handled)return decision.result;}
  const chats=await db.listChats({characterId:role.id});
  const expected=choice?.expected||await roleLifecycleExpectedV035(role);

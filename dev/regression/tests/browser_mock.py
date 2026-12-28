@@ -34,6 +34,10 @@ def chat_reply(body):
 async def handle(route):
     if route.request.method=='OPTIONS':
         await route.fulfill(status=204,headers=CORS,body='');return
+    # 换模型时的检查会取模型列表。离线假接口不提供列表，按“无法确认”处理，不进对话日志。
+    if route.request.method=='GET' and route.request.url.split('?')[0].rstrip('/').endswith('/models'):
+        LOG.setdefault('list',[]).append(route.request.url)
+        await route.fulfill(status=404,headers=CORS,content_type='application/json',body='{"error":{"message":"offline mock has no model list"}}');return
     b=json.loads(route.request.post_data or '{}'); system=b.get('messages',[{}])[0].get('content','')
     if isinstance(system,list): system=''.join(x.get('text','') for x in system if isinstance(x,dict))  # v0.13.1 cache_control parts
     LOG['all'].append(b)

@@ -111,11 +111,12 @@ async def check(server, api, checks):
     await fill('customModel', 'lina/manual')
     await show('customModel', '找到 2 个')
     await close()
-    await show('customModel', '本机缓存')
-    assert len(api.calls) == 2
+    # 引导、自动检查和两次手动获取各一次，改模型复用内存中的检查结果。
+    await show('customModel', '找到 2 个')
+    assert api.calls == [('/v1/models', True)] * 4
     await dialog.get_by_text('刷新', exact=True).click()
     await expect(status).to_have_text('找到 2 个模型')
-    assert api.calls == [('/v1/models', True)] * 3
+    assert api.calls == [('/v1/models', True)] * 5
     await expect(page.locator('#customModel')).to_have_value('lina/manual')
     assert api.fake not in await page.evaluate('JSON.stringify([localStorage,sessionStorage])')
     await choices.first.click()
@@ -123,10 +124,11 @@ async def check(server, api, checks):
     await expect(page.locator('#customImageInput')).not_to_be_checked()
     await page.click('#basicMenu [value=aux]')
     await select('auxPreset', '__custom')
-    await show('auxModel', '本机缓存')
+    await show('auxModel', '找到 2 个')
+    assert api.calls == [('/v1/models', True)] * 6
     await choices.last.click()
     await expect(page.locator('#auxEffective')).to_contain_text('lina/synthetic-two')
-    checks.append('自定义主模型和辅助模型共用缓存，刷新重新请求，未选中时保留原值和图片设置')
+    checks.append('自定义主模型和辅助模型共用自动检查缓存，手动获取和刷新重新请求，未选中时保留原值和图片设置')
 
     await page.evaluate('''() => {
         const name = Object.keys(localStorage).find(k=>k.startsWith('sloth-model-list:'));
@@ -136,7 +138,7 @@ async def check(server, api, checks):
     }''')
     await page.click('#basicMenu [value=model]')
     await show('customModel', '找到 2 个')
-    assert api.calls == [('/v1/models', True)] * 4
+    assert api.calls == [('/v1/models', True)] * 7
     await close()
     await fill('apiKey', api.fake+'-invalid')
     await show('customModel', 'Key 无效')
@@ -183,14 +185,18 @@ async def check(server, api, checks):
     await expect(page.locator('#webHelperCustom')).to_have_value('lina/synthetic-search')
     await page.evaluate("document.querySelectorAll('details').forEach(d=>d.open=true)")
     await page.click('#basicMenu [value=aux]')
-    await show('trackerModel', '本机缓存')
+    before = len(router_auth)
+    await show('trackerModel', '找到 3 个')
+    assert len(router_auth) == before + 1
     await choices.first.click()
     await expect(page.locator('#trackerModel')).to_have_value(FLASH)
     await select('worldProvider', 'custom')
     await show('worldModel', '跨域')
     await close()
     await select('worldProvider', 'openrouter')
-    await show('worldModel', '本机缓存')
+    before = len(router_auth)
+    await show('worldModel', '找到 3 个')
+    assert len(router_auth) == before + 1
     await choices.last.click()
     await expect(page.locator('#worldModel')).to_have_value('lina/synthetic-search')
     assert router_auth and not any(router_auth)

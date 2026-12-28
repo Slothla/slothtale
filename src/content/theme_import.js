@@ -171,6 +171,7 @@ function bindThemePicker(save,initial){
   const file=fileInput.files[0];fileInput.value='';
   if(file)runUI(()=>importTheme(file));
  };
+ bindZipDrop(importTheme);
  window.addEventListener('drop',event=>{
   const files=event.dataTransfer?.files;
   if(files?.length!==1||!/\.css$/i.test(files[0].name))return;

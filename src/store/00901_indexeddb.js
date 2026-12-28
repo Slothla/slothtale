@@ -78,9 +78,10 @@
       id: chat.id, characterId: chat.characterId || null,
       title: chat.title || '未命名对话', language: chat.language || 'zh',
       ...(chat.titleSet ? {titleSet:true} : {}),
+      ...(chat.plain ? {plain:true,plainPinned:!!chat.plainPinned} : {}),
       createdAt: chat.createdAt, updatedAt: chat.updatedAt,
       messageCount: chat.messages.length, completedRounds,
-      preview: previewOf(chat), lastAt: lastActivity(chat),
+      preview: previewOf(chat), lastAt: chat.plain ? chat.messages.at(-1)?.createdAt || chat.createdAt : lastActivity(chat),
       ...(chat.companion ? {companion:true,companionKind:['work','mixed'].includes(chat.companion.kind)?chat.companion.kind:'companion'} : {}), ...(chat.sourceTranscript ? {sourceTranscript:true} : {}),
       archivedAt: chat.archivedAt || null, deleted: !!chat.archivedAt,
       forkedFrom: chat.forkedFrom ? clone(chat.forkedFrom) : null
@@ -176,16 +177,37 @@
     async getMeta(key) { return (await this._read('meta', key))?.value; }
     getRoleAssets(roleId) { return this._read('roleAssets', roleId); }
     getAssetBlob(hash) { return this._read('assetBlobs', hash); }
-    async putAssetBlob(blob) {
-      const tx = this.db.transaction('assetBlobs', 'readwrite'), store = tx.objectStore('assetBlobs');
-      const done = transactionDone(tx), exists = store.getKey(blob.hash);
+    _addAssetBlob(store, blob) {
+      const exists = store.getKey(blob.hash);
       exists.onsuccess = () => {
-        if (exists.result === undefined) store.add({ schema: 1, createdAt: now(), ...blob }); // optional thumb reserved
+        if (exists.result === undefined) store.add({ schema: 1, createdAt: now(), ...blob });
+      };
+    }
+    async putAssetBlob(blob) {
+      const tx = this.db.transaction('assetBlobs', 'readwrite'), done = transactionDone(tx);
+      this._addAssetBlob(tx.objectStore('assetBlobs'), blob);
+      await done;
+    }
+    async putAssetThumbnail(hash, data) {
+      const tx = this.db.transaction('assetBlobs', 'readwrite'), store = tx.objectStore('assetBlobs');
+      const done = transactionDone(tx), original = store.getKey(hash);
+      // The role may have been deleted while the browser decoded the image.
+      original.onsuccess = () => {
+        if (original.result !== undefined) store.put({ hash: 'thumb:' + hash, data });
       };
       await done;
     }
-    async putRoleAssets(directory) {
-      await this._put('roleAssets', { ...directory, schema: 1, updatedAt: now() });
+    async putRoleAssets(directory, upload) {
+      const row = { ...directory, schema: 1, updatedAt: now() };
+      if (upload) {
+        // Publish the original and its reference together, including on quota failure.
+        const tx = this.db.transaction(['roleAssets', 'assetBlobs'], 'readwrite');
+        const done = transactionDone(tx);
+        this._addAssetBlob(tx.objectStore('assetBlobs'), upload);
+        tx.objectStore('roleAssets').put(row);
+        await done;
+      } else await this._put('roleAssets', row);
+      globalThis.RoleAssets?.release(directory.roleId);
       await this.deleteUnreferencedAssetBlobs();
     }
     async copyRoleAssets(from, roleId) {
@@ -202,7 +224,7 @@
         for (const directory of directories.result) {
           for (const item of directory.items) if (item.hash) used.add(item.hash);
         }
-        for (const hash of keys.result) if (!used.has(hash)) blobs.delete(hash);
+        for (const hash of keys.result) if (!used.has(hash.replace(/^thumb:/, ''))) blobs.delete(hash);
       };
       await done;
     }
@@ -225,7 +247,9 @@
           }
           const token=uid(),record={schema:1,localId:id,state:'archived-local',token,bindings};
           role.roleArchived=token;roles.put(role);meta.put({key,value:record});
-          await done;return record;
+          await done;
+          globalThis.RoleAssets?.release(id);
+          return record;
         }
         if(action!=='restore'||!role.roleArchived)throw Error('角色已由另一入口处理。');
         const record={schema:1,localId:id,state:'restore-check',token:uid(),bindings:old?.bindings??links};
@@ -308,11 +332,11 @@
       await done;
       return value;
     }
-    async discardUnsentAttachmentChat(id, previousId, previousCharacterId) {
+    async discardUnsentAttachmentChat(id, previousId, previousCharacterId, restoreSelection=true) {
       const tx=this.db.transaction(['chats','chatIndex','meta'],'readwrite'), done=transactionDone(tx);
       tx.objectStore('chats').delete(id);tx.objectStore('chatIndex').delete(id);
       const meta=tx.objectStore('meta');
-      meta.put({key:'activeId',value:previousId});meta.put({key:'activeCharacterId',value:previousCharacterId});
+      if(restoreSelection){meta.put({key:'activeId',value:previousId});meta.put({key:'activeCharacterId',value:previousCharacterId});}
       await done;
     }
     async commitRoleMergeV028(before,after,manifestKey,manifest,journalKey,journal){
@@ -646,7 +670,7 @@
       ]);
       const archives = (await Promise.all(characters.map(async c=>[c.id,await this.getMeta('companion:'+c.id)]))).filter(([,value])=>value);
       return {
-        format: 'mizuki-local-chat-backup', version: 2, appVersion: 'v0.34.2', exportedAt: now(),
+        format: 'mizuki-local-chat-backup', version: 2, appVersion: 'v0.35.0', exportedAt: now(),
         settings: withoutCredentials(settingsRecord?.value || {}),
         activeId: activeRecord?.value || null, activeCharacterId: activeCharacterRecord?.value || null,
         characters, chats, recoverySnapshots:recoverySnapshots.filter(record=>record.kind!=='companion'),

@@ -22,3 +22,29 @@ Stable Character Builder 是 sloth03 创作的角色卡写作方法，采用 CC 
 独立编写的 TavernHelper 兼容代码保留插件目录内的 LICENSE.txt 与 THIRD_PARTY_NOTICES.txt。
 
 联网助手的 DeepSeek 请求和结果解析参考了 [deepseek-ai/chat-demo](https://github.com/deepseek-ai/chat-demo) 的 `src/services/api/client.ts`、`types.ts` 与 `parseEvent.ts`（服务端工具、内容块、引用和用量字段）。Copyright (c) 2026 DeepSeek，[MIT 许可原文](https://github.com/deepseek-ai/chat-demo/blob/main/LICENSE)。未捆绑该客户端代码。
+
+## KaTeX 0.16.22
+
+https://github.com/KaTeX/KaTeX · npm katex@0.16.22, dist/katex.min.js
+
+The MIT License (MIT)
+
+Copyright (c) 2013-2020 Khan Academy and other contributors
+
+Permission is hereby granted, free of charge, to any person obtaining a copy
+of this software and associated documentation files (the "Software"), to deal
+in the Software without restriction, including without limitation the rights
+to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
+copies of the Software, and to permit persons to whom the Software is
+furnished to do so, subject to the following conditions:
+
+The above copyright notice and this permission notice shall be included in all
+copies or substantial portions of the Software.
+
+THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
+FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
+AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
+LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
+OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
+SOFTWARE.

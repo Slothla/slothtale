@@ -43,6 +43,9 @@ async def background_summary(server, checks):
     async def model(route):
         if route.request.method=='OPTIONS':
             return await handle(route)
+        # 换模型时的检查会取模型列表；离线假接口不提供列表，按“无法确认”处理。
+        if route.request.method=='GET' and route.request.url.split('?')[0].rstrip('/').endswith('/models'):
+         await route.fulfill(status=404,headers={'access-control-allow-origin':'*'},content_type='application/json',body='{"error":{"message":"offline mock has no model list"}}');return
         packet=route.request.post_data_json
         system=packet['messages'][0]['content']
         if 'continuity archivist' not in system and 'Compress this factual summary' not in system:
@@ -276,6 +279,8 @@ async def main():
                 assert label in await pg.locator('#chatContent .message-usage').last.inner_text()
                 message=(await active_chat(pg))['messages'][-1];assert all(isinstance(v,(int,float)) for v in message['usage'].values())
             checks.append('DeepSeek / OpenRouter / 无缓存字段：持久化数字、菜单实际展示')
+            # Close the last message menu; on desktop it can cover the lower nav entries.
+            await pg.evaluate("document.querySelectorAll('#chatContent details[open]').forEach(d=>d.open=false)")
             CACHE['mode']='deepseek';await settings(pg,{'trackerLegacyLabels':True});await send(pg,'KEY=legacy_value')
             assert 'TEST_PROBE=legacy_value' in LOG['chat'][-1]['messages'][0]['content']
             await settings(pg,{'trackerLegacyLabels':False});await send(pg,'KEY=fixed_value');assert 'TEST_PROBE=fixed_value' not in LOG['chat'][-1]['messages'][0]['content']

@@ -241,12 +241,20 @@ function generatedAssetPath(type,index,ext,mime){
 }
 async function exportCharx(card,character,directory){
  const zip=charxWriter(),assets=[],items=directory?.items||[];
+ // A reordered upload can take the old index of a retained card file.
+ const reserved=new Set(items.filter(i=>i.origin==='card'&&i.uri?.startsWith('embeded://')).map(i=>i.uri.slice(10)));
+ function newPath(type,ext,mime){
+  let index=assets.length+1,path;
+  do{path=generatedAssetPath(type,index++,ext,mime)}while(reserved.has(path));
+  reserved.add(path);
+  return path;
+ }
  for(const item of items){
   const {type,name,ext}=item;
   let uri=item.uri;
   if(item.hash){
    const path=item.origin==='card'&&uri?.startsWith('embeded://')?uri.slice(10):
-    generatedAssetPath(type,assets.length+1,ext,item.mime);
+    newPath(type,ext,item.mime);
    const blob=await db.getAssetBlob(item.hash);
    if(!blob)throw appError('本机缺少已登记的素材，无法完整导出。请用原卡更新导入。');
    zip.add(path,blob.bytes,blob.crc32);
@@ -257,7 +265,7 @@ async function exportCharx(card,character,directory){
  if(!assets.some(item=>item.type==='icon')&&character.avatar?.startsWith('data:image/')){
   const bytes=Content.decodeBase64(character.avatar.split(',')[1]),mime=Content.assetMime(bytes);
   if(mime){
-   const ext=mime.slice(6),path=generatedAssetPath('icon',assets.length+1,ext,mime);
+   const ext=mime.slice(6),path=newPath('icon',ext,mime);
    zip.add(path,bytes,Content.crc32(bytes));
    assets.push({type:'icon',name:'main',ext,uri:'embeded://'+path});
   }
@@ -396,11 +404,11 @@ function collectRPImportExtras(job,response) {
 
 
 /* v0.16.3: auxiliary-model picker and drag-and-drop for chat imports */
-function auxChoices(){const p=profile();return (MODEL_PRESETS[p.id]||[]).map(m=>({id:m.id,label:m.label.replace('（默认）','')}))}
+function auxChoices(){const p=auxProviderProfile();return (MODEL_PRESETS[p.id]||[]).map(m=>({id:m.id,label:m.label.replace('（默认）','')}))}
 function auxSelectFill(sel){
- const p=profile(),cur=String(state.settings.auxModel||'').trim(),list=auxChoices();
+ const p=auxProviderProfile(),cur=String(state.settings.auxModel||'').trim(),list=auxChoices();
  sel.replaceChildren();
- const auto=document.createElement('option');auto.value='';auto.textContent='自动：'+(API.officialIds.includes(p.id)?autoAuxProfile(p).model:AUX_DEFAULT[p.id]?AUX_DEFAULT[p.id]+'（便宜）':'跟随聊天模型');sel.append(auto);
+ const auto=document.createElement('option');auto.value='';auto.textContent='自动：'+(state.settings.auxProvider?auxModelDefault(p):API.officialIds.includes(p.id)?autoAuxProfile(p).model:AUX_DEFAULT[p.id]?AUX_DEFAULT[p.id]+'（便宜）':'跟随聊天模型');sel.append(auto);
  for(const m of list){const o=document.createElement('option');o.value=m.id;o.textContent=m.label+' · '+m.id;sel.append(o)}
  const c=document.createElement('option');c.value='__custom';c.textContent='自定义模型 ID…';sel.append(c);
  sel.value=!cur?'':list.some(m=>m.id===cur)?cur:'__custom';
@@ -409,7 +417,7 @@ function auxSelectFill(sel){
 async function auxApply(value){
  if(loading){showToast('正在生成或整理，稍后再改辅助模型。');return false}
  state.settings.auxModel=value;const el=$('auxModel');if(el)el.value=value;
- await persistSettings();try{renderAuxModel();renderWorldModel()}catch{}
+ await persistSettings();checkModelRoutes();try{renderAuxModel();renderWorldModel()}catch{}
  return true;
 }
 function auxInlineSelect(host,onChange){
@@ -863,7 +871,7 @@ function companionFollowup(messages,archive,today){
 async function requestLibrarian(chat,parent,beginUsage,options={}) {
  if(await tavernBeforeLibrarianV025(chat,parent,beginUsage))return;
  librarianResults.delete(chat);
- const c=currentCharacter,prefs=referenceSettings(c,chat),withExcerpts=['detailed','exhaustive'].includes(prefs.mode);
+ const c=replyRole(chat),prefs=referenceSettings(c,chat),withExcerpts=['detailed','exhaustive'].includes(prefs.mode);
  if(prefs.mode==='keyword'&&!chat.companion)return;
  const archive=chat.companion?companionScheduleView(options.archive||companionReferences.get(chat),chat):null;
  const recent=(chat.companion?[...chat.companion.tail,...chat.messages]:actionHistory(chat,chat.messages)).filter(m=>m.kind!=='greeting');
@@ -901,7 +909,7 @@ async function requestLibrarian(chat,parent,beginUsage,options={}) {
  const scan=recent.slice(-Math.max(1,Number(state.settings.loreScanMessages)||4)).map(m=>attachmentEvidence(m).toLowerCase());
  const keyword=items.filter(item=>(prefs.mode!=='keyword'||item.kind!=='专题')&&(item.constant||item.keys.some(key=>key?.trim()&&scan.some(line=>line.includes(key.toLowerCase())))))
   .sort((a,b)=>(b.priority||0)-(a.priority||0));
- const ranked=foreignRank(foreign,latest,scheduleSearch).map(item=>{
+ const ranked=foreignRank(foreign,latest,scheduleSearch,chat).map(item=>{
   if(!companionSummaryOnly(item,archive,prefs.mode,today))return item;
   const summary=foreignMemorySummary(item,archive);
   return {...item,preview:summary,text:summary,directoryTitle:item.contextDate};
@@ -1435,6 +1443,7 @@ async function renderRolePersonaDraft(host,c) {
  wsEl(panel,'h3','基础人设草稿');
  const archive=await getCompanionArchive(c.id);
  const button=wsButton(panel,'从记忆档案生成草稿',async()=>{
+  if(!idle())return;
   const latest=await db.getCharacter(c.id),fresh=await getCompanionArchive(c.id);
   if(!hasPersonaArchive(fresh))return;
   const draft=await requestPersonaDraft(fresh,await companionPersonaVoice(c.id,latest.voiceSamples),undefined,latest.cardV2.data.description);

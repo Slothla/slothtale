@@ -103,7 +103,7 @@ async function allowCostlyRequestV030(chat,mode,{input,rerollNote,model}={}){
 const costlyBeforeSendV030=send,costlyBeforeRerollV030=reroll,costlyBeforeGenerateV030=generate;
 send=async function(resend=null){
  const chat=currentChat;
- if(loading||!chat||chat.sourceTranscript||!keyFor())return costlyBeforeSendV030.apply(this,arguments);
+ if(loading||!chat||chat.sourceTranscript||!keyFor(chatProfile(chat)))return costlyBeforeSendV030.apply(this,arguments);
  const input=resend?resend.content:$('messageBox').value;
  const auto=!input.trim()&&!(resend?resend.attachments||[]:attachmentItems()).length;
  if(auto&&(state.settings.emptyInput!=='continue'||chat.companion&&chat.messages.at(-1)?.role!=='user'))return costlyBeforeSendV030.apply(this,arguments);
@@ -113,19 +113,19 @@ send=async function(resend=null){
 };
 reroll=async function(note='',redraw=false,text,model=''){
  const chat=currentChat;
- if(loading||!chat?.messages.some(message=>message.role==='user')||!keyFor())return costlyBeforeRerollV030.apply(this,arguments);
+ if(loading||!chat?.messages.some(message=>message.role==='user')||!keyFor(chatProfile(chat)))return costlyBeforeRerollV030.apply(this,arguments);
  const character=currentCharacter;
  if(await allowCostlyRequestV030(chat,'reroll',{input:text,rerollNote:note,model})&&currentChat===chat&&currentCharacter===character)return costlyBeforeRerollV030.apply(this,arguments);
 };
 generate=async function(mode='reply',note='',restore=false,model=''){
  const chat=currentChat;
- if(mode!=='continue'||loading||chat?.messages.at(-1)?.role!=='assistant'||chat.sourceTranscript||!keyFor())return costlyBeforeGenerateV030.apply(this,arguments);
+ if(mode!=='continue'||loading||chat?.messages.at(-1)?.role!=='assistant'||chat.sourceTranscript||!keyFor(chatProfile(chat)))return costlyBeforeGenerateV030.apply(this,arguments);
  const character=currentCharacter;
  if(await allowCostlyRequestV030(chat,'continue',{model})&&currentChat===chat&&currentCharacter===character)return costlyBeforeGenerateV030.apply(this,arguments);
 };
 // Load the public OpenRouter prices while the user types, so the reminder rarely has to fall back to "unknown".
 try{$('messageBox')?.addEventListener?.('input',()=>{
- const p=profile();
+ const p=chatProfile();
  let off=costlyRequestDisabledV030;try{off||=localStorage.getItem(costlyRequestPreferenceV030)==='1';}catch{}
  if(!off&&p?.id==='openrouter'&&costlyRequestThresholdV030()&&!eventEstimateRates[p.model]&&costlyUnknownPromptV031(p)&&!cachePriceV029(p))refreshAttachmentVision(p);
 });}catch{}

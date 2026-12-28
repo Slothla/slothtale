@@ -1,0 +1,23 @@
+<style>
+.creation-purpose{border-bottom:1px solid var(--line);margin-bottom:1.5rem;padding-bottom:.6rem}
+.creation-purpose h2{margin-bottom:.25rem}
+.creation-purpose .help{margin:0 0 .85rem}
+.creation-purpose-card[aria-pressed=true]{border-width:4px}
+.creation-purpose-card[aria-pressed=true] strong::after{content:"✓ 已选";display:inline-block;margin-inline-start:.75rem;font-size:.8em;color:var(--accent)}
+.creation-purpose-card:focus-visible{outline:3px solid var(--accent);outline-offset:3px}
+.creation-purpose-current{display:none}
+@media (max-width:640px){
+ .creation-purpose .creation-grid{grid-template-columns:repeat(3,minmax(0,1fr));gap:.5rem}
+ .creation-purpose-card{padding:.65rem .35rem;text-align:center}
+ .creation-purpose-card small{display:none}
+ .creation-purpose-card[aria-pressed=true] strong::after{content:"✓";margin-inline-start:.3rem}
+ .creation-purpose-current{display:block;margin:.6rem 0 0}
+}
+#icSessionControls .import-purpose{margin:0;gap:.45rem;font-weight:700;font-size:1.05rem}
+#icSessionControls .import-purpose select{border:2px solid var(--accent);min-height:48px;font-size:1rem;font-weight:600}
+.zip-choice{max-width:min(28rem,94vw)}
+.zip-choice form{display:grid;gap:1rem;overflow-wrap:anywhere}
+.zip-choice :is(h2,p,.field){margin:0}
+.zip-choice select{width:100%;min-width:0}
+.zip-choice footer{display:flex;justify-content:flex-end;gap:.6rem}
+</style>

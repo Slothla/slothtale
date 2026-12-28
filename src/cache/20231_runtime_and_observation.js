@@ -44,7 +44,7 @@ async function cacheLoadLocalV029(chat){
  return value;
 }
 async function cacheSaveLocalV029(chat,local){
- let frames=local.frames.slice(-(cachePrefsV029().n+1)),packed=CacheLayoutV029.pack(frames);
+ let frames=local.frames.slice(-(cachePrefsV029(replyRole(chat)).n+1)),packed=CacheLayoutV029.pack(frames);
  while(JSON.stringify(packed).length>4*1024*1024&&frames.length>1){frames.shift();packed=CacheLayoutV029.pack(frames);}
  const saved={packed,virtual:local.virtual,at:local.at,lastModel:local.lastModel,last:local.last};
  if(JSON.stringify(saved).length>8*1024*1024){saved.packed=CacheLayoutV029.pack([]);saved.last=null;saved.virtual={};}
@@ -52,7 +52,7 @@ async function cacheSaveLocalV029(chat,local){
 }
 function cacheFrameV029(base,chat,rendered=new Map()){
  const shadow=clone(chat),triggered=[];
- const scripts=tavernScriptsV025();
+ const scripts=tavernScriptsV025(replyRole(chat));
  const scriptMacros=[...scripts.globalScripts,...scripts.characterScripts].some(script=>
   [script?.findRegex,script?.replaceString].some(value=>String(value??'').includes('{{')));
  for(const entry of base.world?.triggered||[]){
@@ -101,10 +101,10 @@ function cacheBootstrapV029(frame,n){
 const CACHE_REEVALUATE_TURNS_V029=5;
 const cacheBaseAssembleV029=tavernAssembleRPV025;
 async function cachePrepareV029(chat,options={}){
- if(chat.companion||currentCharacter?.mode==='companion'||!tavernActiveV025(chat)||tavernWorldModeV025(currentCharacter,chat)==='librarian')return;
- const local=await cacheLoadLocalV029(chat),prefs=cachePrefsV029(),world=tavernWorldTurnV025(chat);
+ if(chat.companion||replyRole(chat)?.mode==='companion'||!tavernActiveV025(chat)||tavernWorldModeV025(replyRole(chat),chat)==='librarian')return;
+ const local=await cacheLoadLocalV029(chat),prefs=cachePrefsV029(replyRole(chat)),world=tavernWorldTurnV025(chat);
  if(!world)return;
- const entries=TavernWorldbookV025.normalizeEntries(tavernWorldEntriesV025()),turn=chat.messages.findLast(m=>m.role==='user')?.id||chat.id+':opening';
+ const entries=TavernWorldbookV025.normalizeEntries(tavernWorldEntriesV025(replyRole(chat),chat)),turn=chat.messages.findLast(m=>m.role==='user')?.id||chat.id+':opening';
  const epoch=chat.contextWindow?.startId||ContextWindow.tail(chat)[0]?.id||'initial';
  let state=chat.cacheSceneV029||CacheLayoutV029.fresh('history',epoch);
  // Existing conversations without settings remain history-first, including a
@@ -176,7 +176,7 @@ tavernAssembleRPV025=function(chat,options={}){
  const base=cacheBaseAssembleV029(chat,options),state=chat.cacheSceneV029;
  if(chat.companion||!state?.scene?.length||state.mode==='history')return base;
  const prepared=cachePreparedV029.get(chat),fresh=!options.preview&&prepared&&prepared.world===base.world;
- const entries=fresh?prepared.entries:TavernWorldbookV025.normalizeEntries(tavernWorldEntriesV025());
+ const entries=fresh?prepared.entries:TavernWorldbookV025.normalizeEntries(tavernWorldEntriesV025(replyRole(chat),chat));
  const scene=CacheLayoutV029.retainedScene(state,entries);
  if(!scene.length)return base;
  const rendered=fresh?prepared.rendered:new Map();
@@ -236,7 +236,7 @@ window.cacheRequestObservedV029=function(config,options){
   totalTokens:CacheLayoutV029.tokens(text),previousAt:local.at,previousModel:local.lastModel,alternatives:{}};
  const clock=cacheClockV029,deadline=clock()+Math.max(0,50-(prepared?.simulationMs||0));
  if(prepared){
-  const {frame,state,entries,world,boundary}=prepared,prefs=cachePrefsV029();
+  const {frame,state,entries,world,boundary}=prepared,prefs=cachePrefsV029(replyRole(chat));
   for(const mode of CacheLayoutV029.MODES){
    if(mode===record.mode)continue;
    try{

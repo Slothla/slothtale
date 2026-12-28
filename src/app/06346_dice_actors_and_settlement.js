@@ -383,13 +383,13 @@ function worldTable(character=currentCharacter,chat=currentChat){
   return null; // v0.16.5: companion chats never use dice, NPCs or clocks
  }catch{return null}
 }
-function worldEnabled(chat,table=worldTable()){
+function worldEnabled(chat,table=worldTable(replyRole(chat),chat)){
  return !!(chat&&table&&(chat.world?.enabled??table.enabled!==false));
 }
 function worldInitial(chat,table){
  chat.world??={enabled:table.enabled!==false,activity:'normal'};return chat.world;
 }
-function worldReplay(chat,table=worldTable()){
+function worldReplay(chat,table=worldTable(replyRole(chat),chat)){
  if(chat?.world&&table){
   chat.world.state=Dice.replay(table,chat.messages);
   if(actorHas(table)){const current=actorCurrent(chat,table);chat.world.entities=current.entities;chat.world.clocks=current.clocks}
@@ -397,7 +397,7 @@ function worldReplay(chat,table=worldTable()){
 }
 function worldUser(chat){return chat.messages.findLast(m=>m.role==='user')}
 function worldPromptLines(chat){
- if(chat.companion||!worldTable())return [];
+ if(chat.companion||!worldTable(replyRole(chat),chat))return [];
  const user=worldUser(chat),lines=(user?.dice||[]).filter(i=>i.output!=='state'&&i.status==='ready'&&i.text).map(i=>'- '+i.text+Dice.conflicts[i.conflict||'player']);
  if(!lines.length&&user?.world?.text)return ['[世界事件 · 本轮] '+user.world.text+'\n（这是本轮世界里刚发生的事实。角色可以自然地注意到、回应或忽略，不必让它占据整轮回复'+agencyClause(chat,'，也不要替用户行动')+'。）'];
  return lines.length?['[世界 · 本轮]\n'+lines.join('\n')+'\n（以上是本轮世界里发生的事实。角色可以自然地注意到、回应或忽略，不必让它占据整轮回复'+agencyClause(chat,'，也不要替用户行动')+'。）']:[];
@@ -497,7 +497,7 @@ function diceStartModel(chat,table,chosen,worldState,entities=[],messageId=null,
   let result,answer,details;
   const usageLedger=Usage.collect(),onUsage=usageLedger.begin('world');
   try{
-   const r=await worldRequest(prompt,undefined,onUsage);
+   const r=await worldRequest(prompt,replyFor(chat)?.controller.signal,onUsage);
    result=World.parseLoose(r.response.text);
    if(!Dice.obj(result))throw Error('世界模型没有返回 JSON 对象');
    answer=Array.isArray(result.items)?result.items:[];
@@ -505,7 +505,7 @@ function diceStartModel(chat,table,chosen,worldState,entities=[],messageId=null,
   }catch(error){details=diceRedact({request:prompt,error:API.redact(error.message)});}
   const delta=Object.fromEntries(Object.entries(Dice.obj(result?.stateDelta)?result.stateDelta:{}).filter(([k,v])=>Dice.own(table.state,k)&&Dice.scalar(v)).map(([k,v])=>[k,World.limit(Dice.text(v),200)]));
   await queueWrite(async()=>{
-   const target=currentChat?.id===chat.id?currentChat:await db.getChat(chat.id);
+   const target=replyFor(chat)?.chat||(currentChat?.id===chat.id?currentChat:await db.getChat(chat.id));
    if(!target)return;
    const pending=target.pending,anchor=target.messages.find(m=>m.id===messageId);
    const hasItems=pending?.items?.some(i=>i.ticket===ticket&&i.status==='writing');
@@ -551,8 +551,8 @@ function diceStartModel(chat,table,chosen,worldState,entities=[],messageId=null,
    pending.status=diceStatus(pending.items);
    worldReplay(target,table);
    if(!isDraft(target)){await db.putChat(clone(target));SlothCloud.noteChatSave(target.id);}
-  });
-  if(currentChat?.id===chat.id){diceForecast();worldRenderHud();refreshReplyUsage(messageId)}
+  },chat);
+  if(!homeVisible&&currentChat?.id===chat.id){diceForecast();worldRenderHud();refreshReplyUsage(messageId)}
  })().catch(()=>{}).finally(()=>diceJobs.delete(ticket));
  diceJobs.set(ticket,work);
 }
@@ -630,13 +630,13 @@ async function diceStage(chat,character,message,{manualId=null,intoTurn=null,reu
  const inFlight=(old?.entityWork||[]).filter(w=>diceJobs.has(w.ticket));
  if(entities.length)inFlight.push({ticket,messageId:message.id,ids:entities.map(e=>e.id)});
  if(inFlight.length)chat.pending.entityWork=inFlight;
- await persistChat(chat);diceForecast();
+ await persistChat(chat);if(replyVisible(chat))diceForecast();
  if(writes.length||entities.length)diceStartModel(chat,table,writes,worldState,entities,message?.id??null,ticket);
  if(intoTurn)await diceConsume(chat,intoTurn,Date.now()+(Number(state.settings.worldTimeoutMs)||20000)+250);
  return chosen;
 }
 async function diceConsume(chat,user,deadline=Date.now()+5000){
- const table=worldTable();
+ const table=worldTable(replyRole(chat),chat);
  if(!worldEnabled(chat,table))return;
  if(actorHas(table)){
   const additions=[];actorRefresh(chat,table,user,additions);
@@ -673,7 +673,7 @@ async function diceConsume(chat,user,deadline=Date.now()+5000){
  const liveEntities=(pending.entityWork||[]).filter(w=>diceJobs.has(w.ticket));
  if(carry.length||liveEntities.length){pending.items=carry;pending.entityWork=liveEntities;pending.status=carry.length?'writing':'ready'}
  else delete chat.pending;
- worldReplay(chat);diceForecast();
+ worldReplay(chat);if(replyVisible(chat))diceForecast();
 }
 function diceInvalidate(chat){delete chat.pending}
 // O6 返工 1：等这段对话里正在后台生成的骰子任务结束（和 diceConsume 开头等的是同一批任务、同一个截止时间），不消费、不改任何东西。
@@ -691,7 +691,7 @@ async function diceSettleV030(chat,deadline){
  }
 }
 async function diceRecalculate(chat,character){
- if(!worldEnabled(chat,worldTable(character)))return;
+ if(!worldEnabled(chat,worldTable(character,chat)))return;
  const message=chat.messages.findLast(m=>m.role==='assistant'&&!m.partial);
  if(!message)return;
  // A retained response is re-evaluated from its own position.
@@ -699,7 +699,7 @@ async function diceRecalculate(chat,character){
  await diceStage(chat,character,message);
 }
 function diceTrackerFields(chat,definition){
- const table=worldTable(currentCharacter,chat);
+ const table=worldTable(replyRole(chat),chat);
  if(!worldEnabled(chat,table))return [];
  const keys=new Set((definition?.fields||[]).map(f=>f.key)),state=Dice.replay(table,chat.messages);
  const fields=Object.entries(table.state).map(([key,cfg],index)=>{
@@ -738,17 +738,17 @@ function diceSplitUpdates(updates,fields){
  return state;
 }
 async function diceStandaloneStory(chat,message,character){
- if(chat.companion||!worldEnabled(chat,worldTable(character))||!keyFor())return;
+ if(chat.companion||!worldEnabled(chat,worldTable(character,chat))||!keyFor())return;
  const definition={ourdreamTracker:1,fields:[],instructions:''};
  if(!diceTrackerFields(chat,definition).length)return;
  const round={definition,preReplyValues:{},baseValues:{},userId:worldUser(chat)?.id,diceCombined:true};
- const outcome=await requestTrackerSide(chat,round,'character',message.content,null);
+ const outcome=await requestTrackerSide(chat,round,'character',message.content,replyFor(chat)?.controller.signal||null);
  if(Object.keys(outcome.worldUpdates||{}).length)message.diceStory=outcome.worldUpdates;
  recordTrackerUsage(message,{character:outcome});
  actorApplyStory(chat,message,outcome.actorUpdates);
 }
 function diceGreeting(chat,character,message){
- if(!message||!worldEnabled(chat,worldTable(character)))return;
+ if(!message||!worldEnabled(chat,worldTable(character,chat)))return;
  const pre={afterMessageId:message.id,items:[],status:'writing',preparing:true};
  chat.pending=pre;
  const ticket='greeting:'+chat.id;
@@ -764,7 +764,7 @@ function diceGreeting(chat,character,message){
 }
 
 function diceResume(chat,character){
- if(!worldEnabled(chat,worldTable(character))||chat.pending||!keyFor())return;
+ if(!worldEnabled(chat,worldTable(character,chat))||chat.pending||!keyFor())return;
  const last=chat.messages.at(-1);
  if(last?.role==='assistant'&&!last.partial&&!last.diceTicks&&!last.actorSettled) {
   if(last.kind==='greeting')diceGreeting(chat,character,last);

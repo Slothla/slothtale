@@ -17,30 +17,30 @@ function mvuRequestCharacterV028(c,chat=currentChat){
  if(book){const entries=Array.isArray(book.entries)?book.entries:Object.values(book.entries||{});result.cardV2={...c.cardV2,data:{...data,character_book:{...book,entries:entries.filter(e=>mvuEntryAllowedV028(e))}}};}
  return result;
 }
-function mvuWorldSnapshotV028(chat){return mvuAuxEnabledV028(currentCharacter,chat)?(chat.worldBookSnapshot||[]).filter(e=>mvuEntryAllowedV028(e)):chat.worldBookSnapshot;}
+function mvuWorldSnapshotV028(chat){return mvuAuxEnabledV028(replyRole(chat),chat)?(chat.worldBookSnapshot||[]).filter(e=>mvuEntryAllowedV028(e)):chat.worldBookSnapshot;}
 function mvuWorldPreviousV028(previous,chat){
- if(!mvuAuxEnabledV028(currentCharacter,chat))return previous;
- const ids=new Set(mvuWorldEntriesForRequestV028(chat,currentCharacter,'primary').map(e=>String(e.id??e.uid??'')));
+ if(!mvuAuxEnabledV028(replyRole(chat),chat))return previous;
+ const ids=new Set(mvuWorldEntriesForRequestV028(chat,replyRole(chat),'primary').map(e=>String(e.id??e.uid??'')));
  return {...previous,constantRows:Array.isArray(previous.constantRows)?previous.constantRows.filter(e=>mvuEntryAllowedV028(e)):previous.constantRows,
   effects:Object.fromEntries(Object.entries(previous.effects||{}).filter(([id])=>ids.has(id)))};
 }
 const mvuSelectedLegacyV028=selectedMemories;
 selectedMemories=function(chat){
- const prior=mvuSelectedLegacyV028(chat);if(!prior||!mvuAuxEnabledV028(currentCharacter,chat)||!Array.isArray(prior.selected))return prior;
- const forbidden=new Set(mvuRawEntriesV028(currentCharacter).filter(e=>!mvuEntryAllowedV028(e)).map(e=>'lore:'+String(e.id??e.uid??'')));
+ const prior=mvuSelectedLegacyV028(chat);if(!prior||!mvuAuxEnabledV028(replyRole(chat),chat)||!Array.isArray(prior.selected))return prior;
+ const forbidden=new Set(mvuRawEntriesV028(replyRole(chat)).filter(e=>!mvuEntryAllowedV028(e)).map(e=>'lore:'+String(e.id??e.uid??'')));
  const selected=prior.selected.filter(row=>!forbidden.has(row.id)&&mvuEntryAllowedV028(row));
  if(selected.length===prior.selected.length)return prior;
- return {...prior,...librarianPack(selected,referenceSettings(currentCharacter).budget,chat)};
+ return {...prior,...librarianPack(selected,referenceSettings(replyRole(chat)).budget,chat)};
 };
 const mvuWorldEntriesLegacyV028=tavernWorldEntriesV025;
-tavernWorldEntriesV025=function(c=currentCharacter){const rows=mvuWorldEntriesLegacyV028(c);if(!mvuAuxEnabledV028(c,currentChat))return rows;const conflicts=rows.filter(e=>mvuWorldEntryPurposeV028(e)==='conflict');if(conflicts.length)tavernDiagnosticsV025(currentChat,conflicts.map(e=>({module:'mvu',code:'mvu_scope_conflict',message:'世界书条目同时标记剧情和变量更新，已跳过：'+String(e.title||e.name||e.comment||e.id)})));return rows.filter(e=>mvuEntryAllowedV028(e));};
+tavernWorldEntriesV025=function(c=currentCharacter,chat=currentChat){const rows=mvuWorldEntriesLegacyV028(c);if(!mvuAuxEnabledV028(c,chat))return rows;const conflicts=rows.filter(e=>mvuWorldEntryPurposeV028(e)==='conflict');if(conflicts.length)tavernDiagnosticsV025(chat,conflicts.map(e=>({module:'mvu',code:'mvu_scope_conflict',message:'世界书条目同时标记剧情和变量更新，已跳过：'+String(e.title||e.name||e.comment||e.id)})));return rows.filter(e=>mvuEntryAllowedV028(e));};
 const mvuStableCardLegacyV028=stableCardData;
 stableCardData=function(chat,c){return mvuStableCardLegacyV028(chat,mvuRequestCharacterV028(c,chat));};
 const mvuCatalogLegacyV028=catalogFor;
 catalogFor=function(chat,archive,c){return mvuCatalogLegacyV028(chat,archive,mvuRequestCharacterV028(c,chat));};
 function mvuAuxRecommendationV028(c){return c?.mode!=='companion'&&(mvuRawEntriesV028(c).some(e=>mvuWorldEntryPurposeV028(e)==='mvu-update')||MizukiPluginFormatV026.scripts(c).some(s=>String(s.code||s.content||'').includes('额外模型解析')));}
 function mvuAuxHistoryCountV028(c=currentCharacter){const n=Number(tavernPrefsV025(c).mvuAuxHistoryV028);return Number.isInteger(n)&&n>=0&&n<=20?n:2;}
-function mvuAuxMessagesV028(chat,message,replyText,baseVariables,c=currentCharacter){
+function mvuAuxMessagesV028(chat,message,replyText,baseVariables,c=replyRole(chat)){
  const currentState=[],rules=[],warnings=[],budget=tavernWorldBudgetV027(c);let chars=0;
  const entries=TavernWorldbookV025.normalizeEntries(mvuWorldEntriesForRequestV028(chat,c,'mvu-update'));
  for(const row of entries){
@@ -55,7 +55,7 @@ function mvuAuxMessagesV028(chat,message,replyText,baseVariables,c=currentCharac
 }
 async function requestMvuAuxV028({chat,message,replyText,baseVariables,signal}){
  const profile=auxProfile(),ledger=Usage.collect(),prepared=mvuAuxMessagesV028(chat,message,replyText,baseVariables);
- const result={status:'failed',source:'',attempts:0,historyCount:mvuAuxHistoryCountV028(),base:mvuFieldsV028(baseVariables),replyText:String(replyText),warnings:prepared.warnings,usage:[]};
+ const result={status:'failed',source:'',attempts:0,historyCount:mvuAuxHistoryCountV028(replyRole(chat)),base:mvuFieldsV028(baseVariables),replyText:String(replyText),warnings:prepared.warnings,usage:[]};
  for(let attempt=0;attempt<2;attempt++){
   if(signal?.aborted){result.error='变量更新已停止，剧情已保留。';break;}
   result.attempts++;

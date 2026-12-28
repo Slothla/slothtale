@@ -234,7 +234,7 @@ function companionTurnWeatherState(chat){
 }
 async function refreshCompanionTurnWeather(chat,options={}){
  if(companionAssemblyEnabled(chat,'timeWeather')&&companionTurnTime(chat).showWeather)
-  await prepareCompanionWeather(chat,currentCharacter,options.signal||activeRequest?.signal,options);
+  await prepareCompanionWeather(chat,replyRole(chat),options.signal||activeRequest?.signal,options);
  else weatherForChat.delete(chat);
 }
 function companionDayVisible(item,archive,mode,today){
@@ -254,7 +254,7 @@ function companionSummaryParts(day,trim){
 function companionReference(chat) {
  const archive=companionMemoryArchive(chat);
  if (!archive) return '';
- const mode=referenceSettings(currentCharacter,chat).mode,today=companionDate(new Date());
+ const mode=referenceSettings(replyRole(chat),chat).mode,today=companionDate(new Date());
  const days=Object.values(archive.days).filter(r=>!r.needsKindRefresh&&companionDayVisible(r,archive,mode,today))
   .sort((a,b)=>b.date.localeCompare(a.date)).slice(0,3);
  if (!days.length) return '';
@@ -675,6 +675,7 @@ function appendCompanionDay(archive,record,characterId) {
 }
 
 async function editCompanionDay(id,date,text) {
+ checkReplyRole(id);
  return changeCompanionArchive(id,archive=>reviseCompanionDay(archive,date,text,iso()));
 }
 function reviseCompanionDay(archive,date,text,at){
@@ -1827,7 +1828,7 @@ function companionDayHash(day){
  });
 }
 function companionArchiveWork(c,includeToday=false) {
- if(c.mode&&c.mode!=='companion')return Promise.resolve();
+ if(activeReply||c.mode&&c.mode!=='companion')return Promise.resolve();
  if(companionArchiveJobs.has(c.id))return companionArchiveJobs.get(c.id);
  const zone=Intl.DateTimeFormat().resolvedOptions().timeZone;
  const today=companionDate(new Date(),zone);
@@ -1981,7 +1982,7 @@ async function renderCompanionArchive(parent,c) {
  const group=(label,level)=>{const section=wsEl(host,'section',null,'section'),heading=wsEl(section,'h3',label);if(level)heading.title=level;return section;};
  const legend=wsEl(host,'details');wsEl(legend,'summary','高级 · 记忆代号');
  wsEl(legend,'p','关系说明和关于你（L0）、月度记忆（L2）、专题（L3）、时间档案（L4）。这些代号表示不同用途，不需要按顺序填写。','help');
- const refresh=async fn=>{if(draft){RoleEditorsC6.assertView(draft,host);RoleEditorsC6.assertIndependent(draft,['relationship','userProfile','day']);}await changeCompanionArchive(c.id,fn);await wsRender();};
+ const refresh=async fn=>{checkReplyRole(c.id);if(draft){RoleEditorsC6.assertView(draft,host);RoleEditorsC6.assertIndependent(draft,['relationship','userProfile','day']);}await changeCompanionArchive(c.id,fn);await wsRender();};
  for(const [key,label,max] of companionNoteFields){
   const section=group(label,'L0'),note=archive[key];
   if(note?.at)wsEl(section,'p','最近更新于 '+(companionDate(note.at)||fmtWhen(note.at)),'help');
@@ -2071,6 +2072,9 @@ const GPT_TEXT = new Set(['text','multimodal_text','image_asset_pointer','file',
 const GPT_THINK = new Set(['thoughts','reasoning','reasoning_recap','chain_of_thought','summary']);
 const GPT_TOOL = new Set(['code','execution_output','tool_call','tool_result','tether_browsing_display','tether_quote','tether_tool']);
 const GPT_CONVERSATIONS = /^conversations(?:[-_][a-z0-9._-]+)?\.json$/i;
+function isDeepSeekExport(names){
+ return names.includes('manifest.json')&&names.some(n=>/^chat_sessions\/[^/]+\.json$/.test(n));
+}
 const GPT_REFERENCE = /^(?:(?:chatgpt[-_ ]?)?(?:user[-_ ]?)?custom[-_ ]?instructions?|user[-_ ]?system[-_ ]?messages?|(?:saved[-_ ]?|user[-_ ]?)memor(?:y|ies))(?:[-_]\d+)?\.(?:json|txt|md)$/i;
 const MIGRATION_PROMPT = '请分条列出你确实记得的、关于我以及我们这段关系的内容：我们怎么称呼对方、重要约定和边界、我的生活背景、重要的共同经历和日期。不确定的写明不确定，只写能够回忆或核对的事，别猜，也别编。';
 const exportSelection = {checked:new Set(),references:[],unread:[],notes:'',mode:'rp'};
@@ -2198,8 +2202,7 @@ async function scanExportFiles(files) {
    const zip=await Zip.open(file);
    const names=zip.names.filter(name=>!name.endsWith('/'));
    const chatFiles=names.filter(name=>GPT_CONVERSATIONS.test(name.split('/').at(-1)));
-   const isDS=zip.names.includes('manifest.json')&&zip.names.some(n=>/^chat_sessions\/[^/]+\.json$/.test(n));
-   if(!chatFiles.length && isDS) {
+   if(!chatFiles.length && isDeepSeekExport(zip.names)) {
     const bytes=names.filter(name=>/^chat_sessions\/[^/]+\.json$/.test(name)).reduce((n,name)=>n+zip.size(name),0);
     if(bytes>remaining)throw appError('对话正文超过 300 MB，请只选部分分片。');
     remaining-=bytes;
@@ -2317,10 +2320,16 @@ async function loadExportSelection(files) {
 }
 function showExportSessions() {
  const controls=$('icSessionControls'), list=$('icSessionList');
- controls.replaceChildren();list.replaceChildren();$('icSessionsHint').textContent='勾选的对话都会整理进这个角色的共同记忆，工作、讨论类的也一样，Ta 会记得你们一起做过的事。不想让 Ta 记得的，就别勾。';
- const modes=wsEl(wsEl(controls,'label','导入为','field'),'select');
+ controls.replaceChildren();list.replaceChildren();
+ const companionHint='勾选的对话都会整理进这个角色的共同记忆，工作、讨论类的也一样，Ta 会记得你们一起做过的事。不想让 Ta 记得的，就别勾。';
+ const modes=wsEl(wsEl(controls,'label','导入为','field import-purpose'),'select');
  modes.setAttribute('aria-label','导入为');
- modes.add(new Option('角色扮演','rp'));modes.add(new Option('人机陪伴','companion'));modes.value=exportSelection.mode;
+ modes.add(new Option('角色扮演（单选对话）','rp'));
+ modes.add(new Option('人机陪伴（多选对话）','companion'));
+ modes.add(new Option('AI助手（多选对话）','plain'));
+ modes.value=exportSelection.mode;
+ modes.setAttribute('aria-describedby','icSessionsHint');
+ const plainTarget=plainImportTarget(controls);
  const filter=wsEl(wsEl(controls,'label','按标题搜索','field'),'input');filter.type='search';
  const sorting=wsEl(wsEl(controls,'label','排序','field'),'select');
  sorting.setAttribute('aria-label','排序');
@@ -2344,18 +2353,24 @@ function showExportSessions() {
    if(!$('importChatDialog').open||importState.sessions!==sessions)return;
   }
   if(exportSelection.mode==='companion'){showCompanionPrepare(selected);return;}
+  if(exportSelection.mode==='plain')return importPlainChats(selected,plainTarget.value);
   prepareRPExport(selected[0]);
  };
  use.onclick=()=>runUI(next);
  const render=()=>{
   list.replaceChildren();list.classList.add('companion-session-list');
-  const companion=exportSelection.mode==='companion';
+  const plain=exportSelection.mode==='plain';
+  plainTarget.parentElement.hidden=!plain;
+  $('icSessionsHint').textContent=plain?'每段记录会成为可直接续聊的对话。导入时不调用模型。':
+   exportSelection.mode==='rp'?'请选择一段对话，导入后可以在角色扮演中接着聊。':companionHint;
+  selectionEstimate.hidden=plain;
+  const multiple=exportSelection.mode==='companion'||plain;
   const visible=sessions.filter(s=>s.title.toLowerCase().includes(filter.value.toLowerCase())&&matchesModel(s))
    .sort((a,b)=>sorting.value==='chars'?b.chars-a.chars:safe(b.lastAt).localeCompare(safe(a.lastAt)));
   displayCount.textContent='当前显示 '+visible.length+' 段对话';
   for(const session of visible) {
    const row=wsEl(list,'label',null,'ic-item');row.style.justifyContent='flex-start';
-   const input=wsEl(row,'input');input.type=companion?'checkbox':'radio';input.name='exportSessions';input.style.width='auto';input.style.flex='0 0 auto';input.style.marginTop='3px';input.checked=exportSelection.checked.has(session);input.disabled=!session.messages.length;
+   const input=wsEl(row,'input');input.type=multiple?'checkbox':'radio';input.name='exportSessions';input.style.width='auto';input.style.flex='0 0 auto';input.style.marginTop='3px';input.checked=exportSelection.checked.has(session);input.disabled=!session.messages.length;
    const body=wsEl(row,'span',session.title);body.style.flex='1';body.style.display='flex';body.style.flexDirection='column';
    const tags=[session.starred?'⭐':'',session.archived?'已归档':'',projects.get(session.project)].filter(Boolean);
    if(tags.length)wsEl(body,'small',tags.join(' · '));
@@ -2365,7 +2380,7 @@ function showExportSessions() {
    if(session.otherVersions)wsEl(body,'small','另有 '+session.otherVersions+' 个版本未导入');
    if(!session.messages.length)wsEl(body,'small','没有可导入正文');
    input.onchange=()=>{
-    if(!companion)exportSelection.checked.clear();
+    if(!multiple)exportSelection.checked.clear();
     if(input.checked)exportSelection.checked.add(session);else exportSelection.checked.delete(session);
     use.disabled=!selections().length;selectionEstimate.textContent=selections().length?formatExportEstimate(selections(),exportSelection.mode):'';imageChoice.update();
    };
@@ -2725,9 +2740,9 @@ async function foreignCompanionSegments(chat,archive,c,signal,context,scheduleSe
  if(foreignDirectoryCache.size>16)foreignDirectoryCache.delete(foreignDirectoryCache.keys().next().value);
  return result;
 }
-function foreignRank(items,latest,schedule=companionScheduleQuery(latest)){
+function foreignRank(items,latest,schedule=companionScheduleQuery(latest),chat=currentChat){
  if(!items.length)return [];
- const query=new Set(foreignSearchKeys(latest,[currentCharacter?.name,currentCharacter?.displayName,state.settings.userName,personaFor().name])),df=new Map();
+ const query=new Set(foreignSearchKeys(latest,[replyRole(chat)?.name,replyRole(chat)?.displayName,state.settings.userName,personaFor(chat).name])),df=new Map();
  const plain=latest.toLowerCase();
  for(const item of items)for(const k of item.entities||[])if(plain.includes(k))query.add(k);
  // Repeated copies of the same exchange (including forks) do not establish common usage.
@@ -2923,7 +2938,7 @@ function deadlineSignal(parent,ms) {
  return {signal:controller.signal,close:()=>{clearTimeout(timer);parent?.removeEventListener('abort',abort);}};
 }
 function selectedMemories(chat) {
- if(!chat.companion&&referenceSettings(currentCharacter).mode==='keyword'&&tavernWorldModeV025(currentCharacter,chat)!=='both')return null;
+ if(!chat.companion&&referenceSettings(replyRole(chat)).mode==='keyword'&&tavernWorldModeV025(replyRole(chat),chat)!=='both')return null;
  return librarianResults.get(chat)||(currentChat?.id===chat.id?librarianResults.get(currentChat):null);
 }
 function renderRPChapters(chat) {
@@ -2948,10 +2963,11 @@ function eligibleChapter(chat,rounds) {
  return messages.slice(0,messages.indexOf(completed[rounds-1])+1);
 }
 function buildRPChapters(id,manual=false) {
+ if(manual&&!idle())return;
  if(chapterJobs.has(id))return chapterJobs.get(id);
  const job=(async()=>{
   const chat=await db.getChat(id);
-  if(!chat||chat.companion||chat.archivedAt||chat.sourceTranscript||!keyFor())return;
+  if(!chat||chat.plain||chat.companion||chat.archivedAt||chat.sourceTranscript||!keyFor())return;
   const character=await db.getCharacter(chat.characterId);
   if(!character)return;
   const rounds=referenceSettings(character).chapterEvery;
@@ -2988,7 +3004,7 @@ async function scheduleRPChapters() {
   if(entry.companion||entry.sourceTranscript||entry.completedRounds<5)continue;
   if(loading||operationBusy)return;
   const role=await db.getCharacter(entry.characterId);
-  if(!role||entry.completedRounds<referenceSettings(role).chapterEvery)continue;
+  if(!role||role.mode==='plain'||entry.completedRounds<referenceSettings(role).chapterEvery)continue;
   await buildRPChapters(entry.id);
  }
 }

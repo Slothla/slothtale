@@ -43,6 +43,9 @@ class CacheModel(SyntheticModel):
     def __init__(self):super().__init__();self.requests=[];self.raw=[]
     async def route(self,route):
         if route.request.method=='OPTIONS':return await handle(route)
+        # 换模型时的检查会取模型列表；离线假接口不提供列表，按“无法确认”处理。
+        if route.request.method=='GET' and route.request.url.split('?')[0].rstrip('/').endswith('/models'):
+         await route.fulfill(status=404,headers={'access-control-allow-origin':'*'},content_type='application/json',body='{"error":{"message":"offline mock has no model list"}}');return
         packet=json.loads(route.request.post_data);self.requests.append(packet);self.raw.append(route.request.post_data_buffer)
         text='Lina 已记录这项合成观察。';usage={'prompt_tokens':180000,'completion_tokens':20,'total_tokens':180020,'prompt_tokens_details':{'cached_tokens':120000}}
         if packet.get('stream'):

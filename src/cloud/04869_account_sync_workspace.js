@@ -28,7 +28,7 @@ function mzUpdateStatus(){
   $('mzSiteBtn').textContent=mzMe.email+' · '+mzSyncStatus();
 }
 async function mzExportData(){
-  const result={version:'v0.34.2',email:mzMe.email,chats:[],cards:[],companion:[]};
+  const result={version:'v0.35.0',email:mzMe.email,chats:[],cards:[],companion:[]};
   for(const name of ['chats','cards','companion']){
     for(const item of (await syncAdapterV030().list(name)).rows){
       if(!item.deleted&&!item.withdrawn) result[name].push(await syncAdapterV030().get(name,item.id));
@@ -52,6 +52,7 @@ async function mzOpenPanel(first=false){
   $('mzUpload').hidden=!chats.length;
   $('mzUpload').disabled=!chats.some(c=>!mzChatCloud(c.id));
   $('mzUpload').onclick=()=>runUI(async()=>{
+   if(!idle())return;
     if(!chosen.size){showToast('请先勾选要上传的对话。');return}
     if(!await mzConsent())return;
     for(const id of chosen){const c=await db.getChat(id);if(c)await mzSetCloud(c)}

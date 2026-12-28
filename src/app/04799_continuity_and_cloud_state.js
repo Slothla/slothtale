@@ -28,8 +28,8 @@ function preparedCovers(chat,startId){
  return !!prepared&&ContextWindow.coverage({...chat,memory:{...chat.memory,throughId:prepared.throughId}},startId).covered;
 }
 function companionWindowConfig(chat) {
- return JSON.stringify([currentCharacter?.id,currentCharacter?.referenceSettings,ContextWindow.limits(memoryLimitSettings(chat)),
-  tavernWorldModeV025(currentCharacter,chat),dayDraftDate(),Intl.DateTimeFormat().resolvedOptions().timeZone]);
+ return JSON.stringify([replyRole(chat)?.id,replyRole(chat)?.referenceSettings,ContextWindow.limits(memoryLimitSettings(chat)),
+  tavernWorldModeV025(replyRole(chat),chat),dayDraftDate(),Intl.DateTimeFormat().resolvedOptions().timeZone]);
 }
 // OPEN can append usage and refresh its total while the window is being prepared.
 function companionWindowHistory(messages) {
@@ -47,7 +47,7 @@ async function commitCompanionWindow(chat,next,archive,valid,signal) {
    const stored=source.result;
    if(!valid()||signal?.aborted||!stored||stored.characterId!==chat.characterId||
     companionWindowHistory(stored.messages)!==companionWindowHistory(chat.messages)||
-    JSON.stringify(role.result?.referenceSettings)!==JSON.stringify(currentCharacter.referenceSettings)||
+    JSON.stringify(role.result?.referenceSettings)!==JSON.stringify(replyRole(chat).referenceSettings)||
     JSON.stringify(proof.result?.value??null)!==archive)return;
    if(next)stored.companionWindowState=next;else delete stored.companionWindowState;
    chats.put(stored);patched=true;
@@ -74,10 +74,10 @@ async function prepareCompanionWindow(chat,{preserve=false,preview=false,signal,
   const archive=await db.getMeta('companion:'+chat.characterId),snapshot=JSON.stringify(archive??null);
   const settings=archive?.settings?.assembly;
   const retrieve=!skipRetrieval&&!(companionAssemblySettingsSafe(settings)&&settings.off?.includes('librarian'))&&
-   tavernWorldModeV025(currentCharacter,chat)!=='tavern';
+   tavernWorldModeV025(replyRole(chat),chat)!=='tavern';
   let startId=null;
   if(retrieve&&rounds.length>limits.ceiling){
-   const covered=await companionWindowCovered(chat,archive,referenceSettings(currentCharacter));
+   const covered=await companionWindowCovered(chat,archive,referenceSettings(replyRole(chat)));
    if(!valid())return;
    const target=boundary?{...chat,companionWindowState:boundary}:chat;
    startId=ContextWindow.companionPlan(target,memoryLimitSettings(target),covered,preserve);
@@ -89,13 +89,13 @@ async function prepareCompanionWindow(chat,{preserve=false,preview=false,signal,
    const [stored,role]=await Promise.all([db.getChat(chat.id),db.getCharacter(chat.characterId)]);
    if(!stored||stored.characterId!==chat.characterId||companionChatKind(stored)!==kind||
     companionWindowMode(role)!=='bounded'||
-    referenceSettings(role||{}).dayDraft!==referenceSettings(currentCharacter).dayDraft)return;
+    referenceSettings(role||{}).dayDraft!==referenceSettings(replyRole(chat)).dayDraft)return;
    const prefix=c=>{const index=c.messages.findIndex(m=>m.id===startId);return index<0?null:companionWindowHistory(c.messages.slice(0,index));};
    if(prefix(stored)!==prefix(chat))return;
   }
   if(JSON.stringify((await db.getMeta('companion:'+chat.characterId))??null)!==snapshot||!valid())return;
   const next=startId?{chatId:chat.id,startId}:null;
-  if(!preview&&chat===currentChat&&(previous?.startId||null)!==startId){
+  if(!preview&&(chat===currentChat||replyFor(chat)?.chat===chat)&&(previous?.startId||null)!==startId){
    if(!await commitCompanionWindow(chat,next,snapshot,valid,signal)||!valid())return;
    if(next)chat.companionWindowState=next;else delete chat.companionWindowState;
   }
@@ -125,7 +125,7 @@ async function ensureContextWindow(chat,{preserve=false}={}){
  if(plan.needsSummary&&!canUsePrepared&&!ContextWindow.coverage(chat,plan.startId).covered){
   const message='回忆整理未完成，本轮保留原来的原文窗口，聊天照常继续。';
   chat.contextWindow={startId:plan.fallbackStartId,deferred:true,lastError:message};
-  await persistChat(chat);renderMemory();
+  await persistChat(chat);if(replyVisible(chat))renderMemory();
   if(running||!chat.memory.lastError)showToast(message);
   return ContextWindow.info(chat,memoryLimitSettings(chat));
  }
@@ -135,7 +135,7 @@ async function ensureContextWindow(chat,{preserve=false}={}){
   chat.contextWindow={startId:plan.startId};
   try{await persistChat(chat)}catch(error){chat.memory=beforeMemory;if(beforeWindow)chat.contextWindow=beforeWindow;else delete chat.contextWindow;throw error}
  }
- renderMemory();return ContextWindow.info(chat,memoryLimitSettings(chat));
+ if(replyVisible(chat))renderMemory();return ContextWindow.info(chat,memoryLimitSettings(chat));
 }
 function repairContextWindow(chat,affectedIndex){
  // Edits and deletions are reversible local operations; no network request is

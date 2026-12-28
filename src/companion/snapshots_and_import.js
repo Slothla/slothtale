@@ -8,6 +8,7 @@ async function renderCompanionCloudSnapshots(host,c){
   const row=wsEl(detail,'details');wsEl(row,'summary',(record.createdAt||'')+' · '+record.reason);
   wsEl(row,'pre',JSON.stringify(record.archive,null,2));
   wsButton(row,'恢复这份档案',async()=>{
+   if(!idle())return;
    if(!await siteConfirm('用这份恢复点替换当前记忆档案？当前档案也会先保留一份恢复点。','恢复记忆档案','恢复'))return;
    const current=await getCompanionArchive(c.id);await db.saveCompanionSnapshot(c.id,current,'手动恢复前');
    await changeCompanionArchive(c.id,target=>{for(const key of Object.keys(target))delete target[key];Object.assign(target,clone(record.archive));});

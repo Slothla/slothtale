@@ -202,7 +202,6 @@
     if(!seenIHDR||!seenIDAT||!seenIEND)throw new ContentError('PNG 文件不完整。');
     const chosen=candidates.ccv3.length?candidates.ccv3:candidates.chara;
     if(!chosen.length)throw new ContentError('图片中没有找到角色定义（chara / ccv3）。普通头像不能直接当角色卡。');
-    // Legacy V2 path retains identical validation, messages and output for ordinary tEXt V2 cards.
     let decoded=null;
     for(const block of chosen){
       const text=await pngTextV024(block);
@@ -320,7 +319,7 @@
     const format=zip?'CHARX':report.format+(png?'-PNG':'-JSON');
     return {entries,counts,v3Extras,format,large,total,count:local.length};
   }
-  async function saveAssetBytes(db,item,bytes){
+  async function prepareAssetBytes(item,bytes){
     const digest=await crypto.subtle.digest('SHA-256',bytes);
     const hash=Array.from(new Uint8Array(digest),n=>n.toString(16).padStart(2,'0')).join('');
     const mime=assetMime(bytes),size=bytes.length,step=4*1024*1024;
@@ -330,12 +329,12 @@
       crc=crc32(bytes,i,Math.min(i+step,size),crc);
     }
     const meta={hash,size,crc32:crc,mime:mime||'application/octet-stream'};
-    await db.putAssetBlob({...meta,bytes:bytes.buffer});
     Object.assign(item,meta,{status:mime?'stored':'unsupported'});
     if(mime)try{
       const bitmap=await createImageBitmap(new Blob([bytes],{type:mime}));
       item.width=bitmap.width;item.height=bitmap.height;bitmap.close();
     }catch{ /* dimensions are optional */ }
+    return {...meta,bytes:bytes.buffer};
   }
   async function prepareAssetsV3(db,cardV2,roleId,confirmLarge){
     const plan=pendingAssetsV3.get(cardV2);
@@ -356,7 +355,11 @@
           let bytes;
           try{bytes=await read();}catch{continue;}
           if(!bytes)continue;
-          try{await saveAssetBytes(db,item,bytes);}
+          try{
+            const metadata={};
+            await db.putAssetBlob(await prepareAssetBytes(metadata,bytes));
+            Object.assign(item,metadata);
+          }
           catch(error){
             if(error.name!=='QuotaExceededError')throw error;
             counts.quota++;
@@ -386,7 +389,8 @@
       if(!isPNG&&/\.png$/i.test(s(file.name)))throw new ContentError('文件后缀是 PNG，但内容不是 PNG。');
       result=isPNG?await pngCardV024(bytes):convertCardV024(readCardObjectV024(bytes));
       if(!isPNG)result.textBytes=bytes.length;
-      if(isPNG)avatar=result.report.format==='V3'?await avatarBitmapV024(result.png.image):'data:image/png;base64,'+btoa(latin(bytes.subarray(0,result.pngLength)));
+      else if(result.report.format==='V1')avatar='data:image/png;base64,'+btoa(latin(bytes.subarray(0,result.pngLength)));
+      else avatar=await avatarBitmapV024(result.png.image);
     }
     onTextSize?.(cardTextSize(result.textBytes,result.report.format==='V2'?null:result.assets));
     const {cardV2,report,assets,png}=result;
@@ -428,6 +432,6 @@
     }
     return {text:blocks.join('\n\n'),selectedIds,omittedIds,charCount};
   }
-  root.MizukiContent=Object.freeze({splitHidden,stripHidden,importCardFile,exportCardPNG,prepareAssetsV3,cardTextSize,assetGroup,assetMime,decodeBase64,crc32,checkAssetPath,matchLore,validateCard,ContentError});
+  root.MizukiContent=Object.freeze({splitHidden,stripHidden,importCardFile,exportCardPNG,prepareAssetsV3,prepareAssetBytes,assetLimits:Object.freeze(assetLimits),cardTextSize,assetGroup,assetMime,decodeBase64,crc32,checkAssetPath,matchLore,validateCard,ContentError});
 })(typeof window!=='undefined'?window:globalThis);
 

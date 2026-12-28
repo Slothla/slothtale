@@ -49,7 +49,7 @@
     reconcile(out);return Object.keys(out).length?out:null;
   }
   const kinds=['chat','tracker-user','tracker-character','world','summary','photo-prompt','image','web-helper','mvu-update',
-    'day-draft','librarian','archive','cross-chat','review','review-fix'];
+    'day-draft','librarian','archive','cross-chat','review','review-fix','expression'];
   function record(raw){
     const out=normalize(raw)||{};
     if(kinds.includes(raw?.kind))out.kind=raw.kind;
@@ -297,14 +297,18 @@
     anthropic:{name:'Claude 官方',baseUrl:'https://api.anthropic.com/v1',chat:'/messages',keyHeader:'x-api-key',
       headers:{'anthropic-version':'2023-06-01','anthropic-dangerous-direct-browser-access':'true'},
       keyUrl:'https://console.anthropic.com/settings/keys',creditUrl:'https://console.anthropic.com/settings/billing',
-      presets:[['claude-sonnet-5-5','Claude Sonnet 5.5'],['claude-sonnet-4-6','Claude Sonnet 4.6'],['claude-opus-5-5','Claude Opus 5.5'],['claude-haiku-5-5','Claude Haiku 5.5']],aux:3},
+      presets:[['claude-sonnet-5-5','Claude Sonnet 5.5',1000000],['claude-sonnet-4-6','Claude Sonnet 4.6',1000000],
+        ['claude-opus-5-5','Claude Opus 5.5',1000000],['claude-haiku-5-5','Claude Haiku 5.5',1000000]],aux:3},
     openai:{name:'OpenAI 官方',baseUrl:'https://api.openai.com/v1',
       keyUrl:'https://platform.openai.com/api-keys',creditUrl:'https://platform.openai.com/settings/organization/billing/overview',
-      presets:[['gpt-6.2-sol','GPT-6.2 Sol'],['gpt-5.6-sol','GPT-5.6 Sol'],['gpt-6.3-astra','GPT-6.3 Astra']],aux:0},
+      presets:[['gpt-6.2-sol','GPT-6.2 Sol',1050000,922000],['gpt-5.6-sol','GPT-5.6 Sol',1050000],
+        ['gpt-6.3-astra','GPT-6.3 Astra',1050000,922000]],aux:0},
     gemini:{name:'Gemini 官方 · Google AI Studio',baseUrl:'https://generativelanguage.googleapis.com/v1beta',
       chat:':generateContent',streamChat:':streamGenerateContent?alt=sse',keyHeader:'x-goog-api-key',
       keyUrl:'https://aistudio.google.com/apikey',creditUrl:'https://aistudio.google.com/billing',
-      presets:[['gemini-4-neon','Gemini 4 Neon'],['gemini-4-carbon','Gemini 4 Carbon'],['gemini-4-hydrogen','Gemini 4 Hydrogen'],['gemini-helium','Gemini Helium'],['gemini-3.8-flash','Gemini 3.8 Flash']],aux:3}
+      presets:[['gemini-4-neon','Gemini 4 Neon',1048576],['gemini-4-carbon','Gemini 4 Carbon',1048576],
+        ['gemini-4-hydrogen','Gemini 4 Hydrogen',1048576],['gemini-helium','Gemini Helium',1048576],
+        ['gemini-3.8-flash','Gemini 3.8 Flash',1048576]],aux:3}
   };
   const officialIds=Object.freeze(Object.keys(official));
   const levels={low:'low',medium:'medium',high:'high'};
@@ -349,9 +353,10 @@
     ...Object.fromEntries(officialIds.map(id=>{
       const {name,baseUrl,keyUrl,creditUrl,presets,aux}=official[id];
       return [id,Object.freeze({id,name,baseUrl,keyUrl,creditUrl,model:presets[0][0],auxModel:presets[aux][0],
-        presets:presets.map(([id,label])=>({id,label,note:name}))})];
+        presets:presets.map(([id,label,context_length,max_input_tokens])=>({id,label,note:name,context_length,max_input_tokens}))})];
     })),
-    deepseek: Object.freeze({id:'deepseek', name:'DeepSeek 官方', baseUrl:'https://api.deepseek.com', model:'deepseek-flash', keyUrl:'https://platform.deepseek.com/api_keys', creditUrl:'https://platform.deepseek.com/top_up'}),
+    deepseek: Object.freeze({id:'deepseek', name:'DeepSeek 官方', baseUrl:'https://api.deepseek.com', model:'deepseek-flash', keyUrl:'https://platform.deepseek.com/api_keys', creditUrl:'https://platform.deepseek.com/top_up',
+      presets:[{id:'deepseek-flash',context_length:1048576},{id:'deepseek-v4-pro',context_length:1048576}]}),
     openrouter: Object.freeze({id:'openrouter', name:'OpenRouter', baseUrl:'https://openrouter.ai/api/v1', model:'deepseek/deepseek-v4.1-flash-1214', keyUrl:'https://openrouter.ai/keys', creditUrl:'https://openrouter.ai/settings/credits'}),
     custom: Object.freeze({id:'custom', name:'自定义接口', baseUrl:'', model:'', keyUrl:'', creditUrl:''})
   });
@@ -452,20 +457,26 @@
   function readCache(key){
     try{return JSON.parse(root.localStorage?.getItem(key)??null)}catch{return null}
   }
-  function routerModelRow(model){
-    const list=readCache(modelListCacheKey(modelsEndpoint(profiles.openrouter)));
+  function modelContextLength(profile){
+    const base=profiles[profile.id];
+    const listed=base?.baseUrl&&modelListRow(profile.model,base);
+    const preset=base?.presets?.find(row=>row.id===profile.model);
+    return listed?.context_length||profile.context_length||preset?.context_length||base?.context_length;
+  }
+  function modelListRow(model,profile=profiles.openrouter){
+    const list=readCache(modelListCacheKey(modelsEndpoint(profile)));
     const age=Date.now()-list?.at;
     if(age>=0&&age<modelListTTL&&Array.isArray(list.rows)){
       return list.rows.find(row=>row?.id===model);
     }
   }
   function routerSampling(model){
-    const fields=routerModelRow(model)?.supported_parameters;
+    const fields=modelListRow(model)?.supported_parameters;
     if(Array.isArray(fields))return samplingFields.filter(([,field])=>fields.includes(field)).map(([key])=>key);
   }
   function routerReasoning(model){
     const known=vettedOpenRouterModels.get(model);
-    return {supported:routerModelRow(model)?.supportsReasoning,usesDefault:!!known?.defaultEffort,binary:!!known?.binary};
+    return {supported:modelListRow(model)?.supportsReasoning,usesDefault:!!known?.defaultEffort,binary:!!known?.binary};
   }
   function clearModelCache(){
     const storage=root.localStorage;
@@ -556,7 +567,7 @@
         if(parts.some(part=>part.text===undefined))throw new ApiError(400,'系统提示不支持图片附件。','','attachment_format');
         system.push(...parts);
       }else if(m.role==='assistant'){
-        if(!turns.length)append('user',[text('[Begin the roleplay.]')]);
+        if(!turns.length)append('user',[text(o.plain?'[对话开始]':'[Begin the roleplay.]')]);
         append(gemini?'model':'assistant',parts);
       }else append('user',parts);
     }
@@ -915,7 +926,9 @@
     if(officialIds.includes(provider)&&model.includes(key))
       throw new ApiError(0,'请从模型 ID 中移除 Key。','','configuration');
     const metadata={provider,model:label(model)||'[已隐藏]'};
-    if(config.samplingWarning){
+    // Workshop shows an explicit per-step request count before the user pays.
+    const singleAttempt=o.kind==='expression'||o.kind==='workshop';
+    if(!singleAttempt&&config.samplingWarning){
       const notice=JSON.stringify([provider,model,config.samplingWarning]);
       if(!samplingNotices.has(notice)){samplingNotices.add(notice);root.samplingNotice?.(config.samplingWarning);}
     }
@@ -944,12 +957,12 @@
           init=withMetadata;
           routerMetadataStatusV030.set(metadataOrigin,'available');
         } catch(error) {
-          if(routerMetadataStatusV030.has(metadataOrigin)||!(error instanceof TypeError)||error.name==='AbortError'||o.signal?.aborted)throw error;
+          if(singleAttempt||routerMetadataStatusV030.has(metadataOrigin)||!(error instanceof TypeError)||error.name==='AbortError'||o.signal?.aborted)throw error;
           response=await fetch(config.url,init);
           if(!routerMetadataStatusV030.has(metadataOrigin))routerMetadataStatusV030.set(metadataOrigin,'disabled');
         }
       }else response=await fetch(config.url,init);
-      if(!config.deepSeekWeb&&[400,422].includes(response.status)){
+      if(!singleAttempt&&!config.deepSeekWeb&&[400,422].includes(response.status)){
         errorData=await responseError(response,o.signal);
         const parameters=provider==='gemini'?config.payload.generationConfig:config.payload;
         rejection=samplingRejection(errorData,parameters,provider==='gemini');
@@ -1156,6 +1169,6 @@
   }
   const modelsEndpoint=profile=>officialIds.includes(profile.id)?profiles[profile.id].baseUrl+'/models':endpoint(profile).replace(/\/chat\/completions$/i,'/models');
   root.MizukiAPI=Object.freeze({profiles,officialIds,officialReasoningFor,isHelium,authHeaders,geminiReferrer,openaiCors,modelsEndpoint,canToggleReasoning,buildRequest:prepareRequest,request,captureReview,humanize,ApiError,redact,APP_MAX_TOKENS,
-    generationFields,generationParams,modelListCacheKey,modelListTTL,clearModelCache,routerReasoning,defaultThinkingHead});
+    generationFields,generationParams,modelListCacheKey,modelListTTL,modelContextLength,clearModelCache,routerReasoning,defaultThinkingHead});
 })(typeof window!=='undefined'?window:globalThis);
 

@@ -5,8 +5,8 @@ const tavernAssemblyV025=new WeakMap(),tavernWorldTurnsV025=new WeakMap(),tavern
 let tavernCommandBusyV025=false,tavernSendLiteralV025=false,tavernRequestModelV025='';
 const tavernHasV025=(module)=>TAVERN_FEATURES_V025[module]===true;
 function tavernPrefsV025(c=currentCharacter){return c?.tavern&&typeof c.tavern==='object'?c.tavern:{};}
-function tavernMacroAllowedV025(chat=currentChat,c=currentCharacter){return tavernHasV025('A')&&(chat?.companion||c?.mode==='companion'?tavernPrefsV025(c).companionMacros===true:tavernPrefsV025(c).macros!==false);}
-function tavernRegexAllowedV025(chat=currentChat,c=currentCharacter){return tavernHasV025('B')&&(chat?.companion||c?.mode==='companion'?tavernPrefsV025(c).companionRegex===true:tavernPrefsV025(c).regex!==false);}
+function tavernMacroAllowedV025(chat=currentChat,c=replyRole(chat)){return tavernHasV025('A')&&(chat?.companion||c?.mode==='companion'?tavernPrefsV025(c).companionMacros===true:tavernPrefsV025(c).macros!==false);}
+function tavernRegexAllowedV025(chat=currentChat,c=replyRole(chat)){return tavernHasV025('B')&&(chat?.companion||c?.mode==='companion'?tavernPrefsV025(c).companionRegex===true:tavernPrefsV025(c).regex!==false);}
 function tavernScriptsV025(c=currentCharacter){return {globalScripts:Array.isArray(state.settings.tavernRegex)?state.settings.tavernRegex:[],characterScripts:Array.isArray(c?.cardV2?.data?.extensions?.regex_scripts)?c.cardV2.data.extensions.regex_scripts:[]};}
 function tavernWorldModeV025(c=currentCharacter,chat=currentChat){
  if(!tavernHasV025('D')||chat?.companion||c?.mode==='companion')return 'librarian';
@@ -14,7 +14,7 @@ function tavernWorldModeV025(c=currentCharacter,chat=currentChat){
  return (TavernWorldbookV025.hasAdvancedRules(c?.cardV2?.data?.character_book)||TavernWorldbookV025.hasAdvancedRules({entries:(c?.lore||[]).filter(e=>e.worldBook).map(e=>e.tavernRaw||e)}))?'tavern':'librarian';
 }
 function tavernDepthV025(c=currentCharacter){const d=c?.cardV2?.data?.extensions?.depth_prompt;return d&&typeof d==='object'?d:null;}
-function tavernMacroContextV025(chat=currentChat,c=currentCharacter){
+function tavernMacroContextV025(chat=currentChat,c=replyRole(chat)){
  const persona=personaFor(chat);
  // Preserve untouched legacy snapshots. After an explicit persona change, refresh
  // just these two fields without replaying archived messages or random macros.
@@ -30,7 +30,7 @@ function tavernHasCardMacrosV025(c=currentCharacter){
  const d=c?.cardV2?.data||{};return [d.description,d.personality,d.scenario,d.system_prompt,d.post_history_instructions,d.mes_example,c?.supplement,state.settings.preHistoryPrompt,state.settings.postHistoryPrompt,
   ...Object.values(c?.od?.fields||{}),...(c?.lore||[]).map(e=>e.content)].some(t=>TavernMacrosV025.hasExtendedMacros(safe(t)));
 }
-function tavernActiveV025(chat=currentChat,c=currentCharacter){
+function tavernActiveV025(chat=currentChat,c=replyRole(chat)){
  if(!chat||!c)return false;
  return !!(tavernMacroAllowedV025(chat,c)&&(chat.tavernUsed||tavernHasCardMacrosV025(c))||
   tavernRegexAllowedV025(chat,c)&&TavernRegexV025.hasScripts(tavernScriptsV025(c))||
@@ -43,24 +43,24 @@ function tavernDiagnosticsV025(chat,items=[]){
  const seen=new Set();chat.tavernDiagnostics=rows.filter(x=>{const key=JSON.stringify(x);if(seen.has(key))return false;seen.add(key);return true;}).slice(-80);
 }
 function tavernExpandV025(text,chat,sourceKey,mode='prefix',currentState=[],options={}){
- if(!tavernMacroAllowedV025(chat)&&!options.force)return macroText(safe(text),chat,currentCharacter);
- const r=TavernMacrosV025.expand(safe(text),mvuMacroContextV026(tavernMacroContextV025(chat),options.mvuMessageId),{mode,sourceKey,dynamicPolicy:tavernPrefsV025().dynamicPolicy==='freeze'?'freeze':'tail',allowSideEffects:false,...options});
+ if(!tavernMacroAllowedV025(chat)&&!options.force)return macroText(safe(text),chat,replyRole(chat));
+ const r=TavernMacrosV025.expand(safe(text),mvuMacroContextV026(tavernMacroContextV025(chat),options.mvuMessageId),{mode,sourceKey,dynamicPolicy:tavernPrefsV025(replyRole(chat)).dynamicPolicy==='freeze'?'freeze':'tail',allowSideEffects:false,...options});
  tavernDiagnosticsV025(chat,r.warnings);currentState.push(...r.currentState);return r.text;
 }
 function tavernRegexContextV025(chat,m,mode,depth,isEdit=false){
- return {...tavernScriptsV025(),mode,placement:m.role==='user'?1:2,depth,isEdit,messageId:m.id,
+ return {...tavernScriptsV025(replyRole(chat)),mode,placement:m.role==='user'?1:2,depth,isEdit,messageId:m.id,
   expandMacros:(text,meta)=>tavernExpandV025(text,chat,'regex:'+m.id+':'+(meta.script?.id||meta.script?.scriptName||'')+':'+meta.kind,'prefix',[],{dynamicPolicy:'freeze',mvuMessageId:m.id})};
 }
 async function tavernArchiveMessageV025(chat,m,{isEdit=false,force=false,continuing=null}={}){
  if(!chat||!m||m.auto||m.kind==='auto')return;
- mvuInitChatV026(chat,currentCharacter,{greeting:m.kind==='greeting'?m.content:''});
- const macros=tavernMacroAllowedV025(chat),regex=tavernRegexAllowedV025(chat)&&TavernRegexV025.hasScripts(tavernScriptsV025());
+ mvuInitChatV026(chat,replyRole(chat),{greeting:m.kind==='greeting'?m.content:''});
+ const macros=tavernMacroAllowedV025(chat),regex=tavernRegexAllowedV025(chat)&&TavernRegexV025.hasScripts(tavernScriptsV025(replyRole(chat)));
  const body=actionMessageBody(chat,m);
  const extended=macros&&TavernMacrosV025.hasExtendedMacros(body);
  if(!force&&!extended&&!regex&&!tavernActiveV025(chat)&&!chat.tavernVariables)return;
  if(continuing&&m.content.startsWith(continuing.content)){
   const suffix={id:m.id+':continue:'+uid(),role:m.role,content:m.content.slice(continuing.content.length),reasoning:(m.reasoning||'').startsWith(continuing.reasoning||'')?(m.reasoning||'').slice((continuing.reasoning||'').length):m.reasoning||'',createdAt:iso()};
-  if(mvuEnabledV026(currentCharacter,chat))suffix.mvuCarryV026=mvuCarryV026(continuing);
+  if(mvuEnabledV026(replyRole(chat),chat))suffix.mvuCarryV026=mvuCarryV026(continuing);
   await tavernArchiveMessageV025(chat,suffix,{force});m.content=continuing.content+suffix.content;m.reasoning=(continuing.reasoning||'')+(suffix.reasoning||'');mvuContinueV026(m,continuing,suffix);
   m.tavernArchived={content:m.content,reasoning:m.reasoning||'',source:(continuing.tavernArchived?.source||continuing.content)+(suffix.tavernArchived?.source||suffix.content)};TavernMacrosV025.captureVariables(chat,m);return;
  }
@@ -105,15 +105,16 @@ function tavernWorldEntriesV025(c=currentCharacter){
  return c?.cardV2?.data?.character_book?.entries||[];
 }
 function tavernWorldTurnV025(chat){
- if(tavernWorldModeV025(currentCharacter,chat)==='librarian')return null;
+ const role=replyRole(chat);
+ if(tavernWorldModeV025(role,chat)==='librarian')return null;
  const user=chat.messages.findLast(m=>m.role==='user'),userIndex=user?chat.messages.indexOf(user):chat.messages.length;
  const prior=chat.messages.slice(0,userIndex).findLast(m=>m.tavernWorldSnapshot)?.tavernWorldSnapshot||{};
- const signature=JSON.stringify([user?.id,user?.tavernReroll||0,user?.content,chat.messages.length,tavernWorldEntriesV025(),tavernPrefsV025().depthLimits,tavernWorldBudgetV027(),referenceSettings(currentCharacter).budget,chat.tavernVariables,state.settings.tavernGlobalVariables,tavernRequestModelV025||profile().model]);
+ const signature=JSON.stringify([user?.id,user?.tavernReroll||0,user?.content,chat.messages.length,tavernWorldEntriesV025(role,chat),tavernPrefsV025(role).depthLimits,tavernWorldBudgetV027(role),referenceSettings(role).budget,chat.tavernVariables,state.settings.tavernGlobalVariables,tavernRequestModelV025||profile().model]);
  const cached=tavernWorldTurnsV025.get(chat);if(cached?.signature===signature)return cached.result;
- const result=TavernWorldbookV025.evaluate({entries:tavernWorldEntriesV025(),book:currentCharacter.cardV2?.data?.character_book,messages:actionHistory(chat,chat.messages),
+ const result=TavernWorldbookV025.evaluate({entries:tavernWorldEntriesV025(role,chat),book:role.cardV2?.data?.character_book,messages:actionHistory(chat,chat.messages),
   chatId:chat.id,turnId:user?.id||chat.id+':greeting',rerollCount:user?.tavernReroll||0,previousState:mvuWorldPreviousV028(prior,chat),
-  splitConstantBudget:tavernWorldModeV025(currentCharacter,chat)==='both',constantMaxChars:tavernWorldBudgetV027(),reportConstantBudget:tavernWorldModeV025(currentCharacter,chat)==='tavern',
-  maxEntries:tavernWorldModeV025(currentCharacter,chat)==='tavern'?1000:6,maxChars:tavernWorldModeV025(currentCharacter,chat)==='tavern'?tavernWorldBudgetV027():referenceSettings(currentCharacter).budget,depthLimits:tavernPrefsV025().depthLimits||{},charName:currentCharacter.name,userName:personaFor(chat).name,
+  splitConstantBudget:tavernWorldModeV025(role,chat)==='both',constantMaxChars:tavernWorldBudgetV027(role),reportConstantBudget:tavernWorldModeV025(role,chat)==='tavern',
+  maxEntries:tavernWorldModeV025(role,chat)==='tavern'?1000:6,maxChars:tavernWorldModeV025(role,chat)==='tavern'?tavernWorldBudgetV027(role):referenceSettings(role).budget,depthLimits:tavernPrefsV025(role).depthLimits||{},charName:role.name,userName:personaFor(chat).name,
   expandKey:(text,e)=>tavernExpandV025(text,chat,'world-key:'+e.id,'tail'),
   scanContent:(text,e)=>tavernBookContentV025(text,e,chat,'tail',[]),
   measureContent:(text,e)=>tavernBookContentV025(text,e,chat,e.constant||e.position===4&&e.depth>0?'prefix':'tail',[]),
@@ -126,9 +127,9 @@ function tavernHistoryReader(chat,tail){
 }
 function tavernHistoryV025(chat,tail){
  const rawOf=tavernHistoryReader(chat,tail);
- const epoch=companionWindowStart(chat)||tail[0]?.id||'initial',regex=tavernRegexAllowedV025(chat)&&TavernRegexV025.hasScripts(tavernScriptsV025());
+ const epoch=companionWindowStart(chat)||tail[0]?.id||'initial',regex=tavernRegexAllowedV025(chat)&&TavernRegexV025.hasScripts(tavernScriptsV025(replyRole(chat)));
  if(!regex)return tail.map(m=>({role:m.role,content:attachmentContent(m,rawOf(m),attachmentVision()!==false),id:m.id}));
- const depths=TavernRegexV025.depthSnapshot(chat,tail,epoch),signature=JSON.stringify(tavernScriptsV025());
+ const depths=TavernRegexV025.depthSnapshot(chat,tail,epoch),signature=JSON.stringify(tavernScriptsV025(replyRole(chat)));
  if(chat.tavernPromptCache?.epoch!==epoch||chat.tavernPromptCache?.signature!==signature)chat.tavernPromptCache={epoch,signature,rows:{}};
  const rows=chat.tavernPromptCache.rows;
  return tail.map(m=>{
@@ -142,7 +143,7 @@ function tavernHistoryV025(chat,tail){
 function tavernBookContentV025(source,entry,chat,mode,currentState){
  let text=tavernExpandV025(source,chat,'world:'+entry.id,mode,currentState);
  if(tavernRegexAllowedV025(chat)){
-  const r=TavernRegexV025.apply(text,{...tavernScriptsV025(),mode:'worldbook',placement:5,messageId:'world:'+entry.id,
+  const r=TavernRegexV025.apply(text,{...tavernScriptsV025(replyRole(chat)),mode:'worldbook',placement:5,messageId:'world:'+entry.id,
    expandMacros:(s,meta)=>tavernExpandV025(s,chat,'world-regex:'+entry.id+':'+(meta.script?.id||''),mode,currentState)});text=r.text;tavernDiagnosticsV025(chat,r.diagnostics);
  }
  return text;
@@ -159,7 +160,7 @@ librarianPack=function(items,budget,chat){
  if(!chat||chat.companion||!tavernActiveV025(chat))return tavernLegacyLibrarianPackV025(items,budget,chat);
  const processed=items.map(item=>{
   if(!item.id?.startsWith('lore:'))return item;
-  const id=item.id.slice(5),entry=(currentCharacter.lore||[]).find((e,i)=>String(e.id??i)===id);
+  const id=item.id.slice(5),entry=(replyRole(chat).lore||[]).find((e,i)=>String(e.id??i)===id);
   if(!entry)return item;
   const prepared=tavernLoreEntryV025({...entry,title:item.title,content:item.text},chat,id);
   return {...item,title:prepared.title,text:prepared.content};
@@ -169,7 +170,7 @@ librarianPack=function(items,budget,chat){
  return {...packed,tavernProcessed:true};
 };
 function tavernAssembleRPV025(chat,options={}){
- const c=mvuRequestCharacterV028(currentCharacter,chat),d=c.cardV2.data,s=state.settings,t=trackerOn(c)?ensureTracker(chat,c):null;
+ const c=mvuRequestCharacterV028(replyRole(chat),chat),d=c.cardV2.data,s=state.settings,t=trackerOn(c)?ensureTracker(chat,c):null;
  const messages=[],blocks=[],currentState=[];
  const push=(id,text,layer='D',stability='每轮变化',role='system')=>{if(text!==''&&text!=null){blocks.push({id,text,layer,stability,role,index:messages.length});messages.push({role,content:text});}};
  const expand=(text,key,mode='prefix')=>{
@@ -252,16 +253,16 @@ promptMessages=function(chat,options={}){
  const result=tavernAssembleRPV025(chat,options);tavernAssemblyV025.set(chat,result);return result.messages;
 };
 async function tavernBeforeRequestV025(chat,options){
- if(!tavernActiveV025(chat)||options.preview||chat!==currentChat)return;
+ if(!tavernActiveV025(chat)||options.preview||chat!==currentChat&&replyFor(chat)?.chat!==chat)return;
  await persistChat(chat);
 }
 async function tavernBeforeLibrarianV025(chat,parent,beginUsage){
- const mode=tavernWorldModeV025(currentCharacter,chat);if(mode==='librarian')return false;
+ const mode=tavernWorldModeV025(replyRole(chat),chat);if(mode==='librarian')return false;
  librarianResults.delete(chat);const world=tavernWorldTurnV025(chat);if(mode==='tavern')return true;
- const prefs=referenceSettings(currentCharacter),remaining=Math.max(0,6-world.selected.filter(entry=>!entry.constant).length),budget=Math.max(0,prefs.budget-world.triggerChars);
+ const prefs=referenceSettings(replyRole(chat)),remaining=Math.max(0,6-world.selected.filter(entry=>!entry.constant).length),budget=Math.max(0,prefs.budget-world.triggerChars);
  if(!remaining||!budget)return true;
  const selectedIds=new Set(world.selected.map(e=>e.id));
- const items=catalogFor(chat,null,currentCharacter).filter(e=>!selectedIds.has(e.id.replace(/^lore:/,'')));
+ const items=catalogFor(chat,null,replyRole(chat)).filter(e=>!selectedIds.has(e.id.replace(/^lore:/,'')));
  if(!items.length)return true;
  const full=librarianPack(items.slice(0,remaining),budget,chat);if(items.length<=remaining&&full.selected.length===items.length){librarianResults.set(chat,full);return true;}
  const deadline=deadlineSignal(parent,prefs.timeout*1000);let ids=[];
@@ -349,9 +350,10 @@ async function tavernVariableCheckpointV025(chat=currentChat){
 async function tavernExecuteCommandsV025(text,{returnPipe=false}={}){
  const parsed=TavernQuickRepliesV025.parse(text);if(!parsed.isCommand)return false;
  if(parsed.error)throw appError(parsed.error);
- let pipe='';
+ const owner=currentChat;let pipe='';
  for(const [index,command] of parsed.commands.entries()){
-  const ctx=tavernMacroContextV025(),raw=command.arg||pipe;
+  if(currentChat!==owner||homeVisible)break;
+  const ctx=tavernMacroContextV025(owner),raw=command.arg||pipe;
   if(command.name==='send'){
    const text=raw.replace(/\{\{pipe\}\}/gi,()=>pipe);$('messageBox').value=text;tavernComposerMacroV025.add(currentChat);tavernSendLiteralV025=true;
    try{await send();}finally{tavernSendLiteralV025=false;}pipe=text;continue;
@@ -360,7 +362,7 @@ async function tavernExecuteCommandsV025(text,{returnPipe=false}={}){
   tavernDiagnosticsV025(currentChat,expanded.warnings);const arg=expanded.text;
   if(expanded.text!==raw||TavernMacrosV025.inspect(raw).sideEffects.length)await tavernVariableCheckpointV025();
   switch(command.name){
-   case 'continue': if(currentChat.messages.at(-1)?.role==='assistant')await generate('continue');else{const old=$('messageBox').value;$('messageBox').value='';tavernSendLiteralV025=true;try{await send();}finally{tavernSendLiteralV025=false;if(!$('messageBox').value)$('messageBox').value=old;}}break;
+   case 'continue': if(currentChat.messages.at(-1)?.role==='assistant')await generate('continue');else{const old=$('messageBox').value;$('messageBox').value='';tavernSendLiteralV025=true;try{await send();}finally{tavernSendLiteralV025=false;if(currentChat===owner&&!$('messageBox').value)$('messageBox').value=old;}}break;
    case 'reroll':case 'regen':await reroll();break;
    case 'photo':openPhotoDialog(currentChat.messages.findLast(m=>m.role==='assistant'));break;
    case 'roll':{const r=TavernMacrosV025.rollDice(arg||'1d20');pipe=String(r.total);showToast(r.expression+' = '+r.rolls.join(' + ')+(r.modifier?(r.modifier>0?' + ':' − ')+Math.abs(r.modifier):'')+' = '+r.total);break;}
@@ -370,7 +372,7 @@ async function tavernExecuteCommandsV025(text,{returnPipe=false}={}){
    case 'echo':pipe=arg;showToast(arg);break;
   }
  }
- await tavernVariableCheckpointV025();return returnPipe?{ok:true,pipe}:true;
+ await tavernVariableCheckpointV025(owner);return returnPipe?{ok:true,pipe}:true;
 }
 async function tavernMaybeCommandV025(){
  if(!tavernHasV025('E')||tavernSendLiteralV025)return false;

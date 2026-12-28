@@ -15,6 +15,9 @@
   option.value=value;option.textContent=label;option.hidden=true;
   $('reasoning').append(option);
  }
+ for(const preset of API.profiles.deepseek.presets){
+  MODEL_PRESETS.deepseek.find(m=>m.id===preset.id).context_length=preset.context_length;
+ }
  const official=MODEL_PRESETS.deepseek.find(m=>m.id==='deepseek-flash');
  official.label='DeepSeek Flash（官方当前版本）';
  official.note='别名会自动指向官方最新 Flash。便宜、快，推荐。';
@@ -29,41 +32,168 @@ function autoAuxProfile(p){
  if(keyFor(API.profiles.deepseek))return {...state.settings.profiles.deepseek,model:AUX_DEFAULT.deepseek};
  return {...p,model:AUX_DEFAULT[p.id]};
 }
+// 缺省沿用旧设置。旧追踪器只填了 ID 时，服务商是对话服务商。
+stringFields.push('auxProvider','trackerProvider');
+function auxProviderProfile(){
+ return state.settings.profiles[state.settings.auxProvider]||profile();
+}
+function auxModelDefault(p){return AUX_DEFAULT[p.id]||p.model}
+function trackerMode(s){
+ return s.trackerProvider||(safe(s.trackerModel).trim()?'chat':'aux');
+}
 const currentProviderAux=auxProfile;
 auxProfile=function(){
- const p=profile();
- if(!API.officialIds.includes(p.id)||safe(state.settings.auxModel).trim())return currentProviderAux();
- const aux=autoAuxProfile(p);
- if(aux.id!==p.id)separateAuxProfiles.add(aux);
+ const s=state.settings,p=auxProviderProfile(),model=safe(s.auxModel).trim();
+ if(!s.auxProvider&&(model||!API.officialIds.includes(p.id)))return currentProviderAux();
+ const aux=s.auxProvider?{...p,model:model||auxModelDefault(p)}:autoAuxProfile(p);
+ if(aux.id!==profile().id)separateAuxProfiles.add(aux);
  return aux;
 };
 function trackerProfile(){
- const model=safe(state.settings.trackerModel).trim();
- return model?{...profile(),model}:auxProfile();
+ const s=state.settings,model=safe(s.trackerModel).trim(),p=trackerBaseProfile();
+ return model?{...p,model}:p;
+}
+function modelRoutes(){
+ const s=state.settings,tracker=trackerProfile(),world=s.profiles[s.worldProvider];
+ return {aux:auxProfile(),tracker,world:world?{...world,model:safe(s.worldModel).trim()||world.model}:tracker};
+}
+function trackerFailure(error,p){
+ const message=API.redact(safe(error.message)||'状态请求失败',keyFor(p));
+ const reason=error.code==='missing_key'?'没有填 Key':
+  error.status===404?'HTTP 404，找不到模型或接口':
+  [401,403].includes(error.status)?'Key 无效或无权使用该模型':
+  /model[_ -]?(not[_ -]?found|unavailable)|invalid[_ -]?model|model.*(does not exist|not supported)|模型.*(不存在|不可用|不支持)/i.test([error.code,message,error.detail].join(' '))?'模型不存在或不可用':'';
+ return reason?providerName(p.id)+' · '+p.model+'：'+reason+'。去设置改追踪器模型。':message;
+}
+
+function renderRouteProviders(){
+ const s=state.settings;
+ for(const [id,value,choices] of [
+  ['auxProvider',s.auxProvider||'',[['','自动']]],
+  ['trackerProvider',trackerMode(s),[['aux','跟随辅助模型'],['chat','跟随对话模型']]]
+ ]){
+  const sel=$(id);
+  sel.replaceChildren();
+  for(const [key,name] of choices)wsEl(sel,'option',name).value=key;
+  for(const p of Object.values(s.profiles)){
+   if(!keyFor(p)&&value!==p.id)continue;
+   const option=wsEl(sel,'option',providerName(p.id));
+   option.value=p.id;
+   option.disabled=!keyFor(p);
+  }
+  sel.value=value;
+ }
+}
+const renderRouteSettings=renderSettings;
+renderSettings=function(){
+ renderRouteProviders();
+ renderRouteSettings();
+ // 冻结片段会把缺省值写回控件。
+ $('auxProvider').value=state.settings.auxProvider||'';
+ $('trackerProvider').value=trackerMode(state.settings);
+};
+const routeLists=new Map(),routeWarnings=new Set();
+function routeIssue(p,rows){
+ const name=providerName(p.id);
+ if(!keyFor(p))return name+' 没有填 Key';
+ if(!rows)return null;
+ return rows.some(row=>row.id===p.model)?'':name+' 里没有这个模型';
+}
+// 「实际会使用」跟着正在输入的值即时变化（和以前一样），检查和请求仍以已保存的设置为准。
+function liveRoutes(){
+ const saved=state.settings,v=id=>$(id)?.value;
+ state.settings={...saved};
+ for(const id of ['auxProvider','auxModel','trackerProvider','trackerModel','worldProvider','worldModel'])if(v(id)!==undefined)state.settings[id]=v(id);
+ try{return modelRoutes()}finally{state.settings=saved}
+}
+function renderRoutes(){
+ const routes=liveRoutes();
+ for(const [role,p] of Object.entries(routes)){
+  const entry=routeLists.get(secretId(p));
+  const issue=routeIssue(p,entry?.rows);
+  // 取不到模型列表时不显示任何提示，只在确实有问题时标出。
+  const suffix=issue?' ⚠ '+issue:'';
+  // 保留原来的费用提醒：辅助模型和聊天模型是同一个时，辅助请求按聊天模型计费。
+  const same=role==='aux'&&p.id===profile().id&&p.model&&p.model===profile().model?'（和聊天模型相同，费用按聊天模型算）':'';
+  $(role+'Effective').textContent='实际会使用：'+providerName(p.id)+' · '+(p.model||'（未设置）')+same+suffix;
+ }
+ const list=$('trackerPresets');
+ if(list.dataset.provider!==routes.tracker.id){
+  list.dataset.provider=routes.tracker.id;
+  list.replaceChildren();
+  for(const m of MODEL_PRESETS[routes.tracker.id]||[])wsEl(list,'option',m.label).value=m.id;
+ }
+ $('trackerModel').placeholder='留空使用 '+trackerBaseProfile().model;
+}
+function trackerBaseProfile(){
+ const mode=trackerMode(state.settings);
+ return mode==='aux'?auxProfile():{...(state.settings.profiles[mode]||profile())};
 }
 const renderProviderWorld=renderWorldModel;
-renderWorldModel=function(){
- renderProviderWorld();
- const p=profile(),follow=$('worldProvider').value==='follow';
- const world=follow?p:state.settings.profiles[$('worldProvider').value];
- if(!API.officialIds.includes(world?.id))return;
- const tracker=$('trackerModel').value.trim(),aux=$('auxModel').value.trim();
- const effective=follow?(tracker||aux?{...p,model:tracker||aux}:autoAuxProfile(p)):
-   {...world,model:$('worldModel').value.trim()||world.model};
- $('worldEffective').textContent='实际会使用：'+API.profiles[effective.id].name+' · '+effective.model;
-};
+renderWorldModel=function(){renderProviderWorld();renderRoutes()};
 const renderProviderAux=renderAuxModel;
-renderAuxModel=function(){
- renderProviderAux();
- const p=profile();
- if(!API.officialIds.includes(p.id)||$('auxModel').value.trim())return;
- const aux=autoAuxProfile(p);
- $('auxEffective').textContent='实际会使用：'+API.profiles[aux.id].name+' · '+aux.model;
- if(!$('trackerModel').value.trim())$('trackerEffective').textContent=$('auxEffective').textContent;
+renderAuxModel=function(){renderProviderAux();renderRoutes()};
+
+// 只保留目录和正在进行的请求。自动检查不写入影响请求参数的持久能力缓存。
+function loadRouteList(p,manual=false,signal){
+ const id=secretId(p);
+ if(!manual&&routeLists.has(id))return routeLists.get(id).promise;
+ const entry={};
+ routeLists.set(id,entry);
+ entry.promise=getModelList(p,undefined,manual,signal||AbortSignal.timeout(15000),!manual).then(data=>{
+  entry.rows=data.rows;
+  entry.done=true;
+  if(manual&&routeLists.get(id)===entry)renderRoutes();
+  return data;
+ });
+ return entry.promise;
+}
+function newRouteWarnings(routes){
+ const messages=[];
+ for(const [role,p] of Object.entries(routes)){
+  const issue=routeIssue(p,routeLists.get(secretId(p))?.rows);
+  const key=JSON.stringify([secretId(p),p.model,issue]);
+  // 和聊天同一家却没填 Key 时，聊天本身就会先提示，这里不再重复弹。
+  if(!issue||routeWarnings.has(key)||!keyFor(p)&&p.id===profile().id)continue;
+  routeWarnings.add(key);
+  messages.push({role,text:({aux:'辅助',tracker:'追踪器',world:'世界'})[role]+'模型 '+p.model+' 用不了（'+issue+'）'});
+ }
+ return messages;
+}
+let routeRevision=0;
+async function checkModelRoutes(switched=false){
+ const revision=++routeRevision,routes=modelRoutes();
+ renderRoutes();
+ await Promise.all(Object.values(routes).filter(p=>keyFor(p)).map(p=>loadRouteList(p)));
+ if(revision!==routeRevision)return;
+ renderRoutes();
+ if(!switched)return;
+ const dialog=$('mzChoice');
+ if(dialog.open)await new Promise(resolve=>dialog.addEventListener('close',resolve,{once:true}));
+ if(revision!==routeRevision)return;
+ const warnings=newRouteWarnings(routes);
+ if(!warnings.length)return;
+ showActionToastV030('切到 '+providerName(profile().id)+' 后，'+warnings.map(w=>w.text).join('；')+'。',[
+  {label:'去设置',run:()=>wsGo('settings',warnings[0].role+'Provider')}
+ ]);
+}
+function routeSelection(){
+ const s=state.settings;
+ return [s.auxProvider||'',s.auxModel,trackerMode(s),s.trackerModel,s.worldProvider,s.worldModel];
+}
+const readRouteSettings=readSettings;
+readSettings=async function(){
+ const before=profile().model,previous=routeSelection();
+ await readRouteSettings();
+ if($('provider').value!==profile().id)return;
+ if(before!==profile().model||routeSelection().some((value,i)=>value!==previous[i])){
+  renderAuxModel();renderWorldModel();refreshAuxCostHint();
+  checkModelRoutes(before!==profile().model);
+ }
 };
 function officialAuxNotice(){
  const p=profile();
- if(!API.officialIds.includes(p.id)||!keyFor(p)||keyFor(API.profiles.deepseek))return;
+ if(state.settings.auxProvider||!API.officialIds.includes(p.id)||!keyFor(p)||keyFor(API.profiles.deepseek))return;
  const seen='sloth-aux-cost:'+p.id;
  if(localStorage.getItem(seen))return;
  const name=API.profiles[p.id].name;
@@ -73,7 +203,7 @@ function officialAuxNotice(){
 const switchModelProvider=switchProvider;
 switchProvider=async function(id){
  await switchModelProvider(id);
- if(profile().id===id)officialAuxNotice();
+ if(profile().id===id){officialAuxNotice();checkModelRoutes(true)}
 };
 const {modelListCacheKey,modelListTTL}=API;
 // 冻结设置片段负责通用提示和预算。模型列表缺失、过期或来自旧缓存时，能力未知。
@@ -121,6 +251,7 @@ renderBudget=function(){
 window.samplingNotice=message=>showToast(message);
 // 同一接口的不同账户可能有不同目录。换 Key 就失效，不存 Key 或其指纹。
 function invalidateModelList(p){
+ routeLists.delete(secretId(p));
  try{
   const url=API.modelsEndpoint(p);
   if(url!==API.modelsEndpoint(API.profiles.openrouter))localStorage.removeItem(modelListCacheKey(url));
@@ -151,6 +282,8 @@ function modelListRows(data,router,key,provider){
    }
   }
   const row={id,detail:info.join(' · ')};
+  const context=item.context_length??item.context_window??item.max_input_tokens??item.inputTokenLimit;
+  if(Number.isSafeInteger(context)&&context>0)row.context_length=context;
   if(router&&Array.isArray(item.supported_parameters)){
    row.supportsReasoning=item.supported_parameters.includes('reasoning');
    row.supported_parameters=API.generationFields.filter(([key,field])=>key!=='maxTokens'&&item.supported_parameters.includes(field)).map(([,field])=>field);
@@ -160,7 +293,7 @@ function modelListRows(data,router,key,provider){
  return rows;
 }
 
-async function getModelList(p,setupKey,refresh,signal){
+async function getModelList(p,setupKey,refresh,signal,checkOnly=false){
  let url;
  try{url=API.modelsEndpoint(p)}catch{return {error:'请检查接口地址。地址里不能带账号、查询参数或 #。'}}
  const router=url===API.modelsEndpoint(API.profiles.openrouter);
@@ -171,7 +304,7 @@ async function getModelList(p,setupKey,refresh,signal){
   }catch{return {error:'请检查接口地址的编码。'}}
  }
  const cacheKey=modelListCacheKey(url);
- if(!refresh){
+ if(!refresh&&!checkOnly){
   try{
    const cached=JSON.parse(localStorage.getItem(cacheKey));
    const age=Date.now()-cached?.at;
@@ -179,7 +312,7 @@ async function getModelList(p,setupKey,refresh,signal){
       cached.rows.every(row=>typeof row?.id==='string'&&typeof row.detail==='string'))return {rows:cached.rows,cached:true};
   }catch{}
  }
- try{localStorage.removeItem(cacheKey)}catch{}
+ if(!checkOnly)try{localStorage.removeItem(cacheKey)}catch{}
  const unsupported='接口不支持 /models 或地址有误，请检查服务商的接口文档。';
  try{
   const gemini=p.id==='gemini',items=[];
@@ -211,7 +344,7 @@ async function getModelList(p,setupKey,refresh,signal){
   }
   const rows=modelListRows(items,router,key,p.id);
   if(!rows.length)return {error:'接口没有返回可用的模型 ID。'};
-  try{localStorage.setItem(cacheKey,JSON.stringify({at:Date.now(),rows}))}catch{}
+  if(!checkOnly)try{localStorage.setItem(cacheKey,JSON.stringify({at:Date.now(),rows}))}catch{}
   return {rows};
  }catch(error){
   if(p.id==='openai'&&error.name==='TypeError')return {error:API.openaiCors};
@@ -239,11 +372,15 @@ function bindModelList(input){
  button.onclick=()=>{
   if(input.disabled||input.hidden)return;
   const p=setup?setupProfile():
+   input.id==='auxModel'||!input.id?auxProviderProfile():
+   input.id==='trackerModel'?trackerProfile():
    input.id==='worldModel'?state.settings.profiles[$('worldProvider').value]:profile();
   if(!p)return;
   const load=(refresh,signal)=>{
    if(setup&&$('setupKey').value&&keyScope!==secretId(p))return {error:'接口地址已变更，请重新填写这个地址的 Key。'};
-   return getModelList(p,setup?$('setupKey').value.trim():undefined,refresh,signal);
+   if(setup)return getModelList(p,$('setupKey').value.trim(),refresh,signal);
+   if(['webHelperCustom','rerollModelId'].includes(input.id))return getModelList(p,undefined,refresh,signal);
+   return loadRouteList(p,true,signal);
   };
   showModelList(input,load);
  };

@@ -243,7 +243,7 @@ const WorkshopCreation=Object.freeze({
       // Shown with the candidate: what was left out locally, and that the prose may still refer to it.
       const warnings=dropped.length?[{kind:'generation-warning',code:'dropped-parts',dropped:structuredClone(dropped),
         message:'这些模块或状态字段没有准入，已从草稿结构中去掉；正文里可能还有提到它们的句子，请在审计或手工检查时留意。'}]:[];
-      const moved=workshopAdvance(project,p,mark,m,{decisions,reason:'生成人物、运行规则与当前局势',capabilityId:String(route),
+      const moved=workshopAdvance(project,p,mark,m,{decisions,reason:'生成人物、运行规则与剧情场景',capabilityId:String(route),
         methodVersion:templates.methodVersion,templateVersion:templates.templateVersion,audit:warnings},onStale);
       project.validate(p);
       return {status:moved.branch?'side-branch':'done',versionId:moved.versionId,branch:moved.branch,rejected:moved.rejected,

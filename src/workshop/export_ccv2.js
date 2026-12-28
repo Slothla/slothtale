@@ -104,16 +104,16 @@ const WorkshopCCv2=(()=>{
     const authoredScenario=[['premise',role.workshop?.scenario?.premise],['initialState',role.workshop?.scenario?.initialState]].filter(([,v])=>v!=null&&v!=='');
     if(authoredScenario.length){
       if(Object.hasOwn(data,'scenario')||currentOD.fields.scenario!==undefined){
-        for(const [id] of authoredScenario)loss('L01','F05','workshop.scenario.'+id,'已采用独立的局势正文，此段未并入，保留在工程中');
+        for(const [id] of authoredScenario)loss('L01','F05','workshop.scenario.'+id,'已采用独立的剧情场景正文，此段未并入，保留在工程中');
       }else{
         let body='';
         for(const [id,value] of authoredScenario){
-          if(typeof value!=='string'){loss('L01','F05','workshop.scenario.'+id,'局势分段需明确为文字','block');continue;}
+          if(typeof value!=='string'){loss('L01','F05','workshop.scenario.'+id,'剧情场景分段需明确为文字','block');continue;}
           if(body)body+='\n\n';
           const start=body.length;body+=value;layout.push({id,owner:'scenario',field:'scenario',start,end:body.length});
         }
         data.scenario=body;
-        if(layout.some(r=>r.id==='initialState'&&r.field==='scenario'))loss('L01','F05','scenario','当前局势与起始状态已分段编译为局势正文');
+        if(layout.some(r=>r.id==='initialState'&&r.field==='scenario'))loss('L01','F05','scenario','剧情场景与起始状态已分段编译为剧情场景正文');
       }
     }
     if(layout.length)extra.textLayout={compiledFromHash:layoutHash({sections:layout},data,fields.stable,hash),sections:layout};

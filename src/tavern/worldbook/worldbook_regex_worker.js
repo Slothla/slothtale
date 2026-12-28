@@ -6,10 +6,10 @@ tavernWorldTurnV025=function(chat){
  return resolve?TavernWorldbookV025.withKeywordResolver(resolve,()=>worldbookTurnBeforeKeywordsV030(chat)):worldbookTurnBeforeKeywordsV030(chat);
 };
 async function prepareWorldbookKeywordsV030(chat,options){
- if(!chat||tavernWorldModeV025(currentCharacter,chat)==='librarian')return;
- const entries=TavernWorldbookV025.normalizeEntries(tavernWorldEntriesV025());
+ if(!chat||tavernWorldModeV025(replyRole(chat),chat)==='librarian')return;
+ const entries=TavernWorldbookV025.normalizeEntries(tavernWorldEntriesV025(replyRole(chat),chat));
  if(!entries.some(entry=>entry.enabled&&!entry.constant&&(entry.useRegex||[...entry.keys,...entry.secondaryKeys].some(key=>key.startsWith('/')||key.includes('{{')))))return;
- const character=currentCharacter,signal=options.preview?undefined:activeRequest?.signal;
+ const character=replyRole(chat),signal=options.preview?undefined:activeRequest?.signal;
  const sourceMessages=JSON.stringify(chat.messages),preview=clone(chat);
  const resolved=new Map(),limit=256,maxLength=1000000;
  let calls=0;
@@ -42,7 +42,7 @@ async function prepareWorldbookKeywordsV030(chat,options){
  }
  if(!resolved.size)return;
  if(signal?.aborted)throw signal.reason;
- if(currentCharacter!==character||JSON.stringify(chat.messages)!==sourceMessages)throw appError('处理世界书关键词时对话已改变，请重新发送。','PROMPT_CHANGED');
+ if(replyRole(chat)!==character||JSON.stringify(chat.messages)!==sourceMessages)throw appError('处理世界书关键词时对话已改变，请重新发送。','PROMPT_CHANGED');
  worldbookKeywordRunsV030.set(chat,(pattern,text)=>find(pattern,text)??
   (calls===limit&&text.length<=maxLength?{error:'worker_budget'}:undefined));
  tavernWorldTurnsV025.delete(chat);

@@ -54,6 +54,7 @@ function regexDiagnosticRowsV0301(chat,character){
 }
 const diagnosticDismissedV028=new Map();
 function renderDiagnosticsV028(chat,rows=[]){
+ if(replyFor(chat)&&!replyVisible(chat))return;
  if(!UI_FEATURES_V028.B)return;
  const banner=$('loreBanner');if(!banner)return;
  const items=diagnosticRowsV028(rows),key=diagnosticKeyV028(items),chatId=chat?.id||'';
@@ -76,7 +77,14 @@ function renderDiagnosticsV028(chat,rows=[]){
  if(currentCharacter)wsButton(details,'打开酒馆兼容',()=>wsGo(tavernRolePathV027(currentCharacter)));
  const close=wsButton(banner,'×',()=>{diagnosticDismissedV028.set(chatId,key);try{localStorage.setItem('mizuki-diagnostic-dismiss:'+chatId,key);}catch{}banner.hidden=true;},'diagnostic-close-v028');close.setAttribute('aria-label','关闭这组诊断');
 }
-function renderMessageAvatarV028(icon,m){
+function renderMessageAvatarV028(icon,m,sprite){
+ if(sprite){
+  if(icon.firstElementChild?.src===sprite.url)return;
+  const image=document.createElement('img');
+  image.className='sprite-avatar';image.alt='';
+  image.onerror=()=>{if(image.parentNode===icon)renderMessageAvatarV028(icon,m);};
+  image.src=sprite.url;icon.replaceChildren(image);return;
+ }
  const persona=personaFor(),p=selectedPersona(currentChat);
  const avatar=m.role==='user'?p.avatarV028||(p.enabled?rolePersona(currentChat).avatarV028:''):currentCharacter?.avatar;
  avatarInto(icon,{name:m.role==='user'?persona.name:currentCharacter?.name,avatar});icon.setAttribute('aria-label',m.role==='user'?persona.name:currentCharacter?.name||'角色');
@@ -158,7 +166,7 @@ function mountSettingsMenu(body){
  }
  const groups=[
   ['model','对话模型',$('modelConnectionSettings')],
-  ['aux','辅助和生图',$('auxModel').closest('label'),$('specialModelSettings'),$('photoSettings')],
+  ['aux','辅助和生图',$('auxProvider').closest('label'),$('auxModel').closest('label'),$('specialModelSettings'),$('photoSettings')],
   ['appearance','外观和主题',$('appearanceSettings')],
   ['persona','用户人设',$('personaPanel')],
   ['habits','聊天习惯',habits]
@@ -198,7 +206,7 @@ function refreshAuxCostHint(){
   ['api.mistral.ai','Mistral'],['api.moonshot.cn','Kimi'],['api.moonshot.ai','Kimi'],
   ['open.bigmodel.cn','智谱'],['api.z.ai','智谱']
  ]).get(host);
- hint.hidden=!provider;
+ hint.hidden=!provider||!!state.settings.auxProvider;
  hint.textContent=provider?'当前接口只能用 '+provider+' 系列模型做辅助。留空时跟随聊天模型，辅助请求按所用模型计费。建议选该系列中价格较低的型号。':'';
 }
 function settingsLayoutV028(){
@@ -374,7 +382,7 @@ function importSummaryV028(body,report,c){
  for(const row of large)wsEl(body,'p','较大脚本「'+row.name+'」：'+(row.bytes/1048576).toFixed(2)+' MiB，可能影响加载速度。','help');
 }
 const uiPreviousRenderChatV028=renderChat;
-renderChat=function(){const value=uiPreviousRenderChatV028.apply(this,arguments);uiLayoutV028();return value;};
+renderChat=function(){const value=uiPreviousRenderChatV028.apply(this,arguments);uiLayoutV028();refreshRoleSprites();return value;};
 const uiPreviousRenderSettingsV028=renderSettings;
 renderSettings=function(){const value=uiPreviousRenderSettingsV028.apply(this,arguments);settingsLayoutV028();return value;};
 const uiPreviousPersonaV028=renderPersona;
