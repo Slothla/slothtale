@@ -16,6 +16,12 @@
   },
   "files": [
     {
+      "source": "src/i18n/en_app_b.js",
+      "target": "src/i18n/en_app_b.js",
+      "reason": "聊天、备份、骰子、追踪器、AI 助手与群聊英文字典",
+      "transform": "project"
+    },
+    {
       "source": "dev/regression/fixtures/lina-opening-menu.json",
       "target": "dev/regression/fixtures/lina-opening-menu.json",
       "reason": "Lina 合成开场白菜单"
@@ -53,6 +59,12 @@
     {
       "source": "src/shell/style_assistant.html",
       "target": "src/shell/style_assistant.html",
+      "reason": "客户端源码片段",
+      "transform": "project"
+    },
+    {
+      "source": "src/shell/00648_style_workshop.html",
+      "target": "src/shell/00648_style_workshop.html",
       "reason": "客户端源码片段",
       "transform": "project"
     },
@@ -451,6 +463,30 @@
       "transform": "project"
     },
     {
+      "source": "src/i18n/core.js",
+      "target": "src/i18n/core.js",
+      "reason": "客户端或站点 Worker 的源码；去除维护者专用分支",
+      "transform": "project"
+    },
+    {
+      "source": "src/i18n/en_shell.js",
+      "target": "src/i18n/en_shell.js",
+      "reason": "客户端或站点 Worker 的源码；去除维护者专用分支",
+      "transform": "project"
+    },
+    {
+      "source": "src/shell/style_ui_polish.html",
+      "target": "src/shell/style_ui_polish.html",
+      "reason": "角色操作分组与群聊新回复提示",
+      "transform": "project"
+    },
+    {
+      "source": "src/shell/style_i18n_en.html",
+      "target": "src/shell/style_i18n_en.html",
+      "reason": "客户端或站点 Worker 的源码；去除维护者专用分支",
+      "transform": "project"
+    },
+    {
       "source": "src/store/00901_indexeddb.js",
       "target": "src/store/00901_indexeddb.js",
       "reason": "客户端或站点 Worker 的源码；去除维护者专用分支",
@@ -559,6 +595,12 @@
       "transform": "project"
     },
     {
+      "source": "src/workshop/transcript_detect.js",
+      "target": "src/workshop/transcript_detect.js",
+      "reason": "客户端或站点 Worker 的源码；去除维护者专用分支",
+      "transform": "project"
+    },
+    {
       "source": "src/content/workshop_transcript_parsers.js",
       "target": "src/content/workshop_transcript_parsers.js",
       "reason": "客户端或站点 Worker 的源码；去除维护者专用分支",
@@ -625,6 +667,18 @@
       "transform": "project"
     },
     {
+      "source": "src/workshop/drift.js",
+      "target": "src/workshop/drift.js",
+      "reason": "客户端或站点 Worker 的源码；去除维护者专用分支",
+      "transform": "project"
+    },
+    {
+      "source": "src/workshop/reconstruction.js",
+      "target": "src/workshop/reconstruction.js",
+      "reason": "客户端或站点 Worker 的源码；去除维护者专用分支",
+      "transform": "project"
+    },
+    {
       "source": "src/workshop/quickstart.js",
       "target": "src/workshop/quickstart.js",
       "reason": "客户端或站点 Worker 的源码；去除维护者专用分支",
@@ -633,6 +687,42 @@
     {
       "source": "src/workshop/quickstart_ui.js",
       "target": "src/workshop/quickstart_ui.js",
+      "reason": "客户端或站点 Worker 的源码；去除维护者专用分支",
+      "transform": "project"
+    },
+    {
+      "source": "src/workshop/ui.js",
+      "target": "src/workshop/ui.js",
+      "reason": "客户端或站点 Worker 的源码；去除维护者专用分支",
+      "transform": "project"
+    },
+    {
+      "source": "src/workshop/ui_review_chat.js",
+      "target": "src/workshop/ui_review_chat.js",
+      "reason": "客户端或站点 Worker 的源码；去除维护者专用分支",
+      "transform": "project"
+    },
+    {
+      "source": "src/workshop/ui_creation.js",
+      "target": "src/workshop/ui_creation.js",
+      "reason": "客户端或站点 Worker 的源码；去除维护者专用分支",
+      "transform": "project"
+    },
+    {
+      "source": "src/workshop/ui_export.js",
+      "target": "src/workshop/ui_export.js",
+      "reason": "客户端或站点 Worker 的源码；去除维护者专用分支",
+      "transform": "project"
+    },
+    {
+      "source": "src/workshop/ui_reconstruction.js",
+      "target": "src/workshop/ui_reconstruction.js",
+      "reason": "客户端或站点 Worker 的源码；去除维护者专用分支",
+      "transform": "project"
+    },
+    {
+      "source": "src/workshop/ui_drift.js",
+      "target": "src/workshop/ui_drift.js",
       "reason": "客户端或站点 Worker 的源码；去除维护者专用分支",
       "transform": "project"
     },
@@ -814,6 +904,12 @@
       "source": "src/data/08199_release_changes.js",
       "target": "src/data/08199_release_changes.js",
       "reason": "客户端或站点 Worker 的源码；去除维护者专用分支",
+      "transform": "project"
+    },
+    {
+      "source": "src/data/release_changes_en.js",
+      "target": "src/data/release_changes_en.js",
+      "reason": "公开发行的英文更新摘要",
       "transform": "project"
     },
     {
@@ -1312,6 +1408,49 @@
       "source": "src/ui/21291_model_region_hints.js",
       "target": "src/ui/21291_model_region_hints.js",
       "reason": "客户端或站点 Worker 的源码；去除维护者专用分支",
+      "transform": "project"
+    },
+    {
+      "source": "src/shell/style_group_chat.html",
+      "target": "src/shell/style_group_chat.html",
+      "reason": "本地故事群聊",
+      "transform": "project"
+    },
+    {
+      "source": "src/ui/group_chat_ui.js",
+      "target": "src/ui/group_chat_ui.js",
+      "reason": "本地故事群聊",
+      "transform": "project"
+    },
+    {
+      "source": "dev/regression/tests/browser_group_chat.py",
+      "target": "dev/regression/tests/browser_group_chat.py",
+      "reason": "群聊回归和合成卡"
+    },
+    {
+      "source": "dev/regression/tests/group-chat.test.cjs",
+      "target": "dev/regression/tests/group-chat.test.cjs",
+      "reason": "群聊回归和合成卡"
+    },
+    {
+      "source": "dev/regression/测试卡/group_synthetic/od-1.json",
+      "target": "dev/regression/测试卡/group_synthetic/od-1.json",
+      "reason": "群聊回归和合成卡"
+    },
+    {
+      "source": "dev/regression/测试卡/group_synthetic/od-2.json",
+      "target": "dev/regression/测试卡/group_synthetic/od-2.json",
+      "reason": "群聊回归和合成卡"
+    },
+    {
+      "source": "dev/regression/测试卡/group_synthetic/tavern-v2.json",
+      "target": "dev/regression/测试卡/group_synthetic/tavern-v2.json",
+      "reason": "群聊回归和合成卡"
+    },
+    {
+      "source": "src/app/group_chat.js",
+      "target": "src/app/group_chat.js",
+      "reason": "本地故事群聊",
       "transform": "project"
     },
     {
@@ -2418,7 +2557,7 @@
       "target": "dev/regression/tests/v030-o6-prerelease.test.cjs",
       "reason": "断言原样，引用迁入测试卡目录的合成资料",
       "upstream": "dev/regression/tests/v030-o6-prerelease.test.cjs",
-      "upstream_sha256": "597488fcf3660a4c663773a38bee262811d6126d5f052fcc15dd1056ca8327da"
+      "upstream_sha256": "321f316b0d8fe36e479d7fd2090143b9d0ac420564b72d5f8df8a4ba1eeaa918"
     },
     {
       "source": "dev/regression/tests/v030-o8-reply-hints.test.cjs",
@@ -2922,6 +3061,11 @@
       "reason": "公开树专用构建、校验、使用说明或授权文件"
     },
     {
+      "source": "packaging/open/README.en.md",
+      "target": "README.en.md",
+      "reason": "公开树的英文使用说明和快速上手"
+    },
+    {
       "source": "packaging/open/THIRD_PARTY_NOTICES.md",
       "target": "THIRD_PARTY_NOTICES.md",
       "reason": "公开树专用构建、校验、使用说明或授权文件"
@@ -3010,6 +3154,66 @@
       "source": "dev/regression/tests/browser_v028_shared_limits.py",
       "target": "dev/regression/tests/browser_v028_shared_limits.py",
       "reason": "读取当前沙箱或纯合成页面，检查浏览器不透明来源及文档生命周期"
+    },
+    {
+      "source": "src/i18n/en_app_a.js",
+      "target": "src/i18n/en_app_a.js",
+      "reason": "角色工作区、角色卡与人设档案英文字典",
+      "transform": "project"
+    },
+    {
+      "source": "src/i18n/en_tavern.js",
+      "target": "src/i18n/en_tavern.js",
+      "reason": "客户端源码片段",
+      "transform": "project"
+    },
+    {
+      "source": "src/i18n/en_cloud.js",
+      "target": "src/i18n/en_cloud.js",
+      "reason": "客户端或站点 Worker 的源码；去除维护者专用分支",
+      "transform": "project"
+    },
+    {
+      "source": "src/i18n/en_misc.js",
+      "target": "src/i18n/en_misc.js",
+      "reason": "客户端或站点 Worker 的源码；去除维护者专用分支",
+      "transform": "project"
+    },
+    {
+      "source": "src/i18n/en_companion.js",
+      "target": "src/i18n/en_companion.js",
+      "reason": "客户端或站点 Worker 的源码；去除维护者专用分支",
+      "transform": "project"
+    },
+    {
+      "source": "src/i18n/en_workshop.js",
+      "target": "src/i18n/en_workshop.js",
+      "reason": "客户端或站点 Worker 的源码；去除维护者专用分支",
+      "transform": "project"
+    },
+    {
+      "source": "src/i18n/en_frozen.js",
+      "target": "src/i18n/en_frozen.js",
+      "reason": "客户端或站点 Worker 的源码；去除维护者专用分支",
+      "transform": "project"
+    },
+    {
+      "source": "src/attachments/photo_scene_adapter.js",
+      "target": "src/attachments/photo_scene_adapter.js",
+      "reason": "客户端或站点 Worker 的源码；去除维护者专用分支",
+      "transform": "project"
+    },
+    {
+      "source": "src/content/workshop_companion_seed.js",
+      "target": "src/content/workshop_companion_seed.js",
+      "reason": "客户端或站点 Worker 的源码；去除维护者专用分支",
+      "transform": "project"
+    },
+    {
+      "source": "src/workshop/scene.js",
+      "target": "src/workshop/scene.js",
+      "reason": "客户端或站点 Worker 的源码；去除维护者专用分支",
+      "transform": "project"
     }
   ]
 }

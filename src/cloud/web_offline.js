@@ -15,15 +15,15 @@ function showWebUpdate(){
   notice.style.bottom='auto';
   notice.style.top='calc(4rem + env(safe-area-inset-top))';
  }
- const copy=wsEl(notice,'div','新版本已就绪，刷新即可');
+ const copy=wsEl(notice,'div',t('新版本已就绪，刷新即可'));
  const english=wsEl(copy,'div','A new version is ready — refresh');
- english.lang='en';
+ english.lang='en';english.hidden=slothLanguage==='en';
  english.style.fontSize='12px';
- const refresh=wsButton(notice,'刷新',()=>location.reload());
- refresh.setAttribute('aria-label','刷新 / Refresh');
+ const refresh=wsButton(notice,t('刷新'),()=>location.reload());
+ refresh.setAttribute('aria-label',t('刷新 / Refresh'));
  refresh.style.cssText='flex:none;padding:.55rem .85rem;background:var(--accent);color:var(--on-accent);border:0;border-radius:.65rem;font-weight:600';
  const dismiss=wsButton(notice,'×',()=>notice.remove());
- dismiss.setAttribute('aria-label','稍后 / Later');
+ dismiss.setAttribute('aria-label',t('稍后 / Later'));
  dismiss.style.cssText='flex:none;background:none;color:inherit;border:0;padding:.35rem;font-size:1.35rem';
 }
 if(['slothtale.com','preview.slothtale.com'].includes(location.hostname)&&'serviceWorker' in navigator){

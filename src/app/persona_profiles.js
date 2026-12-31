@@ -3,17 +3,17 @@ for(const field of ['userName','userPersona'])stringFields.splice(stringFields.i
 
 function personaBookV1(book){
  if(book?.version!==1||!Array.isArray(book.items)||!book.items.length||!book.items.some(p=>p.id===book.defaultId))
-  throw appError('人设档案格式无效。');
+  throw appError(t('人设档案格式无效。'));
  const items=book.items.map(({id,name,text,gender='',genderText='',avatarV028='',modified=0})=>{
-  if(![id,name,text,gender,genderText,avatarV028].every(v=>typeof v==='string')||!Number.isSafeInteger(modified))throw appError('人设档案字段无效。');
+  if(![id,name,text,gender,genderText,avatarV028].every(v=>typeof v==='string')||!Number.isSafeInteger(modified))throw appError(t('人设档案字段无效。'));
   return {id,name,text,gender,genderText,avatarV028,modified};
  });
  const deleted=(book.deleted||[]).map(({id,modified})=>{
-  if(typeof id!=='string'||!Number.isSafeInteger(modified))throw appError('人设删除记录无效。');
+  if(typeof id!=='string'||!Number.isSafeInteger(modified))throw appError(t('人设删除记录无效。'));
   return {id,modified};
  });
  const ids=new Set(items.map(item=>item.id));
- if(ids.size!==items.length||ids.has('')||ids.has('custom')||!Number.isSafeInteger(book.defaultModified??0))throw appError('人设档案标识或时间无效。');
+ if(ids.size!==items.length||ids.has('')||ids.has('custom')||!Number.isSafeInteger(book.defaultModified??0))throw appError(t('人设档案标识或时间无效。'));
  return {version:1,items,defaultId:book.defaultId,defaultModified:book.defaultModified||0,deleted};
 }
 function normalizePersonaProfiles(s){
@@ -60,8 +60,8 @@ function fillPersonaSelect(select,id,follow='',custom=false){
  select.replaceChildren();
  const option=(value,label)=>{wsEl(select,'option',label).value=value;};
  if(follow)option('',follow);
- for(const p of book.items)option(p.id,p.name+(p.id===book.defaultId?'（默认）':''));
- if(custom)option('custom','本对话自定义');
+ for(const p of book.items)option(p.id,p.id===book.defaultId?t('{name}（默认）',{name:p.name}):p.name);
+ if(custom)option('custom',t('本对话自定义'));
  select.value=id;
 }
 function renderGender(prefix,p){
@@ -107,13 +107,13 @@ async function changePersonaProfile(action){
  }else if(action==='delete'){
   if(book.items.length===1)return;
   const next=book.items.filter(item=>item!==p),wasDefault=id===book.defaultId;
-  const notice=wasDefault?'新的默认档案是「'+next[0].name+'」。':'';
-  if(!await siteConfirm('删除「'+p.name+'」？'+notice+'引用它的对话和角色将跟随默认。','删除人设档案','删除'))return;
+  const notice=wasDefault?t('新的默认档案是「{name}」。',{name:next[0].name}):'';
+  if(!await siteConfirm(t('删除「{name}」？{notice}引用它的对话和角色将跟随默认。',{name:p.name,notice}),t('删除人设档案'),t('删除'),{danger:true}))return;
   book.items=next;
   book.deleted.push({id,modified:Date.now()});
   if(wasDefault){book.defaultId=next[0].id;book.defaultModified=Date.now();}
   id=book.defaultId;
-  showToast('档案已删除。'+notice);
+  showToast(t("档案已删除。{notice}",{notice}));
  }
  await savePersonaProfiles(id);
  if(action==='new'||action==='copy')requestAnimationFrame(()=>$('userName').select());
@@ -139,26 +139,26 @@ function bindPersonaEditors(){
 }
 function renderRolePersonaSelect(body,c){
  const panel=wsEl(body,'section',null,'section');
- const label=wsEl(panel,'label','这个角色默认用哪份人设','field'),select=wsEl(label,'select');
+ const label=wsEl(panel,'label',t('这个角色默认用哪份人设'),'field'),select=wsEl(label,'select');
  select.id='rolePersonaProfile';
- fillPersonaSelect(select,personaById(c.personaProfileId)?.id||'','跟随全局默认');
+ fillPersonaSelect(select,personaById(c.personaProfileId)?.id||'',t('跟随全局默认'));
  select.onchange=()=>runUI(async()=>{
   const id=select.value;
   await roleWriteV027(c.id,role=>{role.personaProfileId=id;role.personaModified=Date.now();});
   await reloadCharacters();SlothCloud.notePersonaSave();resetChatWindowV024();
-  showToast('角色人设选择已保存。');
+  showToast(t('角色人设选择已保存。'));
  });
 }
 function renderPersona(){
  const select=$('personaOverride'),p=currentChat?.personaOverride||{},base=rolePersona(currentChat);
  const id=p.enabled?'custom':personaById(currentChat?.personaProfileId)?.id||'';
- fillPersonaSelect(select,id,'跟随默认（'+base.name+'）',true);
+ fillPersonaSelect(select,id,t('跟随默认（{name}）',{name:base.name}),true);
  $('chatUserName').value=p.name||base.name;$('chatUserPersona').value=p.text??base.text;
  renderGender('chatUser',p.enabled||p.text!=null?p:base);
  $('chatPersonaFields').hidden=!p.enabled;select.disabled=$('saveChatPersona').disabled=!currentChat||loading;
 }
 async function saveChatPersona(){
- if(!idle()||!currentChat)throw appError('先打开一段对话，再设置这段对话的人设。');
+ if(!idle()||!currentChat)throw appError(t('先打开一段对话，再设置这段对话的人设。'));
  const id=$('personaOverride').value;
  if(id==='custom'){
   currentChat.personaOverride={avatarV028:currentChat.personaOverride?.avatarV028,enabled:true,
@@ -166,5 +166,5 @@ async function saveChatPersona(){
  }else if(currentChat.personaOverride)currentChat.personaOverride.enabled=false;
  if(id&&id!=='custom')currentChat.personaProfileId=id;else delete currentChat.personaProfileId;
  delete currentChat.macroSnapshot?.static?.user;delete currentChat.macroSnapshot?.static?.persona;
- await persistChat();resetChatWindowV024();renderPersona();renderChat();showToast('本段对话的人设已保存。');
+ await persistChat();resetChatWindowV024();renderPersona();renderChat();showToast(t('本段对话的人设已保存。'));
 }

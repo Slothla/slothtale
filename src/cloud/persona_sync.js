@@ -4,7 +4,7 @@ function renderPersonaSync(panel){
  if(!box){
   const label=wsEl(panel,'label',null,'check');
   box=wsEl(label,'input');box.type='checkbox';box.id='personaSync';
-  wsEl(label,'span','同步全部人设、头像和云端角色绑定');
+  wsEl(label,'span',t('同步全部人设、头像和云端角色绑定'));
   box.onchange=()=>runUI(async()=>{
    if(box.checked&&!await mzConsent()){box.checked=false;return;}
    mzPrefs.syncPersonas=box.checked;mzSavePrefs();SlothCloud.notePersonaSave();
@@ -24,7 +24,7 @@ function mergePersonaBooks(local,remote){
  for(const [id,tombstone] of deleted){
   if(items.get(id)?.modified>tombstone.modified)deleted.delete(id);else items.delete(id);
  }
- if(!items.size)throw appError('两台设备删除了不同的最后一份人设，请新建档案后同步。');
+ if(!items.size)throw appError(t('两台设备删除了不同的最后一份人设，请新建档案后同步。'));
  const winner=local.defaultModified>remote.defaultModified?local:remote;
  const defaultId=items.has(winner.defaultId)?winner.defaultId:items.keys().next().value;
  return {version:1,items:[...items.values()],defaultId,defaultModified:winner.defaultModified,deleted:[...deleted.values()]};
@@ -34,7 +34,7 @@ async function syncPersonaProfiles(){
  cloudAssertAccountV029(account);
  const row=await adapter.get('cards',id).catch(error=>{if(error.status===404)return null;throw error;});
  cloudAssertAccountV029(account);
- if(row&&(row.visibility!=='private'||row.body?.kind!=='persona-v1'))throw appError('无法验证云端人设档案。');
+ if(row&&(row.visibility!=='private'||row.body?.kind!=='persona-v1'))throw appError(t('无法验证云端人设档案。'));
  const roles=await db.listCharacters();
  cloudAssertAccountV029(account);
  if(!mzPrefs.syncPersonas)return;
@@ -43,7 +43,7 @@ async function syncPersonaProfiles(){
  const book=row?mergePersonaBooks(local,personaBookV1(row.body.book)):local;
  const bindings=new Map();
  for(const {cardId,profileId,modified} of row?.body.bindings||[]){
-  if(typeof cardId!=='string'||typeof profileId!=='string'||!Number.isSafeInteger(modified))throw appError('人设绑定字段无效。');
+  if(typeof cardId!=='string'||typeof profileId!=='string'||!Number.isSafeInteger(modified))throw appError(t('人设绑定字段无效。'));
   bindings.set(cardId,{cardId,profileId,modified});
  }
  let changed=false;
@@ -73,7 +73,7 @@ async function syncPersonaProfiles(){
  if(changed){
   resetChatWindowV024();renderChat();
   const select=$('rolePersonaProfile');
-  if(select)fillPersonaSelect(select,personaById(currentCharacter.personaProfileId)?.id||'','跟随全局默认');
+  if(select)fillPersonaSelect(select,personaById(currentCharacter.personaProfileId)?.id||'',t('跟随全局默认'));
  }
  const body={kind:'persona-v1',book,bindings:[...bindings.values()]};
  if(JSON.stringify(body)===JSON.stringify(row?.body))return;

@@ -25,7 +25,7 @@ async function tavernPreparePromptRegexV029(chat,options={}){
  const rawOf=tavernHistoryReader(chat,tail);
  const guard=()=>{
   if(replyRole(chat)!==character||JSON.stringify(tavernScriptsV025(replyRole(chat)))!==signature)
-   throw appError('处理提示词时角色或正则设置已改变，请重新发送。','PROMPT_CHANGED');
+   throw appError(t('处理提示词时角色或正则设置已改变，请重新发送。'),'PROMPT_CHANGED');
  };
  for(const message of tail){
   guard();
@@ -36,7 +36,7 @@ async function tavernPreparePromptRegexV029(chat,options={}){
   const result=await TavernRegexV025.applyPrompt(raw,context);
   guard();
   if(rawOf(message)!==raw||chat.regexDepthSnapshot?.epoch!==String(epoch)||chat.regexDepthSnapshot.depths[key]!==depth)
-   throw appError('处理提示词时对话内容已改变，请重新发送。','PROMPT_CHANGED');
+   throw appError(t('处理提示词时对话内容已改变，请重新发送。'),'PROMPT_CHANGED');
   Object.defineProperty(rows,key,{value:{raw,depth,text:result.text,engine:tavernPromptRegexEngineV029},writable:true,configurable:true,enumerable:true});
   pendingDiagnostics.push(...result.diagnostics);
   resolved.push({messageId:message.id,failed:new Set(result.diagnostics.map(row=>row.id))});

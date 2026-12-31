@@ -1,7 +1,7 @@
 /* Application assembly passes bound request/usage services. Credentials stay in the transport closure. */
 function createWorkshopGateway(services, fields) {
   function count(n,max) { return Number.isSafeInteger(n)&&n>0&&n<=max; }
-  async function run({task,route,input,signal,repair=false}) {
+  async function run({task,route,input,signal,repair=false,onFailure}) {
     const spec=Object.hasOwn(services.tasks??{},task)?services.tasks[task]:null;
     if(!spec||typeof route!=='string'||!route.trim()||typeof repair!=='boolean'||
        !count(spec.inputBytes,1024*1024)||!count(spec.outputBytes,1024*1024)||!count(spec.maxTokens,65536)||
@@ -44,27 +44,49 @@ function createWorkshopGateway(services, fields) {
           usage.prompt_tokens_details={cached_tokens:u.prompt_tokens_details.cached_tokens};
         if(Number.isFinite(meta?.cost) && meta.cost>=0) metadata.cost=meta.cost;
       };
-      let answer, failed=false;
+      let answer, failure;
       try {
         answer=await send({kind:'workshop',maxTokens:spec.maxTokens,signal,onUsage,
           messages});
         onUsage(answer?.usage,answer);
-      } catch { failed=true; }
+      } catch(error) { failure={message:error?.message,code:error?.code}; }
       // Transport callbacks and the final reply describe the same request.
       record({...usage},{...metadata});
-      if(failed) return result(signal?.aborted?'cancelled':'request-failed');
       if(signal?.aborted) return result('cancelled');
-      if(answer?.refusal || answer?.finishReason==='content_filter') return result('refused');
+      // Only the local review panel opts in. Never attach raw text to a result, ledger or job checkpoint.
+      const fail=(status,detail={})=>{
+        if(onFailure){
+          const text=typeof answer?.text==='string'?answer.text:'';
+          const raw=fields.sourceHasCredentials(text)||send.containsKey?.(text)?'':text;
+          const bytes=new TextEncoder().encode(raw), truncated=bytes.length>65536;
+          onFailure({status,...detail,raw:truncated?new TextDecoder().decode(bytes.subarray(0,65536),{stream:true}):raw,
+            truncated,redacted:text!==raw});
+        }
+        return result(status);
+      };
+      if(failure){
+        if(failure.code==='refusal')return fail('refused');
+        const message=String(failure.message||'');
+        const summary=(send.redact?send.redact(message):message).replace(/\s+/g,' ').trim();
+        return fail('request-failed',{summary:fields.sourceHasCredentials(summary)?'':summary.slice(0,240)});
+      }
+      if(answer?.refusal || answer?.finishReason==='content_filter') return fail('refused');
       if(answer?.finishReason==='length'||typeof answer?.text!=='string'||size(answer.text)>spec.outputBytes)
-        return result('incomplete');
+        return fail('incomplete');
       let value;
-      try { value=JSON.parse(answer.text); }
-      catch { if(repair&&attempt===0) continue;return result('invalid-json'); }
+      const reply=answer.text.trim().replace(/^\x60{3}(?:json)?|\x60{3}$/gi,'');
+      try {
+        // Keep valid arrays/primitives intact so the schema can reject the wrong top level.
+        try { value=JSON.parse(reply); }
+        catch { value=JSON.parse(reply.slice(reply.indexOf('{'),reply.lastIndexOf('}')+1)); }
+      }
+      catch { if(repair&&attempt===0) continue;return fail('invalid-json'); }
+      const checks={};
       try {
         fields.data(value);
-        if(spec.validateOutput(value)!==true) return result('invalid-output');
-      } catch { return result('invalid-output'); }
-      return {...result('done'),value};
+        if(spec.validateOutput(value,input,checks)!==true) return fail('invalid-output',checks.problem);
+      } catch { return fail('invalid-output'); }
+      return {...result('done'),value,...(checks.discarded?.length?{discarded:checks.discarded}:{})};
     }
   }
   return {run};
@@ -83,7 +105,10 @@ const WorkshopHost=Object.freeze({
     return this.create({...services,collect:()=>usage.collect(),prepareRequest:id=>{
       const route=resolveRoute(id);
       if(!route?.profile || typeof route.key!=='string' || !route.key.trim()) throw Error('所选路由不可用');
-      return args=>api.request({...args,profile:route.profile,key:route.key});
+      const send=args=>api.request({...args,profile:route.profile,key:route.key});
+      send.containsKey=text=>text.includes(route.key);
+      send.redact=text=>api.redact?api.redact(text,route.key):text.replaceAll(route.key,'[Key]');
+      return send;
     }});
   }
 });

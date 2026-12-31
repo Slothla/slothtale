@@ -1,9 +1,11 @@
 function createGithubAdapterV030({owner, repo, token, fetch, now, sleep, serialize, beforeWrite, onReadOnly, cooldown={until:0,backoff:60000}}) {
+ const githubText=typeof t==='function'?t:(key,values)=>key.replace(/\{(\w+)\}/g,(_,k)=>values[k]);
+  const untitledChat='未命名对话'; // 写入同步记录的缺省标题。
   const validId = value => typeof value === 'string' && /^[A-Za-z0-9_-]{1,128}$/.test(value);
   const validSha = value => typeof value === 'string' && /^[a-f0-9]{40}$/.test(value);
   const segment = value => typeof value === 'string' && /^[a-zA-Z0-9_.-]+$/.test(value) && !['.', '..'].includes(value);
-  if (!segment(owner) || !segment(repo)) throw Error('仓库名称无效。');
-  if (typeof token !== 'string' || !token.trim() || /[\r\n]/.test(token)) throw Error('GitHub 凭据无效。');
+  if (!segment(owner) || !segment(repo)) throw Error(githubText('仓库名称无效。'));
+  if (typeof token !== 'string' || !token.trim() || /[\r\n]/.test(token)) throw Error(githubText('GitHub 凭据无效。'));
   const url = 'https://api.github.com/repos/' + owner + '/' + repo;
   const prefix = 'mizuki-sync/v1';
   const limit = 16 * 1024 * 1024;
@@ -19,23 +21,23 @@ function createGithubAdapterV030({owner, repo, token, fetch, now, sleep, seriali
     return Object.assign(Error(message), status ? {status} : {}, fields);
   }
   function unavailable(reason = 'Unavailable') {
-    return error(503, reason === 'EmptyRepo' ? '请先在 GitHub 网页上添加 README，再重新绑定。' : '同步仓库或分支不可用。',
+    return error(503, reason === 'EmptyRepo' ? githubText('请先在 GitHub 网页上添加 README，再重新绑定。') : githubText('同步仓库或分支不可用。'),
       {code:'BindingUnavailable', reason});
   }
   function stop(reason, scan) {
     if (!scan) {
       readOnly = reason;
     }
-    return error(423, '同步数据需要只读核对。', {code:'ReadOnly', reason});
+    return error(423, githubText('同步数据需要只读核对。'), {code:'ReadOnly', reason});
   }
   function guard(scan) {
-    if (cooldown.until > now()) throw error(429, 'GitHub 请求限流。', {retryAt:cooldown.until});
+    if (cooldown.until > now()) throw error(429, githubText('GitHub 请求限流。'), {retryAt:cooldown.until});
     if (readOnly && !scan) throw stop(readOnly);
   }
-  function conflict(rev) { return error(409, '服务器版本已变化。', {rev}); }
-  function tooLarge() { return error(413, '单个对象上限为 16 MiB。'); }
+  function conflict(rev) { return error(409, githubText('服务器版本已变化。'), {rev}); }
+  function tooLarge() { return error(413, githubText('单个对象上限为 16 MiB。')); }
   function checkKey(kind, id, single = true) {
-    if (!['cards','chats','companion'].includes(kind) || (single && !validId(id))) throw error(400, '同步对象标识无效。');
+    if (!['cards','chats','companion'].includes(kind) || (single && !validId(id))) throw error(400, githubText('同步对象标识无效。'));
   }
   function throttleResponse(response, message) {
     const headers = response.headers;
@@ -52,7 +54,7 @@ function createGithubAdapterV030({owner, repo, token, fetch, now, sleep, seriali
     }
     const current = now();
     cooldown.until = Math.max(cooldown.until, until <= current ? current + 1000 : until);
-    throw error(429, 'GitHub 请求限流。', {retryAt:cooldown.until});
+    throw error(429, githubText('GitHub 请求限流。'), {retryAt:cooldown.until});
   }
   async function request(path, method = 'GET', body, options = {}) {
     guard(options.scan);
@@ -70,7 +72,7 @@ function createGithubAdapterV030({owner, repo, token, fetch, now, sleep, seriali
       if (method !== 'GET') nextWrite = now() + 1000;
       const uncertain = method === 'PATCH' || (method === 'POST' && path === '/git/commits');
       function transportError() {
-        return uncertain ? error(null, '写入结果待核对。', {code:'UnknownOutcome'}) : Error('无法读取 GitHub 响应。');
+        return uncertain ? error(null, githubText('写入结果待核对。'), {code:'UnknownOutcome'}) : Error(githubText('无法读取 GitHub 响应。'));
       }
       let response;
       const timeout=typeof AbortSignal !== 'undefined' && AbortSignal.timeout ? AbortSignal.timeout(60000) : undefined;
@@ -79,7 +81,7 @@ function createGithubAdapterV030({owner, repo, token, fetch, now, sleep, seriali
         response = await fetch(url + path, {method, headers, mode:'cors', credentials:'omit', redirect:'error', cache:'no-store',
           signal:cancel && timeout && AbortSignal.any ? AbortSignal.any([cancel,timeout]) : cancel||timeout,
           body:body === undefined ? undefined : JSON.stringify(body)});
-      } catch { if (cancel?.aborted) throw error(null,'已取消检查。',{code:'Cancelled'}); throw transportError(); }
+      } catch { if (cancel?.aborted) throw error(null,githubText('已取消检查。'),{code:'Cancelled'}); throw transportError(); }
       if (!response.ok) {
         const message = (await response.json().catch(() => ({})))?.message || '';
         throttleResponse(response, message);
@@ -87,7 +89,7 @@ function createGithubAdapterV030({owner, repo, token, fetch, now, sleep, seriali
         if ([404,409].includes(response.status) && options.ref) throw unavailable(options.empty ? 'EmptyRepo' : 'Unavailable');
         if (response.status === 404 && options.history) throw stop('HistoryRewritten',options.scan);
         if (response.status === 404) throw unavailable();
-        throw error(response.status, 'GitHub 请求失败（' + response.status + '）。');
+        throw error(response.status, githubText('GitHub 请求失败（{status}）。',{status:response.status}));
       }
       cooldown.backoff = 60000;
       if (options.raw) return response;
@@ -122,7 +124,7 @@ function createGithubAdapterV030({owner, repo, token, fetch, now, sleep, seriali
       const reader = response.body.getReader(), data = new Uint8Array(entry.size);
       let offset = 0;
       for (;;) {
-        const {done, value} = await reader.read().catch(() => { throw Error('正文读取中断。'); });
+        const {done, value} = await reader.read().catch(() => { throw Error(githubText('正文读取中断。')); });
         if (done) break;
         if (offset + value.length > entry.size) {
           await reader.cancel();
@@ -279,7 +281,7 @@ function createGithubAdapterV030({owner, repo, token, fetch, now, sleep, seriali
     guard();
     checkKey(kind,id);
     const ctx = await readContext(), d = await find(ctx,kind,id);
-    if (!d) throw error(404,'找不到该内容或没有权限。');
+    if (!d) throw error(404,githubText('找不到该内容或没有权限。'));
     const entry = await bodyEntry(ctx,d,await shard(id));
     return {...row(d), body:entry ? structuredClone(await jsonBlob(entry,'ForkedObject')) : null};
   }
@@ -411,7 +413,7 @@ function createGithubAdapterV030({owner, repo, token, fetch, now, sleep, seriali
       } catch (e) {
         if (![422,409].includes(e.status)) throw e;
         const latest = await head();
-        if (latest === sha) throw error(403,'分支受保护或 GitHub 拒绝了更新，请检查仓库设置。',{code:'RefRejected'});
+        if (latest === sha) throw error(403,githubText('分支受保护或 GitHub 拒绝了更新，请检查仓库设置。'),{code:'RefRejected'});
         await ancestor(sha,latest);
         baseline = sha;
         sha = latest;
@@ -436,14 +438,14 @@ function createGithubAdapterV030({owner, repo, token, fetch, now, sleep, seriali
   async function write(kind, id, payload, removing) {
     guard();
     checkKey(kind,id);
-    if (payload == null) throw error(400,'缺少同步对象。');
+    if (payload == null) throw error(400,githubText('缺少同步对象。'));
     const data = JSON.parse(await serialize('/' + kind + '/' + id,payload));
-    if (!Number.isSafeInteger(data?.baseRev) || data.baseRev < 0) throw error(400,'缺少有效的版本号。');
-    if (data.visibility === 'public') throw error(422,'GitHub 同步只支持私人卡。');
+    if (!Number.isSafeInteger(data?.baseRev) || data.baseRev < 0) throw error(400,githubText('缺少有效的版本号。'));
+    if (data.visibility === 'public') throw error(422,githubText('GitHub 同步只支持私人卡。'));
     let bodyText, bodySha = null, bodyBytes = 0;
     if (!removing) {
-      if (!data.body || typeof data.body !== 'object' || Array.isArray(data.body)) throw error(400,'缺少对象本体。');
-      if (data.visibility != null && data.visibility !== 'private') throw error(400,'可见范围无效。');
+      if (!data.body || typeof data.body !== 'object' || Array.isArray(data.body)) throw error(400,githubText('缺少对象本体。'));
+      if (data.visibility != null && data.visibility !== 'private') throw error(400,githubText('可见范围无效。'));
       bodyText = JSON.stringify(data.body);
       const bytes = encoder.encode(bodyText);
       bodyBytes = bytes.length;
@@ -459,11 +461,11 @@ function createGithubAdapterV030({owner, repo, token, fetch, now, sleep, seriali
       }
       const old = await find(ctx,kind,id), rev = old?.seq ?? 0;
       if (rev !== data.baseRev || (old?.deleted && !(kind === 'companion' && !removing && data.revive === true))) throw conflict(rev);
-      if (removing && !old) throw error(404,'找不到该内容或没有权限。');
+      if (removing && !old) throw error(404,githubText('找不到该内容或没有权限。'));
       const ref = kind === 'companion' ? id : kind === 'chats' ? data.characterRef : '';
       if (!removing && kind !== 'cards') {
         const card = validId(ref) && await find(ctx,'cards',ref);
-        if (!card || card.deleted) throw error(422,'请先上传这段对话使用的角色卡。');
+        if (!card || card.deleted) throw error(422,githubText('请先上传这段对话使用的角色卡。'));
       }
       const updatedAt = now(), bucket = await shard(id), edits = [];
       if (old) await bodyEntry(ctx,old,bucket);
@@ -477,7 +479,7 @@ function createGithubAdapterV030({owner, repo, token, fetch, now, sleep, seriali
       }
       if (removing && kind === 'cards') {
         if ((await changes(ctx,'chats')).some(chat => !chat.deleted && chat.characterRef === id)) {
-          throw error(422,'还有云端对话使用这张卡，请先撤回或删除相关对话。');
+          throw error(422,githubText('还有云端对话使用这张卡，请先撤回或删除相关对话。'));
         }
         const companion = await find(ctx,'companion',id);
         if (companion && !companion.deleted) {
@@ -487,7 +489,7 @@ function createGithubAdapterV030({owner, repo, token, fetch, now, sleep, seriali
       }
       const d = removing ? tombstone(old,data.withdrawn === true) : {
         id, kind, seq:rev+1, updatedAt, deleted:false, withdrawn:false, visibility:'private', characterRef:ref,
-        title:String(data.title ?? data.body.title ?? data.body.name ?? (kind === 'chats' ? '未命名对话' : '')).slice(0,180),
+        title:String(data.title ?? data.body.title ?? data.body.name ?? (kind === 'chats' ? untitledChat : '')).slice(0,180),
         preview:String(data.preview ?? '').slice(0,200), lastAt:String(data.lastAt ?? data.body.updatedAt ?? '').slice(0,40),
         bodyBytes, bodySha
       };
@@ -501,17 +503,17 @@ function createGithubAdapterV030({owner, repo, token, fetch, now, sleep, seriali
   function diagnose(options = {}) {
     const {expected, signal, continuation} = options;
     if (!expected || !Number.isSafeInteger(expected.repoId) || !validId(expected.datasetId) ||
-        typeof expected.defaultBranch !== 'string') throw error(400,'缺少仓库身份。');
+        typeof expected.defaultBranch !== 'string') throw error(400,githubText('缺少仓库身份。'));
     const scope = {backend:'github',account:'github:'+expected.repoId,repoId:expected.repoId,
       datasetId:expected.datasetId,defaultBranch:expected.defaultBranch};
     const budget = options.maxGets ?? 1000;
-    if (!Number.isSafeInteger(budget) || budget < 1) throw error(400,'检查预算无效。');
+    if (!Number.isSafeInteger(budget) || budget < 1) throw error(400,githubText('检查预算无效。'));
     let scan = inspection;
     if (continuation) {
       if (!scan || continuation !== scan.handle || !scan.resume ||
-          JSON.stringify(scan.scope) !== JSON.stringify(scope)) throw error(409,'请重新检查当前仓库。');
+          JSON.stringify(scan.scope) !== JSON.stringify(scope)) throw error(409,githubText('请重新检查当前仓库。'));
     } else {
-      if (scan && !scan.resume) throw error(409,'检查正在进行。');
+      if (scan && !scan.resume) throw error(409,githubText('检查正在进行。'));
       if (scan) { scan.stale = true; scan.resume(); }
       scan = inspection = {scope,head:null,issues:[],gets:0,checked:0,trees:0,history:0,
         handle:Object.freeze({}),resume:null,stale:false};
@@ -522,7 +524,7 @@ function createGithubAdapterV030({owner, repo, token, fetch, now, sleep, seriali
       issues:scan.issues.map(i=>({...i})),counts:{gets:scan.gets,objects:scan.checked,trees:scan.trees,
         priorHeads:scan.history},cancelled:false,budgetReached:false,continuation:null,...flags});
     const check = () => {
-      if (scan.stale || scan.signal?.aborted) throw error(null,'已取消检查。',{code:'Cancelled'});
+      if (scan.stale || scan.signal?.aborted) throw error(null,githubText('已取消检查。'),{code:'Cancelled'});
     };
     async function checkpoint() {
       check();
@@ -573,7 +575,7 @@ function createGithubAdapterV030({owner, repo, token, fetch, now, sleep, seriali
             if (!m || await shard(m[2])!==m[1] || entry.type!=='blob' || entry.mode!=='100644' ||
                 !validSha(entry.sha) || !Number.isSafeInteger(entry.size) || entry.size<0) {
               if (m) invalid.add(m[2]);
-              issue('InvalidPath',kind,m?.[2]||'',(snapshot===ctx?'':'旧快照 '+snapshot.sha.slice(0,12)+' ')+group+'/'+path);
+              issue('InvalidPath',kind,m?.[2]||'',(snapshot===ctx?'':githubText('旧快照 {sha} ',{sha:snapshot.sha.slice(0,12)}))+group+'/'+path);
               continue;
             }
             files.set(m[2],entry);
@@ -640,7 +642,7 @@ function createGithubAdapterV030({owner, repo, token, fetch, now, sleep, seriali
                     if (d.seq<=baseline.seq) issue(d.seq===baseline.seq?'SameSeqChanged':'SeqRollback',kind,id);
                   } catch (e) {
                     if (e.status!==423 && e.status!==413) throw e;
-                    issue('InvalidObject',kind,id,'旧描述 '+old.sha.slice(0,12));
+                    issue('InvalidObject',kind,id,githubText('旧描述 {sha}',{sha:old.sha.slice(0,12)}));
                   }
                 }
                 if (d.deleted && body) issue('TombstoneBody',kind,id);

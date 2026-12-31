@@ -8,7 +8,7 @@ function applyCompanionFieldValues(character,fields){
 async function writeCompanionFields(role,fields) {
  const stamp=Object.fromEntries(Object.keys(fields).map(key=>[key,iso()+'#'+uid()]));
  await queueWrite(()=>roleWriteV027(role.id,latest=>{
-  if(latest.mode!=='companion')throw appError('这张角色卡已无法保存陪伴设置。请重新打开角色页。');
+  if(latest.mode!=='companion')throw appError(t('这张角色卡已无法保存陪伴设置。请重新打开角色页。'));
   applyCompanionFieldValues(latest,fields);
   latest.companionFieldStamps={...latest.companionFieldStamps,...stamp};
  }));
@@ -34,7 +34,7 @@ function autosaveCompanionField(label,input,role,key,read){
    const value=read();
    input.removeAttribute('aria-invalid');
    await writeCompanionFields(role,{[key]:value});
-   previous=draft;feedback('已保存');return true;
+   previous=draft;feedback(t('已保存'));return true;
   }catch(error){input.setAttribute('aria-invalid','true');feedback(safe(error.message),true);return false;}
  };
  input.addEventListener('blur',()=>void save());
@@ -44,7 +44,7 @@ function companionAnniversaryValues(text){
  return text.split('\n').map(line=>line.trim()).filter(Boolean).map(line=>{
   const match=line.match(/^(\d{2}-\d{2}|\d{4}-\d{2}-\d{2})\s+(.+)$/);
   const full=match&&(match[1].length===5?'2000-'+match[1]:match[1]);
-  if(!full||companionDate(full+'T12:00:00Z','UTC')!==full)throw appError('请检查纪念日格式：'+line);
+  if(!full||companionDate(full+'T12:00:00Z','UTC')!==full)throw appError(t("请检查纪念日格式：{line}",{line}));
   return {date:match[1],name:match[2]};
  });
 }
@@ -56,8 +56,8 @@ function safePhotoReference(value){
 }
 async function readReferencePhoto(file) {
  const extension=attachmentExtension(file);
- if(!attachmentImageExt.test(extension))throw appError('添加 PNG、JPG、WebP 或 GIF 参考照。');
- if(file.size>35*1024*1024)throw appError('图片超过 35 MB，缩小图片后再试。');
+ if(!attachmentImageExt.test(extension))throw appError(t('添加 PNG、JPG、WebP 或 GIF 参考照。'));
+ if(file.size>35*1024*1024)throw appError(t('图片超过 35 MB，缩小图片后再试。'));
  const bitmap=await createImageBitmap(file,{imageOrientation:'from-image'});
  try{
   const canvas=document.createElement('canvas'),scale=Math.min(1,1536/Math.max(bitmap.width,bitmap.height));
@@ -75,7 +75,7 @@ async function readReferencePhoto(file) {
 }
 function assertReferenceRoleSize(role){
  if(new TextEncoder().encode(JSON.stringify(role)).length>referenceRoleBytes)
-  throw appError('角色与参考照的大小超过 15 MiB。请移除一张参考照或缩小图片后再保存。');
+  throw appError(t('角色与参考照的大小超过 15 MiB。请移除一张参考照或缩小图片后再保存。'));
 }
 let photoReferenceSelection=null;
 function renderPhotoReferencePick(role,model){
@@ -93,38 +93,38 @@ function renderPhotoReferencePick(role,model){
    const src=safePhotoReference(entry.data)||safeAttachmentThumb(entry.thumb);if(!src)continue;
    const row=wsEl(list,'div',null,'photo-reference-row-v029'),label=wsEl(row,'label',null,'check'),checkbox=wsEl(label,'input');
    checkbox.type='checkbox';checkbox.checked=state.selected.has(entry.id);
-   photoReferencePreviewButtonV029(row,entry,src,index);label.append(document.createTextNode(entry.label||entry.name||'参考照 '+(index+1)));
+   photoReferencePreviewButtonV029(row,entry,src,index);label.append(document.createTextNode(entry.label||entry.name||t('参考照 {n}',{n:companionDisplayCount(index+1)})));
    checkbox.onchange=()=>{
-    if(checkbox.checked&&state.selected.size>=max){checkbox.checked=false;note.textContent='此模型最多使用 '+max+' 张参考照。';return;}
+    if(checkbox.checked&&state.selected.size>=max){checkbox.checked=false;note.textContent=t("此模型最多使用 {max} 张参考照。",{max});return;}
     if(checkbox.checked)state.selected.set(entry.id,src);else state.selected.delete(entry.id);
     status();
    };
   }
-  for(const [key,name] of state.temp||[])wsButton(list,'移除临时图 '+name,()=>{state.temp.delete(key);state.selected.delete(key);render();});
+  for(const [key,name] of state.temp||[])wsButton(list,t("移除临时图 {name}",{name}),()=>{state.temp.delete(key);state.selected.delete(key);render();});
   status();
  };
  const status=()=>{
-  note.textContent=state.selected.size+' / '+max+' 张参考照'+(model?.minimum&&!state.selected.size?' · 请先在角色页添加参考照，或本次临时上传一张。':'');
+  note.textContent=t('{count} / {max} 张参考照',{count:companionDisplayCount(state.selected.size),max:companionDisplayCount(max)})+(model?.minimum&&!state.selected.size?t(' · 请先在角色页添加参考照，或本次临时上传一张。'):'');
  };
  for(const entry of (purpose==='identity'?photoAppearance(role).references:[])){
   const src=safePhotoReference(entry.data)||safeAttachmentThumb(entry.thumb);
   if(src&&state.selected.size<max)state.selected.set(entry.id,src);
  }
  const picker=wsEl(host,'input');picker.type='file';picker.accept='image/png,image/jpeg,image/webp,image/gif';picker.multiple=true;picker.hidden=true;
- if(purpose==='base')wsEl(host,'p','上传一张底图来修改（可选）。结果会很接近原图。','help');
- wsButton(host,purpose==='base'?'上传一张底图':'本次临时上传',()=>picker.click());
+ if(purpose==='base')wsEl(host,'p',t('上传一张底图来修改（可选）。结果会很接近原图。'),'help');
+ wsButton(host,purpose==='base'?t('上传一张底图'):t('本次临时上传'),()=>picker.click());
  picker.onchange=async()=>{
   const files=[...picker.files];picker.value='';
-  if(state.selected.size+files.length>max){note.textContent='此模型最多使用 '+max+' 张参考照。';return;}
+  if(state.selected.size+files.length>max){note.textContent=t("此模型最多使用 {max} 张参考照。",{max});return;}
   $('photoStart').disabled=true;picker.disabled=true;
   try{
    const images=await Promise.all(files.map(readReferencePhoto));
    if(photoReferenceSelection!==state||!$('photoDialog').open)return;
-   if(state.selected.size+images.length>max){note.textContent='此模型最多使用 '+max+' 张参考照。';return;}
+   if(state.selected.size+images.length>max){note.textContent=t("此模型最多使用 {max} 张参考照。",{max});return;}
    state.temp??=new Map();
    for(const image of images){state.temp.set(image.id,image.name);state.selected.set(image.id,image.data);}
    render();
-  }catch(error){note.textContent=safe(error.message)||'无法读取参考照。';}
+  }catch(error){note.textContent=safe(error.message)||t('无法读取参考照。');}
   finally{picker.disabled=false;$('photoStart').disabled=false;}
  };
  render();

@@ -409,13 +409,13 @@ async function diceMigrate(character){
   const source=current.cardV2?.data?.extensions?.[worldKey];
   if(![1,2].includes(source?.version))return false;
   const table=worldTable(current,null);if(!table)return false;
-  const list=history||[roleInitial(current,current.versionSource||'升级前原文')],at=iso();
-  const original=list.some(v=>v.source==='升级前原文'&&JSON.stringify(v.card.cardV2.data.extensions?.[worldKey])===JSON.stringify(source));
+  const list=history||[roleInitial(current,current.versionSource||RoleEditSource.beforeUpgrade)],at=iso();
+  const original=list.some(v=>v.source===RoleEditSource.beforeUpgrade&&JSON.stringify(v.card.cardV2.data.extensions?.[worldKey])===JSON.stringify(source));
   let number=list.at(-1).number;
-  if(!original)list.push({number:++number,at,source:'升级前原文',note:'世界表 v'+source.version,card:roleSnapshot(current)});
+  if(!original)list.push({number:++number,at,source:RoleEditSource.beforeUpgrade,note:'世界表 v'+source.version,card:roleSnapshot(current)});
   current.cardV2.data.extensions[worldKey]=table;
   current.cardVersion=++number;current.updatedAt=at;
-  list.push({number,at,source:'骰子迁移',note:'世界表 v'+source.version+' → v3，保留原有配置',card:roleSnapshot(current)});
+  list.push({number,at,source:RoleSource.diceMigration,note:'世界表 v'+source.version+' → v3，保留原有配置',card:roleSnapshot(current)});
   return list.length>31?[list[0],...list.slice(-30)]:list;
  },roleHistoryKey(character.id));
  const i=characters.findIndex(c=>c.id===character.id);if(i>=0&&next)characters[i]=next;
@@ -669,7 +669,7 @@ async function diceConsume(chat,user,deadline=Date.now()+5000){
   user.dice=user.dice.filter(i=>i.kind!=='entity'||current.entities[i.entityId]?.present);
   if(!user.dice.length)delete user.dice;
  }
- if(user.dice?.some(i=>i.status==='failed'))showToast('有骰子内容未写好，本轮已跳过相关项。');
+ if(user.dice?.some(i=>i.status==='failed'))showToast(t('有骰子内容未写好，本轮已跳过相关项。'));
  const liveEntities=(pending.entityWork||[]).filter(w=>diceJobs.has(w.ticket));
  if(carry.length||liveEntities.length){pending.items=carry;pending.entityWork=liveEntities;pending.status=carry.length?'writing':'ready'}
  else delete chat.pending;

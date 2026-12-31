@@ -1,4 +1,6 @@
+const syncText=typeof t==='function'?t:(key,values)=>key.split('@@',1)[0].replace(/\{(\w+)\}/g,(_,k)=>values[k]);
 async function syncSerializeV030(path, payload) {
+  const credentialError=typeof t==='function'?t:key=>key;
   if (payload === undefined) return undefined;
   // Catch credentials pasted into an otherwise legitimate chat or character field.
   const remembered = db ? (await db._all('secrets')).map(item=>item.value) : [];
@@ -8,7 +10,7 @@ async function syncSerializeV030(path, payload) {
     const archiveOnlySettings=k==='settings'&&v===archiveSettings&&mzCompanionSettingsSafe(v);
     if ((!archiveOnlySettings&&/^(api[_-]?key|authorization|credentials|secrets|profiles|settings)$/i.test(k)) ||
         (typeof v === 'string' && keys.some(key=>v.includes(key)))) {
-      throw Object.assign(Error('这份内容含本机连接凭据或设置，已停止上传。请检查后重试。'), {localValidation:true});
+      throw Object.assign(Error(credentialError('这份内容含本机连接凭据或设置，已停止上传。请检查后重试。')), {localValidation:true});
     }
     return v;
   });
@@ -35,7 +37,7 @@ function syncGithubStorageV030(repoId) {
         const tx = db.db.transaction(['meta','characters'],'readwrite');
         let cause;
         tx.oncomplete = () => resolve();
-        tx.onerror = tx.onabort = () => reject(cause || tx.error || Error('本机关联保存失败。'));
+        tx.onerror = tx.onabort = () => reject(cause || tx.error || Error(syncText('本机关联保存失败。')));
         try { update(tx.objectStore('meta'),tx.objectStore('characters')); }
         catch (error) { cause = error; tx.abort(); }
       });

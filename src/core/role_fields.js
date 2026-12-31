@@ -1,59 +1,62 @@
 /* Positive content projection. Paths are also the presence map for schema 1 snapshots. */
+// 手动编辑的存储来源，保持旧版值。
+const RoleEditSource=Object.freeze({beforeUpgrade:'升级前原文',manual:'手动编辑',blank:'新建空白'});
 const RoleFieldsC1=(()=>{
+ const roleFieldText=typeof t==='function'?t:(key,values)=>key.split('@@',1)[0].replace(/\{(\w+)\}/g,(_,k)=>values[k]);
  const data='cardV2.data',ext=data+'.extensions',pack=ext+'.mizuki_smallpack_v06',odm=ext+'.mizuki_od_v08';
  const fields=[],companion=['met','tailRounds','anniversaries','weatherCity'];
- const groups=(id,label,prefix,keys)=>{for(const key of keys.split(' '))fields.push({id,label,path:prefix?prefix+'.'+key:key});};
- groups('F01','名字','','name displayName');groups('F01','名字',data,'name');
- groups('F02','列表简介','','intro');groups('F02','列表简介',pack,'intro');
+ const groups=(id,labelId,label,prefix,keys)=>{for(const key of keys.split(' '))fields.push({id,labelId,label,path:prefix?prefix+'.'+key:key});};
+ groups('F01','name',roleFieldText('名字'),'','name displayName');groups('F01','name',roleFieldText('名字'),data,'name');
+ groups('F02','listIntro',roleFieldText('列表简介'),'','intro');groups('F02','listIntro',roleFieldText('列表简介'),pack,'intro');
  for(const root of ['od',odm+'.od']){
-  groups('F01','名字',root+'.header','name');
-  groups('F02','简介',root+'.fields','intro');
-  groups('F03','头部设定',root+'.header','personality age occupation relationship hobby fetish');
-  groups('F03','角色设定',root+'.fields','apd ed notes');
-  groups('F05','剧情场景',root+'.fields','scenario');groups('F05','开场白',root,'greetings');
-  groups('F12','导入材料',root,'sources mapping version');
+  groups('F01','name',roleFieldText('名字'),root+'.header','name');
+  groups('F02','intro',roleFieldText('简介'),root+'.fields','intro');
+  groups('F03','profile',roleFieldText('头部设定'),root+'.header','personality age occupation relationship hobby fetish');
+  groups('F03','character',roleFieldText('角色设定'),root+'.fields','apd ed notes');
+  groups('F05','storyScenario',roleFieldText('剧情场景'),root+'.fields','scenario');groups('F05','greeting',roleFieldText('开场白'),root,'greetings');
+  groups('F12','material',roleFieldText('导入材料'),root,'sources mapping version');
  }
- groups('F04','卡文',data,'description personality mes_example creator_notes system_prompt post_history_instructions');
- groups('F04','RP 默认规则','rpRules','identity agency');
- groups('F05','剧情场景与开场白',data,'scenario first_mes alternate_greetings');groups('F05','开场白语言',ext,'mizuki_greeting_languages');
- groups('F06','补充与形象','','supplement avatar voiceSamples');groups('F06','补充',pack,'supplement');
- groups('F07','检索设置','referenceSettings','mode companionMode workMode mixedMode showCompanionCitations budget excerptBudget timeout chapterEvery companionWindow dayDraft crossChat review reviewPrefilter reviewFix dayDraftTuning');
- groups('F08','追踪器','tracker','definition enabled');groups('F08','追踪器',pack+'.tracker','definition enabled');groups('F08','追踪器定义',odm,'tracker');
- groups('F09','世界表',ext,'mizuki_world');groups('F10','资料库','','lore worldBookImports');groups('F10','资料库',pack,'lore');groups('F10','世界书',data,'character_book');
- groups('F11','兼容内容',ext,'regex_scripts depth_prompt tavern_helper TavernHelper_scripts');groups('F11','快捷回复','','quickReplies');groups('F11','快捷回复',pack,'quickReplies');
- groups('F12','作者资料',data,'tags creator character_version');groups('F12','格式','cardV2','spec spec_version');groups('F12','导入格式',odm,'version');
- groups('F13','外貌','photoAppearance','description style references');groups('F14','陪伴设置','companionSettings',companion.join(' '));
+ groups('F04','card',roleFieldText('卡文'),data,'description personality mes_example creator_notes system_prompt post_history_instructions');
+ groups('F04','rpRules',roleFieldText('RP 默认规则'),'rpRules','identity agency');
+ groups('F05','storyScenarioGreetings',roleFieldText('剧情场景与开场白'),data,'scenario first_mes alternate_greetings');groups('F05','greetingLanguage',roleFieldText('开场白语言'),ext,'mizuki_greeting_languages');
+ groups('F06','extras',roleFieldText('补充与形象'),'','supplement avatar voiceSamples');groups('F06','supplement',roleFieldText('补充'),pack,'supplement');
+ groups('F07','retrieval',roleFieldText('检索设置'),'referenceSettings','mode companionMode workMode mixedMode showCompanionCitations budget excerptBudget timeout chapterEvery companionWindow dayDraft crossChat review reviewPrefilter reviewFix dayDraftTuning');
+ groups('F08','tracker',roleFieldText('追踪器'),'tracker','definition enabled');groups('F08','tracker',roleFieldText('追踪器'),pack+'.tracker','definition enabled');groups('F08','trackerDefinition',roleFieldText('追踪器定义'),odm,'tracker');
+ groups('F09','world',roleFieldText('世界表'),ext,'mizuki_world');groups('F10','library',roleFieldText('资料库@@角色字段'),'','lore worldBookImports');groups('F10','library',roleFieldText('资料库@@角色字段'),pack,'lore');groups('F10','worldBook',roleFieldText('世界书'),data,'character_book');
+ groups('F11','compatibility',roleFieldText('兼容内容'),ext,'regex_scripts depth_prompt tavern_helper TavernHelper_scripts');groups('F11','quickReplies',roleFieldText('快捷回复'),'','quickReplies');groups('F11','quickReplies',roleFieldText('快捷回复'),pack,'quickReplies');
+ groups('F12','author',roleFieldText('作者资料'),data,'tags creator character_version');groups('F12','format',roleFieldText('格式'),'cardV2','spec spec_version');groups('F12','importFormat',roleFieldText('导入格式'),odm,'version');
+ groups('F13','appearance',roleFieldText('外貌'),'photoAppearance','description style references');groups('F14','companion',roleFieldText('陪伴设置'),'companionSettings',companion.join(' '));
  const localFields=[];
  function local(id,label,scope,prefix,keys){
   for(const key of keys.split(' '))localFields.push({id,label,scope,path:prefix?prefix+'.'+key:key});
  }
- local('F15','陪伴人工档案','companion','archive','relationship days voice corrections settings.emotion settings.workOpening settings.ownLife settings.assembly');
- local('F16','角色用途','local','','mode');
+ local('F15',roleFieldText('陪伴人工档案'),'companion','archive','relationship days voice corrections settings.emotion settings.workOpening settings.ownLife settings.assembly');
+ local('F16',roleFieldText('角色用途'),'local','','mode');
  for(const root of ['tavern',pack+'.tavern']){
-  local('F17','兼容与显示偏好','local',root,'macros regex htmlPanels dynamicPolicy worldMode worldBudgetChars depthEnabled cacheLayoutV029 statusPlacementV029');
-  local('F18','MVU 配置','local',root,'mvu mvuAuxHistoryV028');
-  local('F23','辅助模型请求','authorization',root,'mvuAuxUpdateV028');
-  local('F24','陪伴兼容与深度许可','authorization',root,'companionMacros companionRegex depthLimit depthLimits');
-  local('F26','共享运行域','authorization',root,'sharedRealmV028');
+  local('F17',roleFieldText('兼容与显示偏好'),'local',root,'macros regex htmlPanels dynamicPolicy worldMode worldBudgetChars depthEnabled cacheLayoutV029 statusPlacementV029');
+  local('F18',roleFieldText('MVU 配置'),'local',root,'mvu mvuAuxHistoryV028');
+  local('F23',roleFieldText('辅助模型请求'),'authorization',root,'mvuAuxUpdateV028');
+  local('F24',roleFieldText('陪伴兼容与深度许可'),'authorization',root,'companionMacros companionRegex depthLimit depthLimits');
+  local('F26',roleFieldText('共享运行域'),'authorization',root,'sharedRealmV028');
  }
- local('F17','显示偏好','local','','hideOdGreetingTitle statusSidebarCollapsedV028 cacheImportV029');
- local('F17','历史隐藏字段','local','','hiddenLatestOnly');
- local('F17','角色回复长度','local','','replyLengthPref');
- local('F17','表情识别','local','','expressionSource');
- local('F17','立绘','local','','spriteMode');
- local('F17','角色采样参数','local','','generationParams useCardGenerationParams');
- local('F18','本机脚本与插件选择','local','','scriptControlsV026.disabledScripts scriptPluginsV026 scriptToastModeV030');
- local('F19','版本与运行状态','metadata','','tracker.revision photoReferenceStamp companionFieldStamps cardVersion updatedAt');
- local('F19','版本与运行状态','metadata',pack+'.tracker','revision');
- local('F20','身份与管理','metadata','','id builtIn cardEdited createdAt sourceId cloudSource copyOfV028 cardImportReport versionSource roleArchived appearanceSharingV027');
- local('F20','卡片来源','metadata',ext,'mizuki_source_id');
- local('F21','全局设置','global','','settings provider profiles secrets');
+ local('F17',roleFieldText('显示偏好'),'local','','hideOdGreetingTitle statusSidebarCollapsedV028 cacheImportV029');
+ local('F17',roleFieldText('历史隐藏字段'),'local','','hiddenLatestOnly');
+ local('F17',roleFieldText('角色回复长度'),'local','','replyLengthPref');
+ local('F17',roleFieldText('表情识别'),'local','','expressionSource');
+ local('F17',roleFieldText('立绘'),'local','','spriteMode');
+ local('F17',roleFieldText('角色采样参数'),'local','','generationParams useCardGenerationParams');
+ local('F18',roleFieldText('本机脚本与插件选择'),'local','','scriptControlsV026.disabledScripts scriptPluginsV026 scriptToastModeV030');
+ local('F19',roleFieldText('版本与运行状态'),'metadata','','tracker.revision photoReferenceStamp companionFieldStamps cardVersion updatedAt');
+ local('F19',roleFieldText('版本与运行状态'),'metadata',pack+'.tracker','revision');
+ local('F20',roleFieldText('身份与管理'),'metadata','','id builtIn cardEdited createdAt sourceId cloudSource copyOfV028 cardImportReport versionSource roleArchived appearanceSharingV027');
+ local('F20',roleFieldText('卡片来源'),'metadata',ext,'mizuki_source_id');
+ local('F21',roleFieldText('全局设置'),'global','','settings provider profiles secrets');
  for(const prefix of ['',pack]){
-  local('F22','脚本授权','authorization',prefix,'scriptPermission scriptControlsV026.confirmed scriptControlsV026.generate scriptControlsV026.editHistory scriptControlsV026.injectPrompt scriptControlsV026.network scriptControlsV026.domains');
+  local('F22',roleFieldText('脚本授权'),'authorization',prefix,'scriptPermission scriptControlsV026.confirmed scriptControlsV026.generate scriptControlsV026.editHistory scriptControlsV026.injectPrompt scriptControlsV026.network scriptControlsV026.domains');
  }
- local('F25','本机信任账本','authorization','','scriptRestoredPermissionsV026 meta.mizuki:local-script-trust:v027');
- local('F26','共享运行域账本','authorization','meta','mizuki:local-shared-realm:v028');
- local('F27','敏感追踪器读取','confirmation',ext+'.mizuki_world','items[].reads entities[].reads');
+ local('F25',roleFieldText('本机信任账本'),'authorization','','scriptRestoredPermissionsV026 meta.mizuki:local-script-trust:v027');
+ local('F26',roleFieldText('共享运行域账本'),'authorization','meta','mizuki:local-shared-realm:v028');
+ local('F27',roleFieldText('敏感追踪器读取'),'confirmation',ext+'.mizuki_world','items[].reads entities[].reads');
  const unsafe=new Set(['__proto__','constructor','prototype']);
  const record=x=>x!==null&&typeof x==='object'&&!Array.isArray(x);
  function stable(x){
@@ -67,7 +70,7 @@ const RoleFieldsC1=(()=>{
   return {present:true,value:obj};
  }
  function write(obj,path,cell){
-  if(path.some(k=>unsafe.has(k)))throw Error('无效的字段路径');
+  if(path.some(k=>unsafe.has(k)))throw Error(roleFieldText('无效的字段路径'));
   for(const k of path.slice(0,-1)){if(!record(obj[k])){if(!cell.present)return;obj[k]={};}obj=obj[k];}
   if(cell.present)obj[path.at(-1)]=structuredClone(cell.value);else delete obj[path.at(-1)];
  }
@@ -78,7 +81,7 @@ const RoleFieldsC1=(()=>{
    const base=prefix.split('.'),known=new Set(paths.filter(f=>f.path.startsWith(prefix+'.')).map(f=>f.parts[base.length]));
    for(const role of roles)for(const k of Object.keys(read(role,base).value||{})){
     if(unsafe.has(k)||reserved.has(k)||known.has(k))continue;
-    paths.push({id:'F12',label:'其他卡片扩展',path:[...base,k].join('.'),parts:[...base,k],unknown:true});known.add(k);
+    paths.push({id:'F12',labelId:'extensions',label:roleFieldText('其他卡片扩展'),path:[...base,k].join('.'),parts:[...base,k],unknown:true});known.add(k);
    }
   }
   return paths;
@@ -113,10 +116,10 @@ const RoleFieldsC1=(()=>{
    return true;
   }
   const describe=(value,limited)=>{
-   if(value===undefined)return '缺失，0 字节';
-   const type=value===null?'null':Array.isArray(value)?'数组':typeof value;
-   if(limited)return type+'，字节数未统计';
-   return type+'，'+new TextEncoder().encode(JSON.stringify(value)).length+' 字节';
+   if(value===undefined)return roleFieldText('缺失，0 字节');
+   const type=value===null?'null':Array.isArray(value)?roleFieldText('数组'):typeof value;
+   if(limited)return roleFieldText('{type}，字节数未统计',{type});
+   return roleFieldText('{type}，{size} 字节',{type,size:new TextEncoder().encode(JSON.stringify(value)).length});
   };
   const keys=[...new Set([...Object.keys(previous),...Object.keys(next)])];
   for(const [index,key] of keys.entries()){
@@ -140,7 +143,7 @@ const RoleFieldsC1=(()=>{
      if(left!==undefined&&right!==undefined)return;
     }
     total++;if(details.length===3)return;
-    const show=v=>v===undefined?'（无）':JSON.stringify(v);
+    const show=v=>v===undefined?roleFieldText('（无）'):JSON.stringify(v);
     const from=show(left),to=show(right);
     let i=0;while(i<from.length&&from[i]===to[i])i++;
     const start=Math.max(0,i-18);
@@ -149,13 +152,13 @@ const RoleFieldsC1=(()=>{
    }
    visit(a,b,JSON.parse(key));
    if(!total&&!truncated)continue;
-   const lines=['其他卡片扩展 '+JSON.parse(key).join('.')+'（JSON UTF-8：'+describe(a,truncated)+' → '+describe(b,truncated)+'）',...details];
-   if(truncated)lines.push('另有 '+Math.max(1,total-details.length)+'+ 处待核对');
-   else if(total>details.length)lines.push('另有 '+(total-details.length)+' 处');
+   const lines=[roleFieldText('其他卡片扩展 {path}（JSON UTF-8：{before} → {after}）',{path:JSON.parse(key).join('.'),before:describe(a,truncated),after:describe(b,truncated)}),...details];
+   if(truncated)lines.push(roleFieldText('另有 {count}+ 处待核对',{count:Math.max(1,total-details.length)}));
+   else if(total>details.length)lines.push(roleFieldText('另有 {count} 处',{count:total-details.length}));
    messages.push(lines.join('\n'));
    if(truncated&&remaining<=0){
     const rest=keys.length-index-1;
-    if(rest)messages.push('本次比较预算已用尽，后续 '+rest+' 个扩展键未展开。');
+    if(rest)messages.push(roleFieldText('本次比较预算已用尽，后续 {count} 个扩展键未展开。',{count:rest}));
     break;
    }
   }
@@ -226,7 +229,7 @@ const RoleFieldsC1=(()=>{
  const controlKeys=['confirmed','generate','editHistory','injectPrompt','network','domains'];
  function assertSafe(before,next){
   const changed=before&&target(before)!==target(next),mirror=read(next,pack.split('.')).value||{};
-  function check(ok){if(!ok)throw Error('许可与本机执行目标不一致，请重新核对');}
+  function check(ok){if(!ok)throw Error(roleFieldText('许可与本机执行目标不一致，请重新核对'));}
   const restricted=next.mode==='companion'||before?.scriptPermission==='deny';
   const permission=r=>r?.scriptPermission||'ask';
   const expected=restricted?'deny':changed?'ask':permission(before);
@@ -344,9 +347,9 @@ const RoleFieldsC1=(()=>{
    if(keepManaged&&['lore',pack+'.lore','supplement',pack+'.supplement','avatar'].includes(field.path))continue;
    const cell=read(input,field.parts),old=read(before,field.parts);
    if(legacy&&!cell.present||!appearance&&field.id==='F13'||stable(cell)===stable(old))continue;
-   if(before&&field.id==='F08'&&field.parts.at(-1)!=='enabled'){add('tracker','追踪器定义变更需与对话恢复点一起保存');continue;}
-   if(before&&field.id==='F12'&&field.parts[0]==='cardV2'&&field.parts.length===2){if(old.present&&cell.present)add('format','卡片格式变更需单独导入');if(old.present||!cell.present)continue;}
-   if(field.parts[0]==='rpRules'&&cell.present&&typeof cell.value!=='boolean'){add('settings','请核对 RP 默认规则开关');continue;}
+   if(before&&field.id==='F08'&&field.parts.at(-1)!=='enabled'){add('tracker',roleFieldText('追踪器定义变更需与对话恢复点一起保存'));continue;}
+   if(before&&field.id==='F12'&&field.parts[0]==='cardV2'&&field.parts.length===2){if(old.present&&cell.present)add('format',roleFieldText('卡片格式变更需单独导入'));if(old.present||!cell.present)continue;}
+   if(field.parts[0]==='rpRules'&&cell.present&&typeof cell.value!=='boolean'){add('settings',roleFieldText('请核对 RP 默认规则开关'));continue;}
    if(field.id==='F07'&&cell.present){
     const key=field.parts.at(-1),v=cell.value;
     const limits={budget:[500,16000],excerptBudget:[1,16000],timeout:[1,30],chapterEvery:[5,200]};
@@ -356,7 +359,7 @@ const RoleFieldsC1=(()=>{
     else{
      try{validateRoleReference(key,v,out);valid=true;}catch{valid=false;}
     }
-    if(!valid){add('settings','检索设置需要核对：'+key);continue;}
+    if(!valid){add('settings',roleFieldText('检索设置需要核对：{key}',{key}));continue;}
    }
    if(field.id==='F10'&&cell.present&&old.present)cell.value=cacheEntries(cell.value,old.value);
    write(out,field.parts,cell);
@@ -367,7 +370,7 @@ const RoleFieldsC1=(()=>{
   const prior=reads(before);
   for(const item of reads(out))if(!prior.has(item)){
    const [,id,name,key,label]=JSON.parse(item);
-   add('reads','允许骰子/NPC「'+(name||id)+'」读取追踪器字段「'+label+'」（'+key+'）');
+   add('reads',roleFieldText('允许骰子/NPC「{name}」读取追踪器字段「{label}」（{key}）',{name:name||id,label,key}));
   }
   if(!confirmReads&&pending.some(p=>p.code==='reads')){
    const path=(ext+'.mizuki_world').split('.');write(out,path,read(before,path));
@@ -399,61 +402,62 @@ const RoleFieldsC1=(()=>{
   return result;
  }
  function stamp(known,now,suffix){
-  if(!Number.isFinite(now))throw Error('本机时间无效，请核对后恢复');
-  let t=now;
+  if(!Number.isFinite(now))throw Error(roleFieldText('本机时间无效，请核对后恢复'));
+  let timestamp=now;
   for(const value of known){
    if(value==null||value==='')continue;
-   const time=stampTime(value);if(!Number.isFinite(time))throw Error('时间标记无效，请先核对版本');
+   const time=stampTime(value);if(!Number.isFinite(time))throw Error(roleFieldText('时间标记无效，请先核对版本'));
    // Without milliseconds, Z sorts after the dot of the same second.
-   t=Math.max(t,time+(value[19]==='Z'?1000:1));
+   timestamp=Math.max(timestamp,time+(value[19]==='Z'?1000:1));
   }
-  if(t>Date.UTC(9999,11,31,23,59,59,999))throw Error('时间标记超出可递增范围，请核对版本');
-  const next=new Date(t).toISOString()+'#'+suffix;
-  if(!Number.isFinite(stampTime(next))||known.some(v=>v&&next<=v))throw Error('无法生成更高的时间标记');
+  if(timestamp>Date.UTC(9999,11,31,23,59,59,999))throw Error(roleFieldText('时间标记超出可递增范围，请核对版本'));
+  const next=new Date(timestamp).toISOString()+'#'+suffix;
+  if(!Number.isFinite(stampTime(next))||known.some(v=>v&&next<=v))throw Error(roleFieldText('无法生成更高的时间标记'));
   return next;
  }
  function losses(before,next){
   const a=before?.photoAppearance||{},b=next?.photoAppearance||{},list=[];
-  if((a.references?.length||0)>(b.references?.length||0))list.push(['references','参考照从 '+a.references.length+' 张减少到 '+(b.references?.length||0)+' 张']);
-  for(const [key,label] of [['description','外貌描述'],['style','画风']])if(String(a[key]||'').trim()&&!String(b[key]||'').trim())list.push([key,'清空'+label]);
+  if((a.references?.length||0)>(b.references?.length||0))list.push(['references',roleFieldText('参考照从 {before} 张减少到 {after} 张',{before:a.references.length,after:b.references?.length||0})]);
+  for(const [key,label] of [['description',roleFieldText('外貌描述')],['style',roleFieldText('画风')]])if(String(a[key]||'').trim()&&!String(b[key]||'').trim())list.push([key,roleFieldText('清空{label}',{label})]);
   return list;
  }
  function preview(before,card){
-  const result=[],groups=new Set(),hasOD=!!(before.od||card.od||read(before,(odm+'.od').split('.')).value||read(card,(odm+'.od').split('.')).value);
+  const result=[],groups=new Set(),families={
+   name:['name',data+'.name','od.header.name',odm+'.od.header.name'],
+   intro:['od.fields.intro',odm+'.od.fields.intro',data+'.creator_notes'],listIntro:['intro',pack+'.intro']
+  };
+  const hasOD=!!(before.od||card.od||read(before,(odm+'.od').split('.')).value||read(card,(odm+'.od').split('.')).value);
   for(const f of entries(before,card)){
    const from=read(before,f.parts),to=read(card,f.parts);
    if(f.id==='F10')for(const cell of [from,to])if(cell.present)cell.value=cacheEntries(cell.value);
    const a=stable(from),b=stable(to);
    if(a===b)continue;
-   let label=f.label+' · '+f.parts.at(-1),group=f.path;
-   const names=['name',data+'.name','od.header.name',odm+'.od.header.name'];
-   if(names.includes(f.path)){label='名字';group='名字';}
-   if(f.path==='displayName')label='显示名';
-   const odIntro=['od.fields.intro',odm+'.od.fields.intro',data+'.creator_notes'];
-   if(odIntro.includes(f.path)||['intro',pack+'.intro'].includes(f.path)){
-    if(f.path===data+'.creator_notes'&&!hasOD)label='作者备注';
+   let label=f.label+' · '+f.parts.at(-1),group=null;
+   if(families.name.includes(f.path)){label=roleFieldText('名字');group='name';}
+   if(f.path==='displayName')label=roleFieldText('显示名');
+   const odIntro=families.intro;
+   if(odIntro.includes(f.path)||families.listIntro.includes(f.path)){
+    if(f.path===data+'.creator_notes'&&!hasOD)label=roleFieldText('作者备注');
     else{
      const isOD=hasOD&&(odIntro.includes(f.path)||(a===stable(read(before,['od','fields','intro']))&&b===stable(read(card,['od','fields','intro']))));
-     label=isOD?'简介':'列表简介';group=label;
+     label=isOD?roleFieldText('简介'):roleFieldText('列表简介');group=isOD?'intro':'listIntro';
     }
    }
    const key=stable([group||f.parts,a,b]);if(groups.has(key))continue;groups.add(key);
-   result.push({field:f,label,from,to});
+   result.push({field:f,label,group,from,to});
   }
-  const sources={'name':'角色','cardV2.data.name':'V2','od.header.name':'顶层 OD',[odm+'.od.header.name']:'OD 镜像',
-   'intro':'角色列表',[pack+'.intro']:'扩展包列表','od.fields.intro':'顶层 OD',[odm+'.od.fields.intro']:'OD 镜像',[data+'.creator_notes']:'V2 作者备注'};
-  const families={'名字':['name',data+'.name','od.header.name',odm+'.od.header.name'],
-   '简介':['od.fields.intro',odm+'.od.fields.intro',data+'.creator_notes'],'列表简介':['intro',pack+'.intro']};
-  for(const [label,paths] of Object.entries(families)){
+  const sources={'name':roleFieldText('角色'),'cardV2.data.name':'V2','od.header.name':roleFieldText('顶层 OD'),[odm+'.od.header.name']:roleFieldText('OD 镜像'),
+   'intro':roleFieldText('角色列表'),[pack+'.intro']:roleFieldText('扩展包列表'),'od.fields.intro':roleFieldText('顶层 OD'),[odm+'.od.fields.intro']:roleFieldText('OD 镜像'),[data+'.creator_notes']:roleFieldText('V2 作者备注')};
+  for(const [group,paths] of Object.entries(families)){
    const pairs=new Map();
    for(const path of paths){
     const from=read(before,path.split('.')),to=read(card,path.split('.'));if(!from.present&&!to.present)continue;
     const pair=stable([from,to]);if(!pairs.has(pair))pairs.set(pair,[]);
     pairs.get(pair).push(sources[path]);
    }
-   if(pairs.size>1)for(const row of result.filter(row=>row.label===label)){
+   if(pairs.size>1)for(const row of result.filter(row=>row.group===group)){
     const names=pairs.get(stable([row.from,row.to]));
-    if(names)row.label=label+' · '+names.join(' / ');
+    if(names)row.label+=' · '+names.join(' / ');
    }
   }
   return result;

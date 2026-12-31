@@ -14,11 +14,11 @@ OPEN_SOURCE_NAME = ('Our'+'Dream')
 OPEN_SOURCE_ATTRIBUTIONS = tuple('('+name+')' for name in ('Claude','Codex','GPT','Gemini')) + ('Claude '+'acceptance','acceptance '+'fix')
 LOCAL_EXEMPTIONS = {
     # The two approved first-use disclosures describe optional sync destinations.
-    'ui/usage_notice.js': 'a00a552ff274dea7448c847a4486eff91371065f904ef57da4bf5a149bf1f514',
-    'data/08199_release_changes.js': 'bc7e34f63d5ed37725c4e09d86a553c03fa687622e4a9055fbaee4eb3ea7978c',
+    'ui/usage_notice.js': 'a976eb2172900a21b0523c42e00bf4b23076b3a149559d138b5c048c2740cb95',
+    'data/08199_release_changes.js': '7907dcf48be47a40b19857ad8dc1c3fc0fa9a35d3ab0858facfab79bb179cd28',
     'sandbox/16945_shared_core.js': '228fb32046bbc8fb4878fa268b248aef2e3271aa3a2db00aa92f2261f89b6fd3',
     'sandbox/17401_serialized_bootstrap.js': 'fd2c7a30819aa9e94bc8ce4cc37cdf359d645a2f484ef4d54fd75de41724d896',
-    'scripts/21262_mirror_coalescing.js': 'c8e36aed7d1b628b376eeaa69d8f488a4b981b02a9aed3181cdada6344889b00',
+    'scripts/21262_mirror_coalescing.js': '7e00f256e4ea43f2383a52388d34ffad5ebf27592d8f66735368c6e1d8db396d',
 }
 JS_SCAN = r"""
 const fs = require('node:fs');
@@ -209,9 +209,16 @@ def scan_local(fragments, sandbox):
         counts = {word: raw.count(word.encode()) for word in LOCAL_WORDS}
         # Only the name of the empty settings section appears in the local client.
         if name == 'ui/19777_presentation_layout.js':
-            placeholder = "sync=settingsGroupV028(root,'syncSettingsV030','同步')".encode()
+            placeholder = "sync=settingsGroupV028(root,'syncSettingsV030',t('同步'))".encode()
             if raw.count(placeholder) == 1:
                 counts['同步'] -= 1
+        # Dictionary copies of the same two disclosures and the empty section label.
+        if name == 'i18n/en_shell.js':
+            notice = (SRC / 'ui/usage_notice.js').read_text(encoding='utf-8')
+            for key in re.findall(r"t\('([^'\n]*同步[^'\n]*)',", notice) + ['同步']:
+                literal = json.dumps(key, ensure_ascii=False).encode() + b':'
+                if raw.count(literal) == 1:
+                    counts['同步'] -= 1
         digest = LOCAL_EXEMPTIONS.get(name)
         if digest and sha(raw) == digest and sha((SRC / name).read_bytes()) == digest:
             exempted[name] = {'sha256': digest, 'hits': counts}

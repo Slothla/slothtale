@@ -7,7 +7,7 @@ function renderCardBlockButtons(list,chat){
   const bubble=row.querySelector(':scope > .bubble'),id=row.dataset.messageId;
   const button=bubble.querySelector(':scope > .collect-card');
   if(!ids.has(id)){button?.remove();continue;}
-  if(!button)wsButton(bubble,'收进角色库',()=>openCardBlocks(id),'collect-card').disabled=settingsBusy();
+  if(!button)wsButton(bubble,t('收进角色库'),()=>openCardBlocks(id),'collect-card').disabled=settingsBusy();
  }
 }
 
@@ -80,11 +80,11 @@ async function prepareCardBlock(card){
   try{
    const parsed=ODTracker.parse(source.text);
    tracker={definition:parsed.definition,enabled:true,revision:uid()};
-   if(parsed.ignoredText)warnings.push('已忽略追踪器 JSON 以外的文字。');
+   if(parsed.ignoredText)warnings.push(t('已忽略追踪器 JSON 以外的文字。'));
    warnings.push(...parsed.warnings);
   }catch(error){
    mapping[source.id]={type:'ignore'};
-   warnings.push('将跳过追踪器，保留原始文件。'+error.message);
+   warnings.push(t('将跳过追踪器，保留原始文件。{message}',{message:error.message}));
   }
  }
  const draft=ODImport.prepare(entries,mapping,{name:card.name});
@@ -98,29 +98,29 @@ function openCardBlocks(messageId){
  const cards=parseCardBlocks(messages,messageId).reverse();
  function title(c){
   const start=messages.findIndex(m=>m.id===c.messageIds[0])+1;
-  return '第 '+start+' 条消息起 · '+(c.name||'未命名')+' · '+c.version;
+  return t('第 {n} 条消息起 · {name} · {version}',{n:roleNumber(start),name:c.name||t('未命名'),version:c.version});
  }
  const complete=cards.filter(c=>c.complete),initial=complete.findIndex(c=>c.messageIds.includes(messageId));
- const {dialog,body}=companionFeedbackDialog('收进角色库');
+ const {dialog,body}=companionFeedbackDialog(t('收进角色库'));
  dialog.classList.add('card-blocks');
- const select=initial<0?null:tavernSelectV025(body,'选择整卡',String(initial),complete.map((c,i)=>[i,title(c)]));
+ const select=initial<0?null:tavernSelectV025(body,t('选择整卡'),String(initial),complete.map((c,i)=>[i,title(c)]));
  for(const c of cards.filter(c=>!c.complete)){
-  const reason=c.conflict?'文件冲突，不能收':'没交付完，不能收';
-  const retry='。请让助手重新整卡交付。';
-  wsEl(body,'p',title(c)+'　'+reason+'（'+c.problems.join('、')+'）'+(c.conflict?retry:''),'help');
+  const issue=c.conflict?t('文件冲突，不能收'):t('没交付完，不能收');
+  const retry=t('。请让助手重新整卡交付。');
+  wsEl(body,'p',t('{title}　{reason}（{problems}）{retry}',{title:title(c),reason:issue,problems:tList(c.problems),retry:c.conflict?retry:''}),'help');
  }
- if(!select){wsButton(body,'关闭',()=>dialog.close());dialog.showModal();return;}
+ if(!select){wsButton(body,t('关闭'),()=>dialog.close());dialog.showModal();return;}
  const preview=wsEl(body,'div',null,'card-files');
  const notice=wsEl(body,'div',null,'card-notice');
  notice.setAttribute('role','status');
- const name=tavernFieldV025(body,'角色名','');
- const mode=tavernSelectV025(body,'收录方式','new',[['new','新建角色（RP）'],['update','更新已有角色']]);
+ const name=tavernFieldV025(body,t('角色名'),'');
+ const mode=tavernSelectV025(body,t('收录方式'),'new',[['new',t('新建角色（RP）')],['update',t('更新已有角色')]]);
  const eligible=c=>c&&!c.roleArchived&&c.mode!=='companion'&&c.mode!=='plain';
  const targets=characters.filter(eligible).map(c=>[c.id,(c.displayName||c.name)+' · '+roleOriginV028(c).label+' · '+c.id.slice(-6)]);
- const target=tavernSelectV025(body,'要更新的 RP 角色','',[['',targets.length?'请选择角色':'暂无可更新的 RP 角色'],...targets]);
+ const target=tavernSelectV025(body,t('要更新的 RP 角色'),'',[['',targets.length?t('请选择角色'):t('暂无可更新的 RP 角色')],...targets]);
  const actions=wsEl(body,'div',null,'actions');
- wsButton(actions,'取消',()=>dialog.close());
- const submit=wsButton(actions,'确认收录',async()=>{
+ wsButton(actions,t('取消'),()=>dialog.close());
+ const submit=wsButton(actions,t('确认收录'),async()=>{
   if(!idle()||submit.disabled)return;
   const {draft,tracker}=prepared;
   draft.name=draft.od.header.name=name.value.trim();
@@ -130,10 +130,10 @@ function openCardBlocks(messageId){
   dialog.close();
   if(id){
    const prev=await db.getCharacter(id);
-   if(!eligible(prev))throw appError('所选角色已不可用，请重新选择 RP 角色。');
+   if(!eligible(prev))throw appError(t('所选角色已不可用，请重新选择 RP 角色。'));
    await updateImportedRole(prev,role,note);
   }else{
-   Object.assign(role,{mode:'rp',sourceId:null,cardVersion:1,versionSource:'初次导入'});
+   Object.assign(role,{mode:'rp',sourceId:null,cardVersion:1,versionSource:RoleSource.imported});
    await saveNewImportedRole(role,note);
    diceAnalyze(role);
   }
@@ -143,7 +143,8 @@ function openCardBlocks(messageId){
   const update=mode.value==='update';
   target.parentElement.hidden=!update;
   submit.disabled=!prepared||!!prepared.draft.conflicts.length||!name.value.trim()||(update&&!target.value);
-  submit.textContent=update?'确认更新':'确认收录';
+  const actionLabel=update?t('确认更新'):t('确认收录');
+  submit.textContent=actionLabel;
  }
  async function choose(){
   const card=complete[select.selectedIndex];
@@ -152,7 +153,7 @@ function openCardBlocks(messageId){
   for(const file of card.files){
    const details=wsEl(preview,'details');
    const summary=wsEl(details,'summary',file.name);
-   wsEl(summary,'span',chars(file.text)+' 字');
+   wsEl(summary,'span',t('{n} 字',{n:roleNumber(chars(file.text))}));
    wsEl(details,'pre',file.text);
   }
   try{

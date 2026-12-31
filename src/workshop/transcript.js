@@ -13,11 +13,15 @@ function createWorkshopTranscript(services) {
   const signature=value=>digest(encoder.encode(stable(value)));
   const stop=signal=>{if(signal?.aborted)throw Error('已取消');};
   function reset(){generation++;current=null;permit=null;}
-  function sample(raw,start,end,budget) {
+  function sample(raw,start,end,budget,second) {
     reviewed=null;
-    if(typeof raw!=='string'||raw.length>maxFile||!Number.isSafeInteger(start)||!Number.isSafeInteger(end)||
-      start<0||end>raw.length||end<=start||end-start>6000||end-start===raw.length)throw Error('请选择最多 6000 字符的局部样本');
-    const material=raw.slice(start,end);
+    const ranges=[{start,end}];
+    if(second)ranges.push({start:second.start,end:second.end});
+    if(typeof raw!=='string'||raw.length>maxFile||ranges.some((r,i)=>!Number.isSafeInteger(r.start)||!Number.isSafeInteger(r.end)||
+      r.start<0||r.end>raw.length||r.end<=r.start||r.end-r.start>6000||i&&r.start<=end)||end-start===raw.length)
+      throw Error('请选择最多 6000 字符的局部样本');
+    const material=ranges.map(r=>raw.slice(r.start,r.end)).join('\n…\n');
+    if(material.length>6000)throw Error('请选择最多 6000 字符的局部样本');
     if(!Number.isSafeInteger(budget)||budget<=0||typeof services.estimateTokens!=='function')throw Error('样本预算无效');
     const cost=services.estimateTokens(material);
     if(!Number.isSafeInteger(cost)||cost<1||cost>budget)throw Error('样本超过模型预算');
@@ -25,6 +29,36 @@ function createWorkshopTranscript(services) {
       throw Error('请移除账号、凭据或二进制内容');
     if(raw!==sampleSource){attempts=0;sampleSource=raw;}
     reviewed=Object.freeze({sample:material,start,end,estimatedTokens:cost});return reviewed;
+  }
+  function defaultSample(raw,budget){
+    // Prefer a middle window with a speaker change, even if turns are long.
+    const middle=Math.floor(raw.length/2);
+    function labels(text){
+      return new Set([...text.matchAll(/^(?:[^\p{L}\r\n]{0,32})([\p{L}\p{M}_-]{1,40})/gmu)].map(m=>m[1]));
+    }
+    let size=Math.min(4000,Math.floor(raw.length*0.8));
+    while(size>1){
+      let end=Math.floor(size/2);
+      const first=labels(raw.slice(0,end));
+      let start=middle;
+      for(const pos of [middle, middle-Math.floor(end/2),middle+Math.floor(end/2)]){
+        if(pos<=end||pos+end>raw.length)continue;
+        const line=raw.lastIndexOf('\n',pos-1)+1;
+        const at=line>end&&pos-line<end/2?line:pos;
+        if(pos===middle)start=at;
+        if(first.size>1)break;
+        const names=labels(raw.slice(at,at+end));
+        if(new Set([...first,...names]).size>=2){start=at;break;}
+      }
+      if(/[\ud800-\udbff]/.test(raw[end-1]))end--;
+      if(/[\udc00-\udfff]/.test(raw[start]))start++;
+      let tail=Math.min(raw.length,start+end);
+      if(/[\ud800-\udbff]/.test(raw[tail-1]))tail--;
+      const cost=services.estimateTokens(raw.slice(0,end)+'\n…\n'+raw.slice(start,tail));
+      if(cost<=budget)return sample(raw,0,end,budget,{start,end:tail});
+      size=Math.floor(size*0.9*budget/cost);
+    }
+    throw Error('样本超过模型预算');
   }
   async function propose(ticket,{revise=false,signal}={}) {
     stop(signal);
@@ -35,7 +69,7 @@ function createWorkshopTranscript(services) {
   }
   async function preview(input,settings={}) {
     reset();const epoch=generation,{signal,...rest}=settings;stop(signal);
-    const rule=rest.rule==null?null:rules.validate(rest.rule);
+    let rule=rest.rule==null?null:rules.validate(rest.rule);
     const options=structuredClone({...rest,rule});
     const manual=options.manual??[];
     if(!Array.isArray(manual)||manual.length>2048||manual.some(m=>!m||!Number.isSafeInteger(m.start)||m.start<0||
@@ -52,6 +86,7 @@ function createWorkshopTranscript(services) {
     if(bytes.length>maxFile)throw Error('文件超过上限');
     const sourceHash=await digest(bytes);check();
     const messages=[],coverage=[],issues=[],formats=new Set(),entries=[],keys=new Set();
+    let choices=[],character;
     const conversations=new Set(),identified=new Set();
     let steps=0;
     function tick(){check();if(++steps>250000)throw Error('扫描预算超过上限，请按会话拆分');}
@@ -60,6 +95,16 @@ function createWorkshopTranscript(services) {
       check();const raw=rawOverride??decoder.decode(data);
       const entryHash=entry?await digest(data):sourceHash;
       const session=entry?sourceHash+'#'+entry:sourceHash;
+      const pause=async()=>{await new Promise(resolve=>setTimeout(resolve,0));check();};
+      if(!rule&&!entry){
+        const detection=await workshopDetectRules(raw,rules,parsers,{session,tick,pause});
+        options.unknown=detection.unknown;
+        choices=detection.choices??[];
+        if(choices.length){
+          rule=options.rule=choices[0].rule;
+          character=choices[0].character;
+        }
+      }
       const spans=[];
       function span(start,end,kind,reason,pointer){
         if(end>start)spans.push({entry,start,end,kind,reason,...(pointer===undefined?{}:{pointer})});
@@ -85,7 +130,6 @@ function createWorkshopTranscript(services) {
           branchId:m.branchId,selectedBranch:m.selectedBranch??true,excluded:!!m.excluded,attachments:m.attachments??[]});
         if(range.pointer===undefined)span(range.start,range.end,'message',sourceMessageId);
       }
-      const pause=async()=>{await new Promise(resolve=>setTimeout(resolve,0));check();};
       const out={raw,session,tick,pause,span,message,format:name=>formats.add(name),issue:(s,r)=>issue(s,{entry,...r})};
       await parsers.parse(raw,out,options);
       let cursor=0;
@@ -143,9 +187,20 @@ function createWorkshopTranscript(services) {
     messages.forEach((m,i)=>{m.sequence=i;});
     const active=messages.filter(m=>!m.excluded),counts=new Map();
     for(const m of active)counts.set(m.speakerId,(counts.get(m.speakerId)??0)+1);
+    const ranked=[...counts.keys()].sort((a,b)=>counts.get(b)-counts.get(a));
+    const users=new Set(active.filter(m=>m.role==='user').map(m=>m.speakerId));
+    if((choices.length||options.chooseSpeakers)&&!options.playerSpeaker&&users.size!==1&&counts.size>1)
+      options.playerSpeaker=[...users][0]??active[0].speakerId;
+    if(options.playerSpeaker){
+      for(const m of active)m.role=m.speakerId===options.playerSpeaker?'user':'assistant';
+    }
     if(!active.length)issue('零条有效消息',{});
     if(new Set(active.map(m=>m.role)).size<2)issue('仅识别到单方发言',active[0]?.sourceRange??{});
     const candidates=new Set(active.filter(m=>m.role==='assistant').map(m=>m.speakerId));
+    if(!options.targetSpeaker&&(choices.length||options.chooseSpeakers)&&candidates.size>1){
+      options.targetSpeaker=candidates.has(character)?character:ranked.find(id=>candidates.has(id));
+      for(const m of messages)m.targetRole=m.speakerId===options.targetSpeaker?'target':'other';
+    }
     if(options.targetSpeaker&&!counts.has(options.targetSpeaker))issue('目标说话人未出现',{});
     if(!options.targetSpeaker&&candidates.size>1)issue('请选择目标说话人',{});
     if(!options.targetSpeaker&&candidates.size===1){
@@ -159,10 +214,12 @@ function createWorkshopTranscript(services) {
       skippedBranches:messages.filter(m=>!m.selectedBranch).length,samples:[...new Set(extremes)].map(i=>active[i]?.locator).filter(Boolean)};
     const parserVersion='w4.1',ruleHash=await signature(rule),canonicalParseResultHash=await signature({messages,coverage,issues,entries}),
       selectionAndOrderHash=await signature({order,targetSpeaker:options.targetSpeaker??null,branches:options.branches??{},
-        speakerMap:options.speakerMap??{},manual,timezoneOffset:options.timezoneOffset??null});
+        playerSpeaker:options.playerSpeaker,speakerMap:options.speakerMap??{},manual,timezoneOffset:options.timezoneOffset??null});
     const binding={sourceHash,parserVersion,ruleHash,canonicalParseResultHash,selectionAndOrderHash,roleMode:options.roleMode??'rp'};
     const fingerprint=await signature(binding);check();
-    current={...binding,fingerprint,messages,coverage,issues,entries,formats:[...formats],summary,order};
+    current={...binding,fingerprint,messages,coverage,issues,entries,formats:[...formats],summary,order,choices,
+      selection:{...(options.targetSpeaker?{targetSpeaker:options.targetSpeaker}:{}),
+        ...(options.playerSpeaker?{playerSpeaker:options.playerSpeaker}:{})}};
     return structuredClone(current);
   }
   function normalizeTime(raw,offset) {
@@ -191,6 +248,7 @@ function createWorkshopTranscript(services) {
       time:m.time,sequence:m.sequence,text:m.visibleProjection}));
     return consume(structuredClone(rows));
   }
-  return {preview,confirm:confirmPreview,dispatch,invalidate:reset,sample,propose};
+  return {preview,confirm:confirmPreview,dispatch,invalidate:reset,sample,defaultSample,propose,
+    sampleAttempts:raw=>raw===sampleSource?attempts:0};
 }
 /* W4 end transcript */

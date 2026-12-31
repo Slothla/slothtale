@@ -182,10 +182,10 @@ const mvuLegacyRenderRoleV026=tavernRenderRoleV025;
 tavernRenderRoleV025=function(parent,c){
  mvuLegacyRenderRoleV026(parent,c);if(!mvuAvailableV026()||c.mode==='companion')return;
  const body=parent.querySelector('.tavern-role .advanced-body');if(!body)return;
- const section=wsEl(body,'section',null,'section mvu-role-v026');wsEl(section,'h3','MVU 变量');
- const enabled=tavernCheckV025(section,'启用 MVU 变量',mvuEnabledV026(c,null));enabled.setAttribute('data-mvu-enabled','true');
- wsEl(section,'p','初始化条目会写入新对话的 stat_data。回复中的变量更新只在入档时处理一次；删除、重写和分支会跟随快照回滚。当前值放在提示词末尾。','help');
- wsButton(section,'保存 MVU 设置',()=>tavernSaveRoleV025(c,latest=>{latest.tavern={...tavernPrefsV025(latest),mvu:enabled.checked};}));
+ const section=wsEl(body,'section',null,'section mvu-role-v026');wsEl(section,'h3',t('MVU 变量'));
+ const enabled=tavernCheckV025(section,t('启用 MVU 变量'),mvuEnabledV026(c,null));enabled.setAttribute('data-mvu-enabled','true');
+ wsEl(section,'p',t('初始化条目会写入新对话的 stat_data。回复中的变量更新只在入档时处理一次；删除、重写和分支会跟随快照回滚。当前值放在提示词末尾。'),'help');
+ wsButton(section,t('保存 MVU 设置'),()=>tavernSaveRoleV025(c,latest=>{latest.tavern={...tavernPrefsV025(latest),mvu:enabled.checked};}));
 };
 const mvuLegacyViewVariablesV026=tavernViewVariablesV025;
 tavernViewVariablesV025=async function(c){
@@ -193,8 +193,8 @@ tavernViewVariablesV025=async function(c){
  let chat=currentChat?.characterId===c.id?currentChat:null;
  if(!chat){const all=await db.listChats({characterId:c.id});const latest=all.find(x=>!x.archivedAt);if(latest)chat=await db.getChat(latest.id);}
  if(!chat||!mvuEnabledV026(c,chat)&&!chat.tavernVariables?.stat_data)return mvuLegacyViewVariablesV026(c);
- mvuInitChatV026(chat,c);mvuStyleV026();const {dialog,body}=companionFeedbackDialog('查看变量');
- wsEl(body,'p','对话：'+(chat.title||'新的对话'),'help');wsEl(body,'h3','stat_data · MVU 状态树');
+ mvuInitChatV026(chat,c);mvuStyleV026();const {dialog,body}=companionFeedbackDialog(t('查看变量'));
+ wsEl(body,'p',t('对话：{title}',{title:chat.title||t('新的对话')}),'help');wsEl(body,'h3',t('stat_data · MVU 状态树'));
  const tree=wsEl(body,'div',null,'mvu-tree-v026'),edits=[];let leaves=0;
  function row(parent,key,value,parts){
   const tuple=MvuV026.isTuple(value),shown=tuple?value[0]:value,target=tuple?[...parts,'0']:parts;
@@ -209,31 +209,31 @@ tavernViewVariablesV025=async function(c){
   edits.push({parts:target,input,type:shown===null?'null':typeof shown});
  }
  const originalData=chat.tavernVariables.stat_data||{};for(const [k,v] of Object.entries(originalData))row(tree,k,v,[k]);
- if(leaves>=400)wsEl(body,'p','状态树显示前 400 个值；完整数据可在下面的 JSON 编辑器查看和修改。','help');
- const advanced=wsEl(body,'details',null,'advanced');wsEl(advanced,'summary','完整 JSON 与其他变量');const advancedBody=wsEl(advanced,'div',null,'advanced-body');
- const full=tavernFieldV025(advancedBody,'stat_data（完整 JSON）',JSON.stringify(originalData,null,2),{type:'textarea',rows:8}),fullBefore=full.value;
+ if(leaves>=400)wsEl(body,'p',t('状态树显示前 400 个值；完整数据可在下面的 JSON 编辑器查看和修改。'),'help');
+ const advanced=wsEl(body,'details',null,'advanced');wsEl(advanced,'summary',t('完整 JSON 与其他变量'));const advancedBody=wsEl(advanced,'div',null,'advanced-body');
+ const full=tavernFieldV025(advancedBody,t('stat_data（完整 JSON）'),JSON.stringify(originalData,null,2),{type:'textarea',rows:8}),fullBefore=full.value;
  const other={...chat.tavernVariables};delete other.stat_data;delete other.schema;
- const local=tavernFieldV025(advancedBody,'其他对话变量（JSON 对象）',JSON.stringify(other,null,2),{type:'textarea',rows:4});
- const global=tavernFieldV025(advancedBody,'全局变量（JSON 对象）',JSON.stringify(state.settings.tavernGlobalVariables||{},null,2),{type:'textarea',rows:4});
- wsEl(body,'p','修改记在当前最后一条消息上；回到更早位置时会回滚。二元组只改值，保留说明。全局变量跨对话保留。','help');
- wsButton(body,'保存变量',async()=>{
+ const local=tavernFieldV025(advancedBody,t('其他对话变量（JSON 对象）'),JSON.stringify(other,null,2),{type:'textarea',rows:4});
+ const global=tavernFieldV025(advancedBody,t('全局变量（JSON 对象）'),JSON.stringify(state.settings.tavernGlobalVariables||{},null,2),{type:'textarea',rows:4});
+ wsEl(body,'p',t('修改记在当前最后一条消息上；回到更早位置时会回滚。二元组只改值，保留说明。全局变量跨对话保留。'),'help');
+ wsButton(body,t('保存变量'),async()=>{
   if(!idle())return;try{
    let data=full.value!==fullBefore?MvuV026.parseData(full.value):MvuV026.clone(originalData);
    if(full.value===fullBefore)for(const e of edits){let value=e.type==='boolean'?e.input.checked:e.type==='number'?Number(e.input.value):e.type==='null'?MvuV026.parseLiteral(e.input.value):e.input.value;const result=MvuV026.writePath(data,e.parts,value);if(!result.ok)throw appError(result.diagnostics[0].message);data=result.data;}
    const a=MvuV026.clone(JSON.parse(local.value)),b=MvuV026.clone(JSON.parse(global.value));
-   for(const value of [data,a,b])if(!value||typeof value!=='object'||Array.isArray(value))throw appError('变量根节点必须是 JSON 对象。');
+   for(const value of [data,a,b])if(!value||typeof value!=='object'||Array.isArray(value))throw appError(t('变量根节点必须是 JSON 对象。'));
    const prepared=MvuV026.applyUpdates(data,{commands:[],diagnostics:[]},{schema:chat.tavernVariables.schema});if(prepared.skipped)throw appError(prepared.diagnostics[0].message);
    chat.tavernVariables={...a,stat_data:prepared.stat_data,schema:prepared.schema};state.settings.tavernGlobalVariables=b;
-   await tavernVariableCheckpointV025(chat);dialog.close();showToast('变量已保存。');
-  }catch(e){showToast(e.message||'变量格式不正确。');}
+   await tavernVariableCheckpointV025(chat);dialog.close();showToast(t('变量已保存。'));
+  }catch(e){showToast(mvuDiagnosticTextV026(e.message)||t('变量格式不正确。'));}
  },'primary');dialog.showModal();
 };
 function mvuShowDiagnosticsV026(m){
- mvuStyleV026();const report=m.mvuReportV026||{success:0,skipped:0,diagnostics:[]},{dialog,body}=companionFeedbackDialog('变量更新记录');
- wsEl(body,'h3','变量更新：成功 '+report.success+' 条，跳过 '+report.skipped+' 条');
- if(!report.diagnostics.length)wsEl(body,'p','所有已识别的更新均已处理。','help');
- for(const d of report.diagnostics){const row=wsEl(body,'section',null,'section mvu-diagnostic-v026');wsEl(row,'p',(d.skipped?'跳过':'提示')+' · '+d.code+(d.line?' · 第 '+d.line+' 行，第 '+d.column+' 列':'')+(d.patchIndex!==undefined?' · 补丁 #'+(d.patchIndex+1):''));wsEl(row,'p',d.message);if(d.raw)wsEl(row,'pre',d.raw);}
- if(currentChat?.mvuInitReportV026?.diagnostics?.length){wsEl(body,'h3','初始化记录');for(const d of currentChat.mvuInitReportV026.diagnostics)wsEl(body,'p',(d.entryName||'初始化')+'：'+d.message,'help');}
+ mvuStyleV026();const report=m.mvuReportV026||{success:0,skipped:0,diagnostics:[]},{dialog,body}=companionFeedbackDialog(t('变量更新记录'));
+ wsEl(body,'h3',t('变量更新：成功 {success} 条，跳过 {skipped} 条',{success:fmtNumber(report.success,{useGrouping:false}),skipped:fmtNumber(report.skipped,{useGrouping:false})}));
+ if(!report.diagnostics.length)wsEl(body,'p',t('所有已识别的更新均已处理。'),'help');
+ for(const d of report.diagnostics){const row=wsEl(body,'section',null,'section mvu-diagnostic-v026');wsEl(row,'p',(d.skipped?t('跳过'):t('提示'))+' · '+d.code+(d.line?t(' · 第 {line} 行，第 {column} 列',{line:d.line,column:d.column}):'')+(d.patchIndex!==undefined?t(' · 补丁 #{index}',{index:d.patchIndex+1}):''));wsEl(row,'p',mvuDiagnosticTextV026(d.message));if(d.raw)wsEl(row,'pre',d.raw);}
+ if(currentChat?.mvuInitReportV026?.diagnostics?.length){wsEl(body,'h3',t('初始化记录'));for(const d of currentChat.mvuInitReportV026.diagnostics)wsEl(body,'p',t('{entry}：{message}',{entry:d.entryName||t('初始化'),message:mvuDiagnosticTextV026(d.message)}),'help');}
  dialog.showModal();
 }
 const mvuLegacyMessageCommonV026=addMessageCommonV024;
@@ -243,7 +243,7 @@ function placeMvuReport(high,report){
 function refreshMvuReportButton(actions,tools,m){
  const button=actions.querySelector('button.mvu-report-v026'),report=m.mvuReportV026;
  if(!mvuAvailableV026()||!report||(m.kind==='greeting'&&!/<UpdateVariable\b/i.test(m.tavernArchived?.source||m.content))){button?.remove();return;}
- const label='变量更新：成功 '+report.success+' 条，跳过 '+report.skipped+' 条';
+ const label=t('变量更新：成功 {success} 条，跳过 {skipped} 条',{success:fmtNumber(report.success,{useGrouping:false}),skipped:fmtNumber(report.skipped,{useGrouping:false})});
  const open=()=>{tools.open=false;mvuShowDiagnosticsV026(currentChat?.messages.find(row=>row.id===m.id)||m);};
  if(button)button.textContent=label;
  else{
@@ -260,11 +260,11 @@ addMessageCommonV024=function(actions,tools,m){
  if(rewrite)rewrite.onclick=()=>{if(currentChat?.messages.at(-1)?.id===m.id){tools.open=false;rerollOpen();}};
  if(!mvuEnabledV026()||m.role!=='assistant'||m.kind==='greeting'||mvuSourceHasUpdateV027(m.content))return;
  const note=wsEl(actions,'div',null,'mvu-report-v026 mvu-missing-v027');
- wsEl(note,'p','这一轮没有变量更新','help');
+ wsEl(note,'p',t('这一轮没有变量更新'),'help');
  const last=currentChat?.messages.at(-1);
- if(last?.id===m.id)wsButton(note,'重写这一轮',()=>{tools.open=false;rerollOpen();});
- else wsButton(note,'重写这一轮',async()=>{
-  if(!await siteConfirm('从这条回复建立分支并在分支中重写。原对话会保留。','重写较早的回复','建立分支并重写'))return;
+ if(last?.id===m.id)wsButton(note,t('重写这一轮'),()=>{tools.open=false;rerollOpen();});
+ else wsButton(note,t('重写这一轮'),async()=>{
+  if(!await siteConfirm(t('从这条回复建立分支并在分支中重写。原对话会保留。'),t('重写较早的回复'),t('建立分支并重写')))return;
   tools.open=false;await forkAt(m.id,{silent:true});rerollOpen();
  });
 };
@@ -272,7 +272,140 @@ function mvuSourceHasUpdateV027(text){return /<UpdateVariable(?:\s[^>]*)?>/i.tes
 const mvuLegacySplitMessageV026=splitMessageMenuV024;
 splitMessageMenuV024=function(actions){
  mvuLegacySplitMessageV026(actions);const button=actions.querySelector('.mvu-report-v026');if(!button)return;
- let high=actions.querySelector('.menu-more-v024');if(!high){high=wsEl(actions,'details',null,'menu-more-v024');wsEl(high,'summary','更多 · 调试与高级');}placeMvuReport(high,button);
+ let high=actions.querySelector('.menu-more-v024');if(!high){high=wsEl(actions,'details',null,'menu-more-v024');wsEl(high,'summary',t('更多 · 调试与高级'));}placeMvuReport(high,button);
 };
 
 
+
+// Translate known diagnostics only when displaying them. Keep archived messages intact.
+function mvuDiagnosticTextV026(text){
+ switch(text){
+  case '路径或对象键含保留名称、控制字符或超过 256 字符。':return t('路径或对象键含保留名称、控制字符或超过 256 字符。');
+  case '变量数量或嵌套深度超过上限。':return t('变量数量或嵌套深度超过上限。');
+  case '字符串过长。':return t('字符串过长。');
+  case '只支持有限数值。':return t('只支持有限数值。');
+  case '变量只支持 JSON 数据类型。':return t('变量只支持 JSON 数据类型。');
+  case '变量不能包含循环引用。':return t('变量不能包含循环引用。');
+  case '数组超过 10000 项。':return t('数组超过 10000 项。');
+  case '数组只能含连续索引。':return t('数组只能含连续索引。');
+  case '变量不能包含访问器。':return t('变量不能包含访问器。');
+  case '不支持稀疏数组。':return t('不支持稀疏数组。');
+  case '变量序列化后超过 2 MiB。':return t('变量序列化后超过 2 MiB。');
+  case '输入必须为文本。':return t('输入必须为文本。');
+  case '输入超过 1 MiB。':return t('输入超过 1 MiB。');
+  case '注释没有闭合。':return t('注释没有闭合。');
+  case '无效 Unicode 转义。':return t('无效 Unicode 转义。');
+  case '不支持该字符串转义。':return t('不支持该字符串转义。');
+  case '字符串中的换行需要转义。':return t('字符串中的换行需要转义。');
+  case '字符串没有闭合。':return t('字符串没有闭合。');
+  case '字面量超过大小或深度上限。':return t('字面量超过大小或深度上限。');
+  case '数组项之间需要逗号。':return t('数组项之间需要逗号。');
+  case '数组没有闭合。':return t('数组没有闭合。');
+  case '对象键无效。':return t('对象键无效。');
+  case '对象键后需要冒号。':return t('对象键后需要冒号。');
+  case '对象成员之间需要逗号。':return t('对象成员之间需要逗号。');
+  case '对象没有闭合。':return t('对象没有闭合。');
+  case '数值超出范围。':return t('数值超出范围。');
+  case '仅支持数据字面量；表达式、函数调用和模板字符串不会执行。':return t('仅支持数据字面量；表达式、函数调用和模板字符串不会执行。');
+  case '字面量后含额外内容。':return t('字面量后含额外内容。');
+  case 'YAML 缩进不能使用制表符。':return t('YAML 缩进不能使用制表符。');
+  case 'YAML 标签、锚点、别名、合并键和指令不受支持。':return t('YAML 标签、锚点、别名、合并键和指令不受支持。');
+  case '只支持 YAML |、> 及 +/- 换行标记。':return t('只支持 YAML |、> 及 +/- 换行标记。');
+  case 'YAML 映射项需要“键: 值”。':return t('YAML 映射项需要“键: 值”。');
+  case 'YAML 不支持标签、锚点、合并键或复合键。':return t('YAML 不支持标签、锚点、合并键或复合键。');
+  case 'YAML 映射仅支持非空字符串键；不支持合并键。':return t('YAML 映射仅支持非空字符串键；不支持合并键。');
+  case 'YAML 嵌套超过 12 层。':return t('YAML 嵌套超过 12 层。');
+  case 'YAML 缩进不一致。':return t('YAML 缩进不一致。');
+  case 'YAML 节点超过上限。':return t('YAML 节点超过上限。');
+  case '不支持多文档 YAML 或指令。':return t('不支持多文档 YAML 或指令。');
+  case '列表与映射不能混用同一缩进。':return t('列表与映射不能混用同一缩进。');
+  case '列表中的映射缩进不一致。':return t('列表中的映射缩进不一致。');
+  case 'YAML 数组过长。':return t('YAML 数组过长。');
+  case '映射中出现无键列表。':return t('映射中出现无键列表。');
+  case '标量后存在额外内容。':return t('标量后存在额外内容。');
+  case 'YAML 文档后存在额外内容。':return t('YAML 文档后存在额外内容。');
+  case '路径段必须是字符串或索引。':return t('路径段必须是字符串或索引。');
+  case '路径必须为不超过 2048 字符的字符串。':return t('路径必须为不超过 2048 字符的字符串。');
+  case 'JSON Pointer 必须以 / 开头，转义仅支持 ~0 和 ~1。':return t('JSON Pointer 必须以 / 开头，转义仅支持 ~0 和 ~1。');
+  case '点号路径中存在空段。':return t('点号路径中存在空段。');
+  case '方括号内需要字符串键或非负整数。':return t('方括号内需要字符串键或非负整数。');
+  case '方括号路径未闭合。':return t('方括号路径未闭合。');
+  case '路径段之间需要点号。':return t('路径段之间需要点号。');
+  case '路径格式无效。':return t('路径格式无效。');
+  case '路径不能以点号结尾。':return t('路径不能以点号结尾。');
+  case '路径层级超过上限。':return t('路径层级超过上限。');
+  case '不读取访问器变量。':return t('不读取访问器变量。');
+  case '路径父级不存在或不是容器。':return t('路径父级不存在或不是容器。');
+  case '数组索引无效，不能生成稀疏数组。':return t('数组索引无效，不能生成稀疏数组。');
+  case '目标路径不存在。':return t('目标路径不存在。');
+  case '不能删除根变量表。':return t('不能删除根变量表。');
+  case 'EJS 模板需要执行代码，MVU 数据解析器不执行。':return t('EJS 模板需要执行代码，MVU 数据解析器不执行。');
+  case '初始化条目超过 128 条。':return t('初始化条目超过 128 条。');
+  case '初始化根节点必须是对象。':return t('初始化根节点必须是对象。');
+  case '开场初始化根节点必须是对象。':return t('开场初始化根节点必须是对象。');
+  case '更新块超过 128 个。':return t('更新块超过 128 个。');
+  case '更新标签未闭合，内容未执行。':return t('更新标签未闭合，内容未执行。');
+  case '更新命令超过 512 条。':return t('更新命令超过 512 条。');
+  case 'JSONPatch 必须为操作数组。':return t('JSONPatch 必须为操作数组。');
+  case 'JSONPatch 操作需要 op。':return t('JSONPatch 操作需要 op。');
+  case '该操作缺少 value。':return t('该操作缺少 value。');
+  case '不支持 JSONPatch 根插入。':return t('不支持 JSONPatch 根插入。');
+  case '插入缺少 value。':return t('插入缺少 value。');
+  case '更新命令括号未闭合。':return t('更新命令括号未闭合。');
+  case '只处理独立更新语句，不处理其它表达式或代码中的嵌套命令。':return t('只处理独立更新语句，不处理其它表达式或代码中的嵌套命令。');
+  case '更新命令的参数数量不正确。':return t('更新命令的参数数量不正确。');
+  case '命令的路径参数必须为字符串。':return t('命令的路径参数必须为字符串。');
+  case 'stat_data 根节点必须为对象。':return t('stat_data 根节点必须为对象。');
+  case 'set 目标不存在；新增键请使用 insert/assign。':return t('set 目标不存在；新增键请使用 insert/assign。');
+  case '命令旧值与快照不一致；按 MVU 默认行为继续更新。':return t('命令旧值与快照不一致；按 MVU 默认行为继续更新。');
+  case '新值不能转换为有限数字。':return t('新值不能转换为有限数字。');
+  case 'add 目标路径不存在。':return t('add 目标路径不存在。');
+  case 'add 增量必须是有限数字。':return t('add 增量必须是有限数字。');
+  case '日期超出范围。':return t('日期超出范围。');
+  case 'add 目标必须是数值或带时区的 ISO 日期。':return t('add 目标必须是数值或带时区的 ISO 日期。');
+  case '数值增量导致溢出。':return t('数值增量导致溢出。');
+  case 'insert 目标必须是已存在的对象或数组。':return t('insert 目标必须是已存在的对象或数组。');
+  case '该数组未允许增删元素。':return t('该数组未允许增删元素。');
+  case '插入索引无效。':return t('插入索引无效。');
+  case '该对象未允许合并新键。':return t('该对象未允许合并新键。');
+  case '两参数 insert 到对象时值必须是对象。':return t('两参数 insert 到对象时值必须是对象。');
+  case '对象插入键必须是字符串或数字。':return t('对象插入键必须是字符串或数字。');
+  case '该对象未允许新增键。':return t('该对象未允许新增键。');
+  case 'remove 目标路径不存在。':return t('remove 目标路径不存在。');
+  case '不能删除 stat_data 根节点。':return t('不能删除 stat_data 根节点。');
+  case 'remove 目标不是容器。':return t('remove 目标不是容器。');
+  case '对象索引必须为整数。':return t('对象索引必须为整数。');
+  case '对象删除需要键或索引。':return t('对象删除需要键或索引。');
+  case '待删除元素不存在。':return t('待删除元素不存在。');
+  case '该数组未允许删除元素。':return t('该数组未允许删除元素。');
+  case '删除索引无效。':return t('删除索引无效。');
+  case '该字段受 required 保护。':return t('该字段受 required 保护。');
+  case '不支持移动根变量表。':return t('不支持移动根变量表。');
+  case 'move 来源不存在。':return t('move 来源不存在。');
+  case '不能把父节点移动到自身子节点。':return t('不能把父节点移动到自身子节点。');
+  case '超过 512 条的命令未执行。':return t('超过 512 条的命令未执行。');
+  case '宏路径必须是字符串。':return t('宏路径必须是字符串。');
+  case '脚本返回的变量命令数量无效。':return t('脚本返回的变量命令数量无效。');
+  case '变量命令必须使用官方 type/full_match/字面量字符串 args/reason 格式。':return t('变量命令必须使用官方 type/full_match/字面量字符串 args/reason 格式。');
+  case '脚本变量命令参数数量无效。':return t('脚本变量命令参数数量无效。');
+  case '变量路径过长。':return t('变量路径过长。');
+  case '变量路径必须是字符串。':return t('变量路径必须是字符串。');
+  case 'MVU 变量必须是对象。':return t('MVU 变量必须是对象。');
+  case 'stat_data 必须是对象。':return t('stat_data 必须是对象。');
+  case '脚本单轮修改路径超过 512，已放弃本轮脚本修改。':return t('脚本单轮修改路径超过 512，已放弃本轮脚本修改。');
+  case '结算记录超过上限。':return t('结算记录超过上限。');
+  case '历史变量已变化，旧脚本结算未重放。':return t('历史变量已变化，旧脚本结算未重放。');
+  case '脚本结算记录无效。':return t('脚本结算记录无效。');
+  case '变量脚本未完成。':return t('变量脚本未完成。');
+  case '变量脚本超过本轮 10 秒限时，已使用原始更新。':return t('变量脚本超过本轮 10 秒限时，已使用原始更新。');
+  case '变量脚本回传参数无效。':return t('变量脚本回传参数无效。');
+  case '变量脚本回传的正文无效或过长。':return t('变量脚本回传的正文无效或过长。');
+  case '未授权修改历史，已保留原正文；变量结算继续。':return t('未授权修改历史，已保留原正文；变量结算继续。');
+  case '本轮脚本结算记录超过 256 KiB，已使用原始更新。':return t('本轮脚本结算记录超过 256 KiB，已使用原始更新。');
+  case '这段对话的变量正在结算，请稍后重试。':return t('这段对话的变量正在结算，请稍后重试。');
+  case '回复尚未完成；继续生成完成后再更新变量。':return t('回复尚未完成；继续生成完成后再更新变量。');
+  case '已启用辅助变量更新；主回复自带的变量命令未重复执行。':return t('已启用辅助变量更新；主回复自带的变量命令未重复执行。');
+  case '历史前置变量已变化，未重放旧脚本结算；请检查本轮状态。':return t('历史前置变量已变化，未重放旧脚本结算；请检查本轮状态。');
+  default:return text;
+ }
+}

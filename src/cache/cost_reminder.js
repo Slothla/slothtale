@@ -60,15 +60,15 @@ function costlyRequestEstimateV030(chat,p,mode,input,rerollNote){
   calibrated:coefficient!==null,...(reserve>0?{reasoning:true,output:Math.round(output)}:{})};
 }
 function costlyRequestDialogV030(estimate,p,action){
- const {dialog,body}=companionFeedbackDialog(estimate.unknown?'这个模型的价格未知':'预计发出一条高费用请求');
- const name=rerollModelLabel(p.model,p.id),source=estimate.calibrated?'按服务商用量校准':'本地估算';
- const tokens='约 '+estimate.tokens.toLocaleString('en-US')+' 输入 token';
- if(estimate.unknown)wsEl(body,'p','查不到 '+name+' 的价格，这条消息可能很贵（'+tokens+(estimate.reasoning?'，并且开着思考，思考也按输出计费':'')+'，'+source+'）。今天第一次用这个模型，提醒一次。');
- else wsEl(body,'p','这条消息预计约 US$'+estimate.cost.toFixed(2)+'（'+name+'，'+tokens+(estimate.reasoning?'，含思考在内约 '+estimate.output.toLocaleString('en-US')+' 输出 token':'')+'，'+source+'）。今天第一次用这个模型，提醒一次。');
- wsEl(body,'p','费用为估算，实际以服务商账单为准。','help');
- const remember=tavernCheckV025(body,'以后不再提示',false),actions=wsEl(body,'div',null,'actions');
+ const {dialog,body}=companionFeedbackDialog(estimate.unknown?t('这个模型的价格未知'):t('预计发出一条高费用请求'));
+ const name=rerollModelLabel(p.model,p.id),sourceLabel=estimate.calibrated?t('按服务商用量校准'):t('本地估算');
+ const tokens=t('约 {n} 输入 token',{n:fmtNumber(estimate.tokens)});
+ if(estimate.unknown)wsEl(body,'p',t('查不到 {name} 的价格，这条消息可能很贵（{tokens}{reasoning}，{source}）。今天第一次用这个模型，提醒一次。',{name,tokens,reasoning:estimate.reasoning?t('，并且开着思考，思考也按输出计费'):'',source:sourceLabel}));
+ else wsEl(body,'p',t('这条消息预计约 US${price}（{name}，{tokens}{reasoning}，{source}）。今天第一次用这个模型，提醒一次。',{price:estimate.cost.toFixed(2),name,tokens,reasoning:estimate.reasoning?t('，含思考在内约 {n} 输出 token',{n:fmtNumber(estimate.output)}):'',source:sourceLabel}));
+ wsEl(body,'p',t('费用为估算，实际以服务商账单为准。'),'help');
+ const remember=tavernCheckV025(body,t('以后不再提示'),false),actions=wsEl(body,'div',null,'actions');
  // The caller is awaiting this dialog inside runUI, so close it directly.
- const send=wsEl(actions,'button',action,'primary'),cancel=wsEl(actions,'button','取消');
+ const send=wsEl(actions,'button',action,'primary'),cancel=wsEl(actions,'button',t('取消'));
  send.type=cancel.type='button';
  send.onclick=()=>dialog.close('yes');
  cancel.onclick=()=>dialog.close('cancel');
@@ -89,7 +89,7 @@ async function allowCostlyRequestV030(chat,mode,{input,rerollNote,model}={}){
  if(!estimate||!estimate.unknown&&estimate.cost<threshold)return true;
  costlyRequestPendingV030=true;
  try{
-  const result=await costlyRequestDialogV030(estimate,p,mode==='reroll'?'重写':mode==='continue'?'继续生成':'发送');
+  const result=await costlyRequestDialogV030(estimate,p,mode==='reroll'?t('重写'):mode==='continue'?t('继续生成'):t('发送'));
   if(result.value!=='yes'||currentChat!==chat||loading)return false;
   costlyRequestSeenV030.set(key,today);
   if(result.remember)costlyRequestDisabledV030=true;
@@ -135,9 +135,9 @@ settingsLayoutV028=function(){
  const advanced=$('advancedCost');
  if(!advanced||$('costlyThresholdV030'))return;
  const field=wsEl(advanced,'label',null,'field');
- wsEl(field,'span','贵模型提醒阈值（美元/条）');
+ wsEl(field,'span',t('贵模型提醒阈值（美元/条）'));
  const input=wsEl(field,'input');input.type='number';input.min='0';input.step='.01';input.id='costlyThresholdV030';input.value=String(costlyRequestThresholdV030());
- wsEl(field,'small','填 0 关闭提醒。','help');
+ wsEl(field,'small',t('填 0 关闭提醒。'),'help');
  input.onchange=()=>runUI(async()=>{
   const value=input.value===''?NaN:Number(input.value);
   state.settings.costlyRequestThresholdV030=Number.isFinite(value)&&value>=0?value:.1;

@@ -82,8 +82,8 @@ function plainBudget(chat,p,prefs){
  return {limit,estimated,max,budget:Math.min(max,Math.max(8192,prefs.budget||131072))};
 }
 function plainUsageText({used,budget,limit,estimated}){
- const bounds=estimated?'上限未知，按 '+limit+' 估算，可在助手设置里改':'上限 '+limit;
- return '上下文 约 '+used+' / 预算 '+budget+'（'+bounds+'）';
+ const bounds=estimated?t('上限未知，按 {limit} 估算，可在助手设置里改',{limit:uiAmount(limit)}):t('上限 {limit}',{limit:uiAmount(limit)});
+ return t('上下文 约 {used} / 预算 {budget}（{bounds}）',{used:uiAmount(used),budget:uiAmount(budget),bounds});
 }
 function plainUsage(chat,messages=plainMessages(chat),p=profile()){
  const files=plainFileIds(messages);
@@ -92,13 +92,12 @@ function plainUsage(chat,messages=plainMessages(chat),p=profile()){
  return {...plainBudget(chat,plainFileProfile(p,files),plainOptions(chat)),used,raw:used-system,files};
 }
 function plainLimitMessage(chat){
- return '超出模型上下文上限，已拦下发送。请开新对话，或缩短输入、减少附件。'+
-  (plainEnabled(plainOptions(chat))?'尚未整理成功的原文仍保留，可重试整理。':'也可在助手设置中开启记忆整理。');
+ return t('超出模型上下文上限，已拦下发送。请开新对话，或缩短输入、减少附件。{advice}',{advice:plainEnabled(plainOptions(chat))?t('尚未整理成功的原文仍保留，可重试整理。'):t('也可在助手设置中开启记忆整理。')});
 }
 function plainWarning(chat,{used,raw,limit,budget}){
  if(used>limit)return plainLimitMessage(chat);
  return raw>0&&raw>=budget&&!plainEnabled(plainOptions(chat))&&!chat.plainBudgetDismissed?
-  '已达到原文预算。建议开新对话或打开记忆整理，继续发送会重复计入历史用量。':'';
+  t('已达到原文预算。建议开新对话或打开记忆整理，继续发送会重复计入历史用量。'):'';
 }
 function plainLimitError(chat){
  const error=appError(plainLimitMessage(chat));
@@ -149,7 +148,7 @@ function queuePlainMemory(chat,manual=false,p=chatProfile(chat)){
  plainJobs.set(chat.id,controller);
  if(chat===currentChat)renderPlainContext();
  void organizePlainMemory(chat,{manual,signal:controller.signal,p}).catch(error=>{
-  if(!controller.signal.aborted)replyNotice(chat,'整理未完成，原文已保留。'+error.message,true);
+  if(!controller.signal.aborted)replyNotice(chat,t('整理未完成，原文已保留。{error}',{error:error.message}),true);
  }).finally(()=>{
   plainJobs.delete(chat.id);
   if(currentChat?.id===chat.id)renderPlainContext();
@@ -166,16 +165,18 @@ async function plainSummarizePart(data,files,signal,partNumber,target){
    {role:'system',content:'MIZUKI-COMPANION-PLAIN\n'+instruction},
    {role:'user',content:files.length?[...files.map(plainFileBlock),{type:'text',text}]:text}
   ]});
- const label='第 '+partNumber+' 段';
- if(result.refusal||result.finishReason==='content_filter')throw appError('模型拒绝整理'+label+'。请换用其他模型。');
+ return plainSummaryResult(result,partNumber);
+}
+function plainSummaryResult(result,partNumber){
+ if(result.refusal||result.finishReason==='content_filter')throw appError(t('模型拒绝整理第 {n} 段。请换用其他模型。',{n:partNumber}));
  if(result.finishReason==='length'){
   if(!result.text.trim()&&(result.reasoningTokens||result.reasoning))
-   throw appError(label+'的模型推理用完了输出额度，未返回摘要。请换用可关闭思考的辅助模型。');
-  throw appError(label+'达到长度上限，摘要被截断。请重试整理或更换辅助模型。');
+   throw appError(t('第 {n} 段的模型推理用完了输出额度，未返回摘要。请换用可关闭思考的辅助模型。',{n:partNumber}));
+  throw appError(t('第 {n} 段达到长度上限，摘要被截断。请重试整理或更换辅助模型。',{n:partNumber}));
  }
  let value;
- try{value=importParse(result,partNumber-1)}catch{throw appError(label+'未返回有效的 JSON 摘要。');}
- if(typeof value?.summary!=='string'||!value.summary.trim())throw appError(label+'整理结果为空或无效。');
+ try{value=importParse(result,partNumber-1)}catch{throw appError(t('第 {n} 段未返回有效的 JSON 摘要。',{n:partNumber}));}
+ if(typeof value?.summary!=='string'||!value.summary.trim())throw appError(t('第 {n} 段整理结果为空或无效。',{n:partNumber}));
  return value.summary.trim();
 }
 async function organizePlainMemory(chat,{manual=false,signal,p=chatProfile(chat)}={}){
@@ -185,7 +186,7 @@ async function organizePlainMemory(chat,{manual=false,signal,p=chatProfile(chat)
  const start=plainStart(chat);
  const end=plainEnd(chat,start,p,manual);
  const rows=chat.messages.slice(start,end);
- if(!rows.length){if(manual)showToast('还没有需要整理的完整对话。');return;}
+ if(!rows.length){if(manual)showToast(t('还没有需要整理的完整对话。'));return;}
  const prefix=plainPrefix(chat,end);
  const sha256=await plainDigest(new TextEncoder().encode(prefix));
  const input=rows.map((m,index)=>({index,role:m.role,content:attachmentEvidence(m)}));
@@ -194,7 +195,7 @@ async function organizePlainMemory(chat,{manual=false,signal,p=chatProfile(chat)
  for(const [partIndex,part] of companionParts(input).entries()){
   if(signal?.aborted)return;
   const current=chatProfile(chat);
-  if(current.id!==p.id||current.baseUrl!==p.baseUrl)throw appError('服务商已切换，请重新整理。');
+  if(current.id!==p.id||current.baseUrl!==p.baseUrl)throw appError(t('服务商已切换，请重新整理。'));
   // A long message may span several parts. Include its files once, with its first part.
   const files=[];
   const messages=part.map(({index,role,content})=>{
@@ -205,17 +206,17 @@ async function organizePlainMemory(chat,{manual=false,signal,p=chatProfile(chat)
   summary=await plainSummarizePart({summary,messages},files,signal,partIndex+1,p);
  }
  if(signal?.aborted||prefix!==plainPrefix(chat,end)){
-  if(manual)showToast('没有更新记忆，已保留原文。');
+  if(manual)showToast(t('没有更新记忆，已保留原文。'));
   return;
  }
  await changeCompanionArchive(chat.characterId,archive=>{
   const plain=archive.plain??={};
   if(signal?.aborted||!plainEnabled(plain)||plain.summary!==prefs.summary||prefix!==plainPrefix(chat,end))
-   throw appError('记忆设置或内容已改变，请重新整理。');
+   throw appError(t('记忆设置或内容已改变，请重新整理。'));
   plain.summary=summary;
   plain.covered=[...(plain.covered||[]).filter(row=>row.chatId!==chat.id),{chatId:chat.id,count:end,sha256}];
  });
  await loadPlainMemory(chat);
  if(currentChat?.id===chat.id&&currentChat!==chat)await loadPlainMemory(currentChat);
- if(manual)showToast('已整理到本助手的共享记忆。');
+ if(manual)showToast(t('已整理到本助手的共享记忆。'));
 }

@@ -18,7 +18,7 @@ function scriptResetImportedV026(c){
 const importedGrantAwaitingPanel=new Set();
 async function scriptSavePermissionV026(c,patch){
  const latest=await roleWriteV027(c.id,role=>{role.scriptControlsV026={...role.scriptControlsV026,...patch,confirmed:true};if(patch.run!==undefined){role.scriptPermission=patch.run?'allow':'deny';delete role.scriptControlsV026.run;}});
- if(!latest)throw appError('找不到这张角色卡。');await reloadCharacters();
+ if(!latest)throw appError(t('找不到这张角色卡。'));await reloadCharacters();
  for(const r of scriptFramesV026.values())if(r.characterId===c.id)r.sandbox?.setPermissions(scriptPermissionsV026(latest,currentChat));
  if(patch.run===true&&currentCharacter?.id===c.id){
   for(const key of [...scriptStoppedV026])if(key.startsWith(currentChat?.id+':'))scriptStoppedV026.delete(key);
@@ -29,7 +29,7 @@ async function scriptSavePermissionV026(c,patch){
 }
 async function scriptLoadPluginsV026(){await scriptLoadTrustV027();scriptPluginsV026=scriptFeatureV026('C')?(await db.getMeta(SCRIPT_PLUGIN_META_V026)||[]):[];if(!Array.isArray(scriptPluginsV026))scriptPluginsV026=[];}
 async function scriptStorePluginsV026(list){
- if(list.length>MizukiPluginFormatV026.MAX_PLUGINS||list.reduce((n,p)=>n+p.bytes,0)>MizukiPluginFormatV026.MAX_TOTAL)throw appError('最多安装 32 个插件，总大小 12 MB。');
+ if(list.length>MizukiPluginFormatV026.MAX_PLUGINS||list.reduce((n,p)=>n+p.bytes,0)>MizukiPluginFormatV026.MAX_TOTAL)throw appError(t('最多安装 32 个插件，总大小 12 MB。'));
  await db.setMeta(SCRIPT_PLUGIN_META_V026,list);scriptPluginsV026=list;scriptDestroyAllV026('插件设置已更改');scriptScheduleV026();
 }
 async function scriptInstallPluginV026(code,source){
@@ -71,7 +71,7 @@ function scriptDeletePathV026(data,path){
  if(Array.isArray(parent)){if(!/^(0|[1-9]\d*)$/.test(String(last)))throw Error('数组索引无效。');parent.splice(Number(last),1);}else delete parent[last];
  return {data:next,deleted:true};
 }
-function scriptPermissionNameV026(permission){return {generate:'替你发送和生成（会产生模型费用）',editHistory:'修改聊天记录（会改变历史前缀和缓存）',injectPrompt:'影响下一次发给模型的内容',network:'访问已选择的网络地址'}[permission]||permission;}
+function scriptPermissionNameV026(permission){return {generate:t('替你发送和生成（会产生模型费用）'),editHistory:t('修改聊天记录（会改变历史前缀和缓存）'),injectPrompt:t('影响下一次发给模型的内容'),network:t('访问已选择的网络地址')}[permission]||permission;}
 async function scriptAuthorizeV026(record,permission,method,args,ctx={}){
  if(activeReply?.chatId===record.chatId&&!replyVisible(activeReply.chat)){
   await waitForReplyPage(activeReply.chat,ctx.signal||activeReply.controller.signal);
@@ -80,7 +80,7 @@ async function scriptAuthorizeV026(record,permission,method,args,ctx={}){
  if(record.authorizing)throw Error('请先处理当前脚本授权。');
  record.authorizing=true;
  try{
-  const decision=await scriptAskV026('脚本请求授权',record.name+' 请求'+scriptPermissionNameV026(permission)+'。'+(permission==='network'?'允许后，它可能把可读取的聊天内容发送出去。':''),ctx.signal);
+  const decision=await scriptAskV026(t('脚本请求授权'),t('{name} 请求{action}。{warning}',{name:record.name,action:scriptPermissionNameV026(permission),warning:permission==='network'?t('允许后，它可能把可读取的聊天内容发送出去。'):''}),ctx.signal);
   scriptCheckContextV026(record,ctx);
   if(decision==='always'&&permission!=='rateLimit'){await scriptSavePermissionV026(currentCharacter,{[permission]:true});return true;}
   return decision==='once'||decision==='always';
@@ -121,7 +121,7 @@ async function scriptHistoryV026(record,method,id,text,ctx){
  const chat=currentChat;let index=chat.messages.findIndex(m=>m.id===id);if(index<0)throw Error('消息不在当前对话中。');
  if(chat.messages[index].kind==='greeting')throw Error('脚本不能修改或删除开场白。');
  if(method==='editMessage'&&(!String(text||'').trim()||String(text).length>1024*1024))throw Error('消息为空或过长。');
- await db.snapshotChat(chat,'脚本修改历史前');scriptCheckContextV026(record,ctx);scriptCheckBindingV028(record,ctx);index=chat.messages.findIndex(m=>m.id===id);if(index<0)throw Error('消息已经删除');
+ await db.snapshotChat(chat,SnapshotReason.scriptEdit);scriptCheckContextV026(record,ctx);scriptCheckBindingV028(record,ctx);index=chat.messages.findIndex(m=>m.id===id);if(index<0)throw Error('消息已经删除');
  rewindMemoryBeforeIndex(chat,index);
  if(method==='editMessage'){chat.messages[index].content=String(text);chat.messages[index].editedAt=iso();await tavernEditedV025(chat,index);if(mvuEnabledV026(currentCharacter,chat))mvuReplayAfterHistoryV026(chat,index+1);else tavernRollbackV025(chat);}
  else {chat.messages.splice(index,1);tavernRollbackV025(chat);if(mvuEnabledV026(currentCharacter,chat))mvuReplayAfterHistoryV026(chat,index);}
@@ -216,7 +216,7 @@ function scriptDestroyV026(key,reason='已停止',{retainInjections=false}={}){
  if(!retainInjections)for(const [id,p] of scriptInjectionsV026)if(p.sandboxId===key)scriptInjectionsV026.delete(id);
 }
 function scriptDestroyAllV026(reason='已离开对话'){
- const keep=reason==='已离开对话'&&activeReply;
+ const keep=arguments.length===0&&activeReply;
  for(const [key,record] of scriptFramesV026)scriptDestroyV026(key,reason,{retainInjections:keep&&record.chatId===keep.chatId});
  for(const [id,p] of scriptInjectionsV026)if(!keep||p.chatId!==keep.chatId)scriptInjectionsV026.delete(id);
  scriptActiveChatV026='';$('scriptPanelV026')?.remove();
@@ -225,20 +225,20 @@ function scriptScheduleV026(){if(!scriptFeatureV026('B')||scriptReconcileQueuedV
 async function scriptCreateV026(key,host,html,messageId,scripts,extra={}){
  const c=currentCharacter,chat=currentChat;if(scriptFramesV026.has(key)||!scriptPermissionsV026(c,chat).run)return;
  const attached=scriptFeatureV026('C')?MizukiPluginFormatV026.resolve(scriptPluginsV026,c):{plugins:[],warnings:[]};
- const record={key,host,html,messageId,chatId:chat.id,characterId:c.id,name:messageId?'消息前端':c.name+' 的角色脚本',panel:false,sandbox:null,epoch:uid(),viewEpoch:0,shared:extra.shared===true,part:extra.part||''};scriptFramesV026.set(key,record);host.replaceChildren();
- const status=wsEl(host,'p','正在检查脚本隔离条件…','help script-status-v026');record.status=status;
+ const record={key,host,html,messageId,chatId:chat.id,characterId:c.id,name:messageId?t('消息前端'):t('{name} 的角色脚本',{name:c.name}),panel:false,sandbox:null,epoch:uid(),viewEpoch:0,shared:extra.shared===true,part:extra.part||''};scriptFramesV026.set(key,record);host.replaceChildren();
+ const status=wsEl(host,'p',t('正在检查脚本隔离条件…'),'help script-status-v026');record.status=status;
  for(const message of attached.warnings)scriptLogV026(c.id,{message});
  const trustFallback=await scriptTrustV027(c);
  if(scriptFramesV026.get(key)!==record)return;
  record.sandbox=MizukiSandboxV026.create({container:host,html:scriptThemedHtmlV031(html),scripts,plugins:scriptFramePlugins(attached.plugins,chat,c),permissions:scriptPermissionsV026(c,chat),trustFallback,messageId,shared:record.shared,mirror:scriptBuildMirrorV028(record,chat),
   sensitiveValues:()=>[...liveKeys.values()/*@if:site*/,...(SlothCloud.syncSensitiveValues?.()||[])/*@endif*/].filter(Boolean),forbiddenOrigins:[location.origin],
   dispatch:async(method,args,ctx)=>{try{return await scriptDispatchV026(record,method,args,ctx);}catch(e){scriptLogV026(c.id,{level:'warn',message:method+'：'+e.message});throw e;}},authorize:(permission,method,args,ctx)=>scriptAuthorizeV026(record,permission,method,args,ctx),
-  onState:s=>{if(!scriptFramesV026.has(key))return;if(showScriptInitV0291(status,s,record))return;status.textContent=s.reason||({running:'脚本运行中',unresponsive:'脚本无响应，可停止',blocked:'未通过安全检查',paused:'脚本已暂停'}[s.state]||s.state);status.hidden=s.state==='running';if(['blocked','paused','unresponsive','error'].includes(s.state)){scriptLogV026(c.id,{level:'warn',message:status.textContent});if(!status.querySelector('button'))wsButton(status,'停止',()=>{scriptStoppedV026.add(key);scriptDestroyV026(key,'已停止；点击运行可重试');});}},
+  onState:s=>{if(!scriptFramesV026.has(key))return;if(showScriptInitV0291(status,s,record))return;status.textContent=s.reason?s.reason:({running:t('脚本运行中'),unresponsive:t('脚本无响应，可停止'),blocked:t('未通过安全检查'),paused:t('脚本已暂停')}[s.state]||s.state);status.hidden=s.state==='running';if(['blocked','paused','unresponsive','error'].includes(s.state)){scriptLogV026(c.id,{level:'warn',message:status.textContent});if(!status.querySelector('button'))wsButton(status,t('停止'),()=>{scriptStoppedV026.add(key);scriptDestroyV026(key,'已停止；点击运行可重试');});}},
   onLog:row=>scriptLogV026(c.id,row),onSnapshot:text=>scriptFrameSnapshotV030(record,text),onHeight:px=>scriptFrameHeightV030(record,px)
  });
  const ready=await record.sandbox.ready;
  if(ready?.state==='blocked'&&scriptFramesV026.get(key)===record){scriptStoppedV026.add(key);scriptDestroyV026(key,scriptBlockedV027);
-  if(currentChat===chat&&currentCharacter?.id===c.id&&importedGrantAwaitingPanel.delete(chat.id)&&await siteConfirm(scriptTrustWarningV027,'开启这张卡的信任模式','开启信任模式')&&currentChat===chat&&currentCharacter?.id===c.id){
+  if(currentChat===chat&&currentCharacter?.id===c.id&&importedGrantAwaitingPanel.delete(chat.id)&&await siteConfirm(scriptTrustNoticeV027(),t('开启这张卡的信任模式'),t('开启信任模式'))&&currentChat===chat&&currentCharacter?.id===c.id){
    await scriptSaveTrustV027(c,true);
    for(const stopped of [...scriptStoppedV026])if(stopped.startsWith(chat.id+':'))scriptStoppedV026.delete(stopped);
    scriptScheduleV026();
@@ -255,7 +255,7 @@ async function scriptReconcileV026(){
  for(const [key,r] of [...scriptFramesV026])if(r.messageId&&!ids.has(key))scriptDestroyV026(key,'已保存静态快照，点击运行可交互',{retainInjections:true});
  for(const node of chosen){const key=currentChat.id+':message:'+(node.dataset.scriptPart||node.dataset.messageId);if(!scriptStoppedV026.has(key)&&!scriptFramesV026.has(key))void scriptCreateV026(key,node,node.scriptHTMLV026,node.dataset.messageId,[]);}
  const scripts=MizukiPluginFormatV026.scripts(currentCharacter).filter(s=>s.enabled&&!currentCharacter.scriptControlsV026?.disabledScripts?.includes(s.id));
- if(scripts.length&&scriptSharedDetectedV028(currentCharacter)&&!scriptSharedAskedV0283.has(currentCharacter.id)){const askedC=currentCharacter;scriptSharedAskedV0283.add(askedC.id);void scriptSharedAllowedV028(askedC).then(ok=>ok?false:siteConfirm('这张卡的界面需要和角色脚本互通才能正常显示。\n\n'+scriptSharedWarningV028,'让界面与角色脚本互通','开启互通')).then(yes=>yes?scriptSaveSharedV028(askedC,true,{ask:false}):false).catch(()=>{});}
+ if(scripts.length&&scriptSharedDetectedV028(currentCharacter)&&!scriptSharedAskedV0283.has(currentCharacter.id)){const askedC=currentCharacter;scriptSharedAskedV0283.add(askedC.id);void scriptSharedAllowedV028(askedC).then(ok=>ok?false:siteConfirm(t("这张卡的界面需要和角色脚本互通才能正常显示。\n\n{scriptSharedWarningV028}",{scriptSharedWarningV028}),t('让界面与角色脚本互通'),t('开启互通'))).then(yes=>yes?scriptSaveSharedV028(askedC,true,{ask:false}):false).catch(()=>{});}
  const key=currentChat.id+':role';if(scripts.length&&!scriptStoppedV026.has(key)&&!scriptFramesV026.has(key)){
   const host=scriptRoleHostV026(key);dockRolePanelV031(host);void scriptCreateV026(key,host,'',null,scripts);
  }
@@ -263,7 +263,7 @@ async function scriptReconcileV026(){
 function scriptReportV026(card,report){
  report.scriptRisks=scanCardScriptRisks(card);if(!scriptFeatureV026('D'))return report;
  const scripts=MizukiPluginFormatV026.scripts(card),frontend=MizukiPluginFormatV026.textFields(card).some(MizukiPluginFormatV026.frontend);
- report.unsupported=(report.unsupported||[]).filter(s=>!/(MVU 更新指令仅保留|tavern_helper|脚本库)/.test(s));
+ report.unsupported=(report.unsupported||[]).filter(s=>!/(tavern_helper|脚本库)/.test(s));
  if(typeof mvuReportV026==='function')report.mapped.push(...mvuReportV026(card));
  if(scripts.length)report.mapped.push('酒馆助手脚本：已保留 '+scripts.length+' 个；需要酒馆助手兼容插件。首次打开时询问脚本运行权限，陪伴角色默认关闭。');
  if(frontend)report.mapped.push('前端卡：检测到消息内 HTML 脚本。授权且安全检查通过后可运行，否则保留静态显示。');

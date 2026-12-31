@@ -32,18 +32,18 @@ globalThis.MizukiAppearanceGuardV028=MizukiAppearanceGuardV028;
 if(typeof module!=='undefined'&&module.exports)module.exports=MizukiAppearanceGuardV028;
 
 async function showAppearanceLogV028(){
- const rows=await db.getMeta(MizukiAppearanceGuardV028.key)||[],{dialog,body}=companionFeedbackDialog('参考照与外貌写入记录');
- wsEl(body,'p','最近 200 条记录只含数量、文字长度、来源和时间，不含图片、描述原文或 Key。','help');
- if(!rows.length)wsEl(body,'p','暂时没有外貌写入记录。','help');
+ const rows=await db.getMeta(MizukiAppearanceGuardV028.key)||[],{dialog,body}=companionFeedbackDialog(t('参考照与外貌写入记录'));
+ wsEl(body,'p',t('最近 200 条记录只含数量、文字长度、来源和时间，不含图片、描述原文或 Key。'),'help');
+ if(!rows.length)wsEl(body,'p',t('暂时没有外貌写入记录。'),'help');
  for(const row of [...rows].reverse()){
-  const d=wsEl(body,'details',null,'advanced');wsEl(d,'summary',localTimeV0282(row.at)+' · '+row.source+(row.blocked?' · 已拦下清空':''));
+  const d=wsEl(body,'details',null,'advanced');wsEl(d,'summary',(slothLanguage==='en'?fmtDateTime(row.at):localTimeV0282(row.at))+' · '+row.source+(row.blocked?t(' · 已拦下清空'):''));
   wsEl(d,'pre',JSON.stringify(row,null,2),'hidden-field');
  }
- wsButton(body,'导出记录',()=>downloadJSON(rows,'SlothTale_appearance_log.json'));
+ wsButton(body,t('导出记录'),()=>downloadJSON(rows,'SlothTale_appearance_log.json'));
  dialog.showModal();
 }
 if(typeof addEventListener==='function')addEventListener('mizuki-appearance-protected-v028',event=>{
- if(typeof showToast==='function')showToast('已保留参考照（'+(event.detail?.source||'某功能')+' 试图清空它）');
+ if(typeof showToast==='function')showToast(t('已保留参考照（{origin} 试图清空它）',{origin:event.detail?.source||t('某功能')}));
 });
 
 

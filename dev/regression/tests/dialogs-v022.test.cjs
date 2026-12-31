@@ -11,7 +11,7 @@ assert.match(HTML,/item\.reads\.includes\(f\.key\),async v=>/);
 assert.match(HTML,/await change\(type==='checkbox'/);
 assert.match(HTML,/window\.addEventListener\('hashchange',async\(\)=>/);
 assert.match(HTML,/const name=\(await sitePrompt\('修改对话标题'/);
-assert.match(HTML,/sitePrompt\('编辑这一轮的世界事件',event\.text,'编辑世界事件',\{multiline:true\}\)/);
+assert.match(HTML,/sitePrompt\(t\('编辑这一轮的世界事件'\),event\.text,t\('编辑世界事件'\),\{multiline:true\}\)/);
 assert.match(HTML,/return answer\.value==='yes'\?answer\.input:null/);
 assert.match(HTML,/#mzChoiceActions\{[^}]*flex-direction:row;flex-wrap:nowrap/);
 console.log('Module E: native scan, awaited navigation/input callers, prompt null semantics and responsive action CSS passed.');

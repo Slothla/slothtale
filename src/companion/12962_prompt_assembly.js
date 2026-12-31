@@ -1,19 +1,19 @@
 /* Module A. A single companion assembler supplies both preview and transport.
    Preview work is isolated on a cloned conversation; only sending commits logs. */
 const companionAssemblyModules=[
- ['general','通用规则','A','rule'],['card','角色卡（基础人设）','A','data','card'],
- ['persona','用户资料','A','data','settings'],['supplement','角色补充设定','A','data','supplement'],
- ['cardReferences','角色语气与常驻资料','B','data','supplement'],
- ['voice','语气样本','B','rule'],['corrections','语气修正','B','rule'],
- ['realTime','陪伴 · 真实时间','B','rule'],['ownLife','他自己的日常','B','rule'],
- ['webRule','联网说明','B','rule'],['capability','能力边界','C','rule'],['photoRule','相机说明','C','rule'],
- ['relationship','关系说明','B','data','memory'],['userProfile','关于你','B','data','memory'],['identityGuard','空人设护栏','B','rule'],
- ['recent','最近参考','B','data','chats'],['memo','置顶记忆','B','data','conversation'],
- ['summary','已有摘要','B','data','conversation'],['history','聊天历史','C','locked','conversation'],
- ['librarian','图书管理员检索结果','D','data','supplement'],['timeWeather','时间与天气行','D','data','card'],
- ['opening','可以自然问起的事','D','data','memory'],['webData','联网助手资料','D','data','settings'],
- ['calibration','内容校准','D','rule'],['extra','本轮续写指令','D','locked'],
- ['presentation','输出语言与长度','D','rule'],['reroll','本次重写要求','D','locked']
+ ['general',t('通用规则'),'A','rule'],['card',t('角色卡（基础人设）'),'A','data','card'],
+ ['persona',t('用户资料'),'A','data','settings'],['supplement',t('角色补充设定'),'A','data','supplement'],
+ ['cardReferences',t('角色语气与常驻资料'),'B','data','supplement'],
+ ['voice',t('语气样本'),'B','rule'],['corrections',t('语气修正'),'B','rule'],
+ ['realTime',t('陪伴 · 真实时间'),'B','rule'],['ownLife',t('他自己的日常'),'B','rule'],
+ ['webRule',t('联网说明'),'B','rule'],['capability',t('能力边界'),'C','rule'],['photoRule',t('相机说明'),'C','rule'],
+ ['relationship',t('关系说明'),'B','data','memory'],['userProfile',t('关于你'),'B','data','memory'],['identityGuard',t('空人设护栏'),'B','rule'],
+ ['recent',t('最近参考'),'B','data','chats'],['memo',t('置顶记忆'),'B','data','conversation'],
+ ['summary',t('已有摘要'),'B','data','conversation'],['history',t('聊天历史'),'C','locked','conversation'],
+ ['librarian',t('图书管理员检索结果'),'D','data','supplement'],['timeWeather',t('时间与天气行'),'D','data','card'],
+ ['opening',t('可以自然问起的事'),'D','data','memory'],['webData',t('联网助手资料'),'D','data','settings'],
+ ['calibration',t('内容校准'),'D','rule'],['extra',t('本轮续写指令'),'D','locked'],
+ ['presentation',t('输出语言与长度'),'D','rule'],['reroll',t('本次重写要求'),'D','locked']
 ].map(([id,name,layer,kind,link])=>({id,name,layer,kind,link}));
 const companionAssemblyDefinitions=new Map(companionAssemblyModules.map(row=>[row.id,row]));
 const companionAssemblyResults=new WeakMap(),companionAssemblySendCache=new WeakMap();
@@ -216,8 +216,8 @@ async function prepareCompanionAssemblyTurn(chat,{mode='reply',signal,preview=fa
  return !skipRetrieval&&companionAssemblyEnabled(chat,'webData')?prepareWebHelper(chat,mode,signal,{preview}):null;
 }
 async function previewCompanionRequest({original=currentChat,previewText,skipRetrieval=false,signal}={}){
- if(!original?.companion||original.sourceTranscript)throw appError('请先打开这个角色的陪伴对话。');
- if(loading)throw appError(activeReply?replyBusyText():'请等本轮回复完成后再预览。');
+ if(!original?.companion||original.sourceTranscript)throw appError(t('请先打开这个角色的陪伴对话。'));
+ if(loading)throw appError(activeReply?replyBusyText():t('请等本轮回复完成后再预览。'));
  const chat=clone(original),active=currentChat?.id===original.id;
  const draft=active?$('messageBox').value:'',attachments=active?attachmentItems():[];
  const text=previewText??draft;
@@ -248,7 +248,7 @@ async function saveCompanionAssembly(id,update){
   const next=update(value);
   if(next===null){delete archive.settings.assembly;return;}
   const result=next===undefined?value:next;
-  if(!companionAssemblySettingsSafe(result))throw appError('提示词组装设置格式不正确。');
+  if(!companionAssemblySettingsSafe(result))throw appError(t('提示词组装设置格式不正确。'));
   archive.settings.assembly=result;
  });
  for(const [key,value] of companionAssemblyPreviews)if(value.archive&&key===currentChat?.id)companionAssemblyPreviews.delete(key);
@@ -277,7 +277,7 @@ async function companionAssemblyPanelChat(c,archive){
  }
  return chat;
 }
-function companionAssemblyLabel(id){return companionAssemblyDefinitions.get(id)?.name||({instructions:'本对话指令',pre:'角色级前置 / 全局前置',post:'角色级后置 / 全局后置',world:'历史世界资料'}[id]||id);}
+function companionAssemblyLabel(id){return companionAssemblyDefinitions.get(id)?.name||({instructions:t('本对话指令'),pre:t('角色级前置 / 全局前置'),post:t('角色级后置 / 全局后置'),world:t('历史世界资料')}[id]||id);}
 function clearAssemblyOverride(value,id,lang){
  if(!value.text?.[id])return;
  delete value.text[id][lang];
@@ -292,20 +292,20 @@ function applyCompanionRules(value,lang,{general,override}){
 function companionRuleEditor(parent,name,settings={},systemPrompt=''){
  const {general={},override}=settings;
  const panel=wsEl(parent,'div',null,'companion-general');
- wsEl(panel,'h3','通用规则');
+ wsEl(panel,'h3',t('通用规则'));
  const rules=settings.general={...general};
- const switches=[['identity','告诉模型它是谁'],['agency','只写自己的台词和动作']].map(([key,label])=>
+ const switches=[['identity',t('告诉模型它是谁')],['agency',t('只写自己的台词和动作')]].map(([key,label])=>
   ruleSwitch(panel,label,rules[key],checked=>{rules[key]=checked;refresh();}));
  const preview=systemPrompt?wsEl(panel,'p',null,'help'):null;
  const source=typeof name==='string'?panel:wsEl(panel,'details',null,'advanced');
- if(source!==panel)wsEl(source,'summary','高级 · 查看或改写规则文本');
- const area=wsEl(wsEl(source,'label','规则文本','field'),'textarea');
- area.rows=5;area.setAttribute('aria-label','规则文本');
- const hint=wsEl(source,'p','已手动改写；恢复默认后才能用开关','help');
- const reset=wsButton(source,'恢复默认',()=>{delete settings.override;refresh();});
+ if(source!==panel)wsEl(source,'summary',t('高级 · 查看或改写规则文本'));
+ const area=wsEl(wsEl(source,'label',t('规则文本'),'field'),'textarea');
+ area.rows=5;area.setAttribute('aria-label',t('规则文本'));
+ const hint=wsEl(source,'p',t('已手动改写；恢复默认后才能用开关'),'help');
+ const reset=wsButton(source,t('恢复默认'),()=>{delete settings.override;refresh();});
  function refresh(){
   const original=companionDefaultRules(typeof name==='string'?name:name.value.trim()||name.placeholder||'{{char}}',rules);
-  if(preview)preview.textContent='角色卡系统提示词已替换默认规则。{{original}} 对应的全文为 '+original;
+  if(preview)preview.textContent=t('角色卡系统提示词已替换默认规则。{{original}} 对应的全文为 {rules}',{rules:original});
   const manual=settings.override!==undefined;
   for(const input of switches)input.disabled=manual;
   hint.hidden=reset.hidden=!manual;
@@ -318,23 +318,23 @@ function companionRuleEditor(parent,name,settings={},systemPrompt=''){
  return {area,panel,settings};
 }
 function companionAssemblyRuleEditor(c,chat,module,defaultText,onSave){
- const {dialog,body}=companionFeedbackDialog('编辑文本 · '+module.name);dialog.dataset.assemblyEditor=module.id;
+ const {dialog,body}=companionFeedbackDialog(t('编辑文本 · {name}',{name:module.name}));dialog.dataset.assemblyEditor=module.id;
  const prefs=companionAssemblySettings(chat),lang=chat.companion.language==='en'?'en':'zh';
- wsEl(body,'p',(module.id==='general'&&lang==='zh'&&!Object.hasOwn(prefs.text?.general||{},'zh')?'此规则目前只有英文。':'当前语言：'+(lang==='en'?'英文':'中文')+'。')+'只保存这一种语言的改写。','help');
+ wsEl(body,'p',(module.id==='general'&&lang==='zh'&&!Object.hasOwn(prefs.text?.general||{},'zh')?t('此规则目前只有英文。'):t('当前语言：{language}。',{language:lang==='en'?t('英文'):t('中文@@规则语言')}))+t('只保存这一种语言的改写。'),'help');
  const editor=module.id==='general'?companionRuleEditor(body,c.name,{
   general:prefs.general,override:prefs.text?.general?.[lang]},c.cardV2.data.system_prompt):null;
- const area=editor?.area||wsEl(wsEl(body,'label','规则文本','field'),'textarea');
+ const area=editor?.area||wsEl(wsEl(body,'label',t('规则文本'),'field'),'textarea');
  if(!editor){
-  area.rows=12;area.value=prefs.text?.[module.id]?.[lang]??defaultText;area.setAttribute('aria-label','规则文本');
+  area.rows=12;area.value=prefs.text?.[module.id]?.[lang]??defaultText;area.setAttribute('aria-label',t('规则文本'));
  }
  const actions=wsEl(body,'div',null,'actions assembly-actions');
- wsButton(actions,'取消',()=>dialog.close('cancel'));
- wsButton(actions,'保存改写',async()=>{
+ wsButton(actions,t('取消'),()=>dialog.close('cancel'));
+ wsButton(actions,t('保存改写'),async()=>{
   await saveCompanionAssembly(c.id,value=>{
    if(editor)return applyCompanionRules(value,lang,editor.settings);
    value.text??={};value.text[module.id]??={};value.text[module.id][lang]=area.value;
   });
-  dialog.close('saved');await onSave();showToast('已保存改写。');
+  dialog.close('saved');await onSave();showToast(t('已保存改写。'));
  },'primary');
  dialog.showModal();area.focus();
 }
@@ -348,7 +348,7 @@ async function companionAssemblyDataLink(c,module){
 async function renderCompanionAssembly(parent,c){
  if(c.mode!=='companion')return;
  const panel=wsEl(parent,'details',null,'companion-assembly');panel.dataset.assemblyRole=c.id;panel.open=history.state?.assemblyView?.open??true;
- wsEl(panel,'summary','提示词组装（高级）');const host=wsEl(panel,'div',null,'assembly-body');
+ wsEl(panel,'summary',t('提示词组装（高级）'));const host=wsEl(panel,'div',null,'assembly-body');
  const refresh=async()=>{
   const archive=await getCompanionArchive(c.id),chat=await companionAssemblyPanelChat(c,archive);
   if(!host.isConnected)return;
@@ -362,25 +362,25 @@ async function renderCompanionAssembly(parent,c){
   const rules=companionAssemblyModules.filter(row=>row.kind==='rule');
   if(rules.every(row=>prefs.off?.includes(row.id))){
    const warning=wsEl(host,'aside',null,'assembly-warning');warning.setAttribute('role','status');
-   wsEl(warning,'strong','内置规则已全部关闭');
-   wsButton(warning,'全部恢复',async()=>{await saveCompanionAssembly(c.id,value=>{value.off=(value.off||[]).filter(id=>!rules.some(row=>row.id===id));});await refresh();});
+   wsEl(warning,'strong',t('内置规则已全部关闭'));
+   wsButton(warning,t('全部恢复'),async()=>{await saveCompanionAssembly(c.id,value=>{value.off=(value.off||[]).filter(id=>!rules.some(row=>row.id===id));});await refresh();});
   }
-  wsEl(host,'p','这里只决定每轮请求里放不放某一块，不会删除或修改内容。要改内容，去对应的编辑页。','help');
+  wsEl(host,'p',t('这里只决定每轮请求里放不放某一块，不会删除或修改内容。要改内容，去对应的编辑页。'),'help');
   promptLayerLegend(host);
-  const preview=wsEl(host,'section',null,'section assembly-tools');wsEl(preview,'h3','预览');
-  wsButton(preview,'预览本轮请求',()=>openCompanionRequestPreview(chat),'primary');
+  const preview=wsEl(host,'section',null,'section assembly-tools');wsEl(preview,'h3',t('预览'));
+  wsButton(preview,t('预览本轮请求'),()=>openCompanionRequestPreview(chat),'primary');
   const guidance=side=>{
    const section=wsEl(host,'section',null,'assembly-guidance');
-   const label=wsEl(section,'label',side==='pre'?'角色级前置':'角色级后置','field');
-   wsEl(label,'small','全局设置里的“历史'+(side==='pre'?'前':'后')+'提示”会用在所有角色上。这里可以让这个角色只用自己的，或者在全局后面再加一段自己的。','help');
-   const select=wsEl(label,'select');select.setAttribute('aria-label',side==='pre'?'角色级前置模式':'角色级后置模式');
-   for(const [key,text] of [['inherit','跟全局设置走（默认）'],['replace','只用这个角色自己的'],['append','全局的加上这个角色的（全局在前）']])select.add(new Option(text,key));
+   const label=wsEl(section,'label',side==='pre'?t('角色级前置'):t('角色级后置'),'field');
+   wsEl(label,'small',t('全局设置里的“{hint}”会用在所有角色上。这里可以让这个角色只用自己的，或者在全局后面再加一段自己的。',{hint:side==='pre'?t('历史前提示'):t('历史后提示')}),'help');
+   const select=wsEl(label,'select');select.setAttribute('aria-label',side==='pre'?t('角色级前置模式'):t('角色级后置模式'));
+   for(const [key,text] of [['inherit',t('跟全局设置走（默认）')],['replace',t('只用这个角色自己的')],['append',t('全局的加上这个角色的（全局在前）')]])select.add(new Option(text,key));
    select.value=prefs[side]?.mode||'inherit';
-   const area=wsEl(section,'textarea');area.rows=3;area.placeholder='这里写给这个角色的额外说明，每轮都会发送（不是本轮消息）。';area.value=prefs[side]?.text||'';area.setAttribute('aria-label',side==='pre'?'角色级前置文本':'角色级后置文本');
-   wsEl(section,'p',side==='pre'?'放在通用规则之前。':'沿用全局后置的位置，在历史和检索资料之后、输出语言与长度指令之前。','help');
-   wsButton(section,'保存'+(side==='pre'?'前置':'后置'),async()=>{
+   const area=wsEl(section,'textarea');area.rows=3;area.placeholder=t('这里写给这个角色的额外说明，每轮都会发送（不是本轮消息）。');area.value=prefs[side]?.text||'';area.setAttribute('aria-label',side==='pre'?t('角色级前置文本'):t('角色级后置文本'));
+   wsEl(section,'p',side==='pre'?t('放在通用规则之前。'):t('沿用全局后置的位置，在历史和检索资料之后、输出语言与长度指令之前。'),'help');
+   wsButton(section,side==='pre'?t('保存前置'):t('保存后置'),async()=>{
     await saveCompanionAssembly(c.id,value=>{if(select.value==='inherit'&&!area.value)delete value[side];else value[side]={mode:select.value,text:area.value};});
-    await refresh();showToast('已保存。');
+    await refresh();showToast(t('已保存。'));
    });
   };
   guidance('pre');
@@ -389,36 +389,36 @@ async function renderCompanionAssembly(parent,c){
    const row=wsEl(list,'section',null,'assembly-row');row.dataset.assemblyModule=module.id;
    const header=wsEl(row,'div',null,'assembly-row-head'),label=wsEl(header,'label',null,'assembly-switch');
    const input=wsEl(label,'input');input.type='checkbox';input.checked=companionAssemblyEnabled(chat,module.id);input.disabled=module.kind==='locked';
-   input.setAttribute('aria-label',module.name+'开关');wsEl(label,'strong',module.name);
-   wsEl(header,'span',promptLayerNames[module.layer],'tag').title=module.layer+' 层';
-   const changed=Object.hasOwn(prefs.text?.[module.id]||{},lang);if(changed)wsEl(header,'span','已改写','tag');
+   input.setAttribute('aria-label',t('{name}开关',{name:module.name}));wsEl(label,'strong',module.name);
+   wsEl(header,'span',promptLayerNames[module.layer],'tag').title=t('{layer} 层',{layer:module.layer});
+   const changed=Object.hasOwn(prefs.text?.[module.id]||{},lang);if(changed)wsEl(header,'span',t('已改写'),'tag');
    const parts=built.blocks.filter(part=>part.id===module.id),text=parts.map(part=>typeof part.text==='string'?part.text:JSON.stringify(part.text)).join('');
-   let status=text?chars(text)+' 字 · 约 '+companionAssemblyTokens(text)+' token':!input.checked?'已关闭':module.id==='identityGuard'?'当前不需要':'未注入';
-   if(module.id==='history')status+=' · 聊天历史是对话的基础，不能关闭。';
+   let status=text?t('{chars} 字 · 约 {tokens} token',{chars:companionDisplayCount(chars(text)),tokens:companionDisplayCount(companionAssemblyTokens(text))}):!input.checked?t('已关闭'):module.id==='identityGuard'?t('当前不需要'):t('未注入');
+   if(module.id==='history')status=t('{status} · 聊天历史是对话的基础，不能关闭。',{status});
    wsEl(row,'p',status,'help');
-   if(assemblyModuleHelp[module.id])wsEl(row,'p',assemblyModuleHelp[module.id]+(module.id==='identityGuard'&&!text?' 当前没有发送。':''),'help');
+   if(assemblyModuleHelp[module.id])wsEl(row,'p',assemblyModuleHelp[module.id]+(module.id==='identityGuard'&&!text?t(' 当前没有发送。'):''),'help');
    if(module.id==='history')assemblyHistoryStats(row,chat);
-   input.onchange=()=>runUI(async()=>{if(module.id==='card'&&!input.checked&&!await siteConfirm('关掉后角色在对话里不知道自己是谁，只建议调试时用。','关闭角色卡','关闭')){input.checked=true;return;}await saveCompanionAssembly(c.id,value=>{const off=new Set(value.off||[]);if(input.checked)off.delete(module.id);else off.add(module.id);value.off=[...off];});await refresh();});
+   input.onchange=()=>runUI(async()=>{if(module.id==='card'&&!input.checked&&!await siteConfirm(t('关掉后角色在对话里不知道自己是谁，只建议调试时用。'),t('关闭角色卡'),t('关闭'))){input.checked=true;return;}await saveCompanionAssembly(c.id,value=>{const off=new Set(value.off||[]);if(input.checked)off.delete(module.id);else off.add(module.id);value.off=[...off];});await refresh();});
    const actions=wsEl(row,'div',null,'assembly-row-actions');
    if(module.kind==='rule'){
-    wsButton(actions,'编辑文本',()=>companionAssemblyRuleEditor(c,chat,module,built.defaults[module.id]||'',refresh));
-    if(changed)wsButton(actions,'恢复默认',async()=>{await saveCompanionAssembly(c.id,value=>{
+    wsButton(actions,t('编辑文本'),()=>companionAssemblyRuleEditor(c,chat,module,built.defaults[module.id]||'',refresh));
+    if(changed)wsButton(actions,t('恢复默认'),async()=>{await saveCompanionAssembly(c.id,value=>{
      clearAssemblyOverride(value,module.id,lang);
     });await refresh();});
-   }else if(module.link)wsButton(actions,'打开编辑页',()=>companionAssemblyDataLink(c,module));
+   }else if(module.link)wsButton(actions,t('打开编辑页'),()=>companionAssemblyDataLink(c,module));
   }
   guidance('post');
-  const bulk=wsEl(host,'section',null,'section assembly-tools');wsEl(bulk,'h3','批量操作');
+  const bulk=wsEl(host,'section',null,'section assembly-tools');wsEl(bulk,'h3',t('批量操作'));
   const actions=wsEl(bulk,'div',null,'actions assembly-actions');
-  wsButton(actions,'关闭全部内置规则',async()=>{
-   if(!await siteConfirm('关掉后，角色只剩人设、档案和对话本身，真实时间、不编造等约束都不再发送。适合自己写规则调试。','关闭全部内置规则','关闭全部规则'))return;
+  wsButton(actions,t('关闭全部内置规则'),async()=>{
+   if(!await siteConfirm(t('关掉后，角色只剩人设、档案和对话本身，真实时间、不编造等约束都不再发送。适合自己写规则调试。'),t('关闭全部内置规则'),t('关闭全部规则')))return;
    await saveCompanionAssembly(c.id,value=>{value.off=[...new Set([...(value.off||[]),...rules.map(row=>row.id)])];});await refresh();
   },'danger');
-  wsButton(actions,'全部恢复默认',async()=>{
-   if(!await siteConfirm('所有模块将重新开启，改写文本和角色级前置、后置会清空。全局设置不变。','全部恢复默认','恢复默认'))return;
+  wsButton(actions,t('全部恢复默认'),async()=>{
+   if(!await siteConfirm(t('所有模块将重新开启，改写文本和角色级前置、后置会清空。全局设置不变。'),t('全部恢复默认'),t('恢复默认'),{danger:true}))return;
    await saveCompanionAssembly(c.id,()=>null);await refresh();
   },'danger');
-  wsEl(host,'p','联网结果的内容过滤始终开启。','help');
+  wsEl(host,'p',t('联网结果的内容过滤始终开启。'),'help');
  };
  await refresh();
  const saved=history.state?.assemblyView;
@@ -426,31 +426,31 @@ async function renderCompanionAssembly(parent,c){
 }
 async function openCompanionRequestPreview(original=currentChat){
  if(!original?.companion||original.sourceTranscript)return;
- const {dialog,body}=companionFeedbackDialog('预览本轮请求');dialog.classList.add('assembly-preview');dialog.dataset.assemblyPreview='';
- wsEl(body,'p','预览也会调用辅助模型，产生少量费用。不会发送角色回复，也不会增加记忆调取次数或写入联网日志。','help');
- const input=wsEl(wsEl(body,'label','这轮要发的话（只用于预览）','field'),'textarea');
+ const {dialog,body}=companionFeedbackDialog(t('预览本轮请求'));dialog.classList.add('assembly-preview');dialog.dataset.assemblyPreview='';
+ wsEl(body,'p',t('预览也会调用辅助模型，产生少量费用。不会发送角色回复，也不会增加记忆调取次数或写入联网日志。'),'help');
+ const input=wsEl(wsEl(body,'label',t('这轮要发的话（只用于预览）'),'field'),'textarea');
  input.value=currentChat?.id===original.id?$('messageBox').value:'';
- input.placeholder='（预览示例消息）';input.rows=3;
- wsEl(body,'p','用于预览的对话：'+(original.title||'空白临时对话'),'help');
+ input.placeholder=t('（预览示例消息）');input.rows=3;
+ wsEl(body,'p',t('用于预览的对话：{title}',{title:original.title||t('空白临时对话')}),'help');
  const choice=wsEl(body,'label',null,'check'),skip=wsEl(choice,'input');skip.type='checkbox';skip.id='assemblySkipRetrieval';
- wsEl(choice,'span','不跑检索，只看固定部分');
+ wsEl(choice,'span',t('不跑检索，只看固定部分'));
  const controls=wsEl(body,'div',null,'actions assembly-actions'),result=wsEl(body,'div',null,'assembly-preview-result');
  const controller=new AbortController();let busy=false;
  dialog.addEventListener('close',()=>controller.abort(),{once:true});
  const render=async()=>{
   if(busy)return;busy=true;button.disabled=true;skip.disabled=true;result.replaceChildren();
-  wsEl(result,'p','正在组装…','help');
+  wsEl(result,'p',t('正在组装…'),'help');
   try{
    const value=await previewCompanionRequest({original,previewText:input.value,skipRetrieval:skip.checked,signal:controller.signal});
    if(controller.signal.aborted)return;
    result.replaceChildren();
-   wsEl(result,'p',value.skipRetrieval?'当前只显示固定部分；正式发送会照常检索。':'预览后 5 分钟内，输入、设置和档案不变时，下一次发送使用这份预览中的时间与检索结果；过期会重新组装。修改内容后请重新预览。','help');
+   wsEl(result,'p',value.skipRetrieval?t('当前只显示固定部分；正式发送会照常检索。'):t('预览后 5 分钟内，输入、设置和档案不变时，下一次发送使用这份预览中的时间与检索结果；过期会重新组装。修改内容后请重新预览。'),'help');
    for(const layer of ['A','B','C','D']){
     const section=wsEl(result,'details',null,'assembly-preview-layer');section.dataset.layer=layer;section.open=layer==='A';
     const indices=[...new Set(value.blocks.filter(row=>row.layer===layer).map(row=>row.index))];
     const messages=indices.map(index=>value.messages[index]);
-    wsEl(section,'summary',promptLayerNames[layer]+' · '+messages.length+' 条消息').title=layer+' 层';
-    wsButton(section,'复制'+promptLayerNames[layer],async()=>{await navigator.clipboard.writeText(JSON.stringify(messages,null,2));showToast('已复制'+promptLayerNames[layer]+'。');});
+    wsEl(section,'summary',t('{layer} · {n} 条消息',{layer:promptLayerNames[layer],n:companionDisplayCount(messages.length)})).title=t('{layer} 层',{layer});
+    wsButton(section,t('复制{layer}',{layer:promptLayerNames[layer]}),async()=>{await navigator.clipboard.writeText(JSON.stringify(messages,null,2));showToast(t('已复制{layer}。',{layer:promptLayerNames[layer]}));});
     for(const index of indices){
      const row=wsEl(section,'section',null,'assembly-preview-message');
      wsEl(row,'p',value.blocks.filter(block=>block.index===index).map(block=>companionAssemblyLabel(block.id)).filter((name,i,all)=>all.indexOf(name)===i).join(' · '),'help');
@@ -459,18 +459,18 @@ async function openCompanionRequestPreview(original=currentChat){
    }
    const raw=value.messages.map(row=>typeof row.content==='string'?row.content:JSON.stringify(row.content)).join('');
    const tokens=companionAssemblyTokens(raw),rate=importRatePerMillion[value.model];
-   wsEl(result,'p','总计 '+chars(raw)+' 字 · 约 '+tokens+' 输入 token · 模型：'+value.model,'assembly-preview-total');
-   if(rate)wsEl(result,'p','按当前已收录的参考单价，输入费用约 US$'+(tokens*rate[0]/1000000).toFixed(6)+'（未扣除缓存；以服务商账单为准）。','help');
-   wsButton(result,'复制完整 JSON',async()=>{await navigator.clipboard.writeText(JSON.stringify(value.payload,null,2));showToast('已复制请求 JSON，不含 API Key。');},'primary');
+   wsEl(result,'p',t('总计 {chars} 字 · 约 {tokens} 输入 token · 模型：{model}',{chars:companionDisplayCount(chars(raw)),tokens:companionDisplayCount(tokens),model:value.model}),'assembly-preview-total');
+   if(rate)wsEl(result,'p',t('按当前已收录的参考单价，输入费用约 US${cost}（未扣除缓存；以服务商账单为准）。',{cost:(tokens*rate[0]/1000000).toFixed(6)}),'help');
+   wsButton(result,t('复制完整 JSON'),async()=>{await navigator.clipboard.writeText(JSON.stringify(value.payload,null,2));showToast(t('已复制请求 JSON，不含 API Key。'));},'primary');
   }catch(error){if(!controller.signal.aborted){result.replaceChildren();wsEl(result,'p',humanize(error).message,'bad');}}
   finally{busy=false;button.disabled=false;skip.disabled=false;}
  };
- const button=wsButton(controls,'生成预览',render,'primary');
- skip.onchange=()=>{result.replaceChildren();wsEl(result,'p','选项已变化，点“生成预览”刷新。','help');};
- wsButton(controls,'关闭',()=>dialog.close('cancel'));
+ const button=wsButton(controls,t('生成预览'),render,'primary');
+ skip.onchange=()=>{result.replaceChildren();wsEl(result,'p',t('选项已变化，点“生成预览”刷新。'),'help');};
+ wsButton(controls,t('关闭'),()=>dialog.close('cancel'));
  dialog.showModal();
  // Retrieval is explicit so the checkbox can be selected before any model call.
- wsEl(result,'p','先确认是否需要检索，再点“生成预览”。','help');
+ wsEl(result,'p',t('先确认是否需要检索，再点“生成预览”。'),'help');
 }
 
 const eventEmotionGuide={
@@ -549,7 +549,7 @@ function reviewAbsoluteWording(parent,text) {
  const update=value=>{
   const hits=[...new Set(safe(value).match(/从不|永远|就是这种人|\bnever\b|\balways\b|that kind of person|will forever/gi)||[])];
   notice.hidden=!hits.length;
-  notice.textContent=hits.length?'请核对绝对化措辞：'+hits.join('、')+'。可以改成有时间、场合和依据的观察。':'';
+  notice.textContent=hits.length?t('请核对绝对化措辞：{hits}。可以改成有时间、场合和依据的观察。',{hits:tList(hits)}):'';
  };
  if(typeof text==='string')update(text);
  else{update(text.value);text.addEventListener('input',()=>update(text.value));}
@@ -589,16 +589,16 @@ function renderObservationConflicts(parent,raw,read,language='zh') {
  const rows=normalizeObservationConflicts(raw);
  if(!rows.length)return (value=read())=>value;
  const box=wsEl(parent,'section',null,'observation-conflicts section');
- wsEl(box,'h4','前后不一致的地方');
+ wsEl(box,'h4',t('前后不一致的地方'));
  const choices=rows.map(()=> 'both');
- wsEl(box,'p','仅在正文中能唯一找到一处时应用选择。找不到、重复或重叠时保留原文，请按下方差异手动核对。');
+ wsEl(box,'p',t('仅在正文中能唯一找到一处时应用选择。找不到、重复或重叠时保留原文，请按下方差异手动核对。'));
  const preview=wsEl(box,'p','','help');
  const previewText=()=>{preview.textContent=resolveObservationConflicts(read(),rows,choices,language);};
  for(const [i,row] of rows.entries()){
   const body=wsEl(box,'div',null,'observation-conflict');
   wsEl(body,'p',row.old+' → '+row.new+(row.dates.length?' · '+row.dates.join(' / '):''));
-  const select=wsEl(wsEl(body,'label','处理第 '+(i+1)+' 处','field'),'select');
-  for(const [id,title] of [['both','两者都留'],['new','用新的'],['old','用旧的']])select.add(new Option(title,id));
+  const select=wsEl(wsEl(body,'label',t('处理第 {n} 处',{n:companionDisplayCount(i+1)}),'field'),'select');
+  for(const [id,title] of [['both',t('两者都留')],['new',t('用新的')],['old',t('用旧的')]])select.add(new Option(title,id));
   select.onchange=()=>{choices[i]=select.value;previewText();};
  }
  previewText();
@@ -631,7 +631,7 @@ function renderAssemblyReturn(path) {
  if(assemblyReturn?.to!==path)return;
  const root=path==='settings'?$('wsSettingsPage'):path.startsWith('chat/')?$('wsChatHead'):$('wsPage');
  if(!root)return;
- const button=wsButton(root,'← 返回提示词组装',async()=>{
+ const button=wsButton(root,t('← 返回提示词组装'),async()=>{
   if(!idle('browse')||!(await wsCanLeave()))return;
   history.back();
  },'assembly-return');
@@ -639,24 +639,24 @@ function renderAssemblyReturn(path) {
 }
 async function assemblyHistoryStats(row,chat){
  if(boundedCompanionWindow(chat))await prepareCompanionWindow(chat,{preview:true});
- const datasets=[['导入的接续原文（tail）',chat.companion.tail||[]],['本对话消息',ContextWindow.tail(chat,companionWindowStart(chat))]];
+ const datasets=[[t('导入的接续原文（tail）'),chat.companion.tail||[]],[t('本对话消息'),ContextWindow.tail(chat,companionWindowStart(chat))]];
  for(const [label,messages] of datasets){
   const text=messages.map(message=>companionMessage(message)).join('\n');
-  wsEl(row,'p',label+' · '+chars(text)+' 字 · 约 '+companionAssemblyTokens(text)+' token','help');
+  wsEl(row,'p',label+' · '+t('{chars} 字 · 约 {tokens} token',{chars:companionDisplayCount(chars(text)),tokens:companionDisplayCount(companionAssemblyTokens(text))}),'help');
  }
  const longest=datasets.flatMap(([,messages])=>messages.map(message=>({message,text:companionMessage(message)})))
   .sort((a,b)=>chars(b.text)-chars(a.text)).slice(0,3);
  if(longest.length){
   const list=wsEl(row,'ol',null,'assembly-longest');
   for(const entry of longest)wsEl(list,'li',(entry.message.createdAt?fmtWhen(entry.message.createdAt)+' · ':'')+
-   [...entry.text.replace(/\s+/gu,' ').trim()].slice(0,20).join('')+' · '+chars(entry.text)+' 字');
+   [...entry.text.replace(/\s+/gu,' ').trim()].slice(0,20).join('')+' · '+t('{n} 字',{n:companionDisplayCount(chars(entry.text))}));
  }
 }
 const assemblyModuleHelp={
- voice:'用户认可的回复范例，帮助角色保持说话方式。',
- corrections:'根据你标记的回复修正，提醒角色避免不合适的说话习惯。',
- opening:'有足够间隔时，从还没做完的事情里挑可以自然问起的内容。',
- identityGuard:'人设为空时才发送，防止角色把你的经历当成自己的。'
+ voice:t('用户认可的回复范例，帮助角色保持说话方式。'),
+ corrections:t('根据你标记的回复修正，提醒角色避免不合适的说话习惯。'),
+ opening:t('有足够间隔时，从还没做完的事情里挑可以自然问起的内容。'),
+ identityGuard:t('人设为空时才发送，防止角色把你的经历当成自己的。')
 };
 
 
@@ -685,56 +685,65 @@ function highlightCreationDrop(root){
  creationDrag.timer=setTimeout(clearCreationDrop,1500);
 }
 function renderCreationV023(root){
- wsEl(root,'h1','创建 / 导入');
+ wsEl(root,'h1',t('创建 / 导入'));
  const purpose=wsEl(root,'section',null,'creation-purpose');
- wsEl(purpose,'h2','先选用途').id='creationPurposeTitle';
- wsEl(purpose,'p','只选一项，下方的创建和导入都会按这个用途进行。','help');
+ wsEl(purpose,'h2',t('先选用途')).id='creationPurposeTitle';
+ wsEl(purpose,'p',t('只选一项，下方的创建和导入都会按这个用途进行。'),'help');
  purpose.setAttribute('aria-labelledby','creationPurposeTitle');
  const choices=wsEl(purpose,'div',null,'creation-grid');
+ // The existing strong::after rule supplies a Chinese label on wide screens.
+ const check=slothLanguage==='en'?document.createElement('span'):null;
+ if(check){check.textContent=' ✓';check.setAttribute('aria-hidden','true');}
  let selected='rp';
  for(const [id,title,help] of [
-  ['rp','角色扮演','使用剧情、追踪器、骰子和世界设定。'],
-  ['companion','人机陪伴','一个角色可以有很多段对话，共用一份长期记忆，按真实时间相处。'],
-  ['plain','AI助手','写东西、查资料、读文件。直接和 AI 聊，不带角色设定。']
+  ['rp',t('角色扮演'),t('使用剧情、追踪器、骰子和世界设定。')],
+  ['companion',t('人机陪伴'),t('一个角色可以有很多段对话，共用一份长期记忆，按真实时间相处。')],
+  ['plain',t('AI助手'),t('写东西、查资料、读文件。直接和 AI 聊，不带角色设定。')]
  ]){
   const button=wsEl(choices,'button',null,'creation-purpose-card');button.type='button';button.dataset.purpose=id;
   button.setAttribute('aria-pressed',String(id===selected));
-  wsEl(button,'strong',title);wsEl(button,'small',help);
+  const heading=wsEl(button,check?'b':'strong',title);
+  if(check&&id===selected)heading.appendChild(check);
+  wsEl(button,'small',help);
   button.onclick=()=>{
    selected=id;editor.panel.hidden=id!=='companion';quick.hidden=id!=='rp';
    const plain=id==='plain';
-   for(const node of [name.parentElement,advanced,blank,tools])node.hidden=plain;
+   for(const node of [name.parentElement,advanced,blank,tools,checkCard,rebuildCard,rebuildHelp])node.hidden=plain;
    plainForm.hidden=!plain;grid.classList.toggle('plain-create',plain);
    for(const child of choices.children)child.setAttribute('aria-pressed',String(child===button));
+   if(check)heading.appendChild(check);
    current.textContent=help;
   };
  }
  // 窄屏上三张卡缩成一排标签，选中那项的说明单独显示在下面，免得「AI快速创建」被挤到第一屏外。
- const current=wsEl(purpose,'p','使用剧情、追踪器、骰子和世界设定。','help creation-purpose-current');
+ const current=wsEl(purpose,'p',t('使用剧情、追踪器、骰子和世界设定。'),'help creation-purpose-current');
  const grid=wsEl(root,'div',null,'creation-grid creation-actions');
  const form=wsEl(grid,'section',null,'creation-card');
- wsEl(form,'h2','直接创建');
- const name=wsEl(wsEl(form,'label','角色名字','field'),'input');
- const advanced=wsEl(form,'details',null,'advanced');wsEl(advanced,'summary','高级 · 角色卡结构');
- const template=wsEl(wsEl(advanced,'label','结构','field'),'select');template.setAttribute('aria-label','模板');
- template.add(new Option('酒馆结构（SillyTavern / Chub V2：描述、性格、场景、开场白、示例对话）','simple'));
- template.add(new Option('OD 结构（Personality、APD、ED、Scenario 等分栏，结构相对简单）','od'));
+ wsEl(form,'h2',t('直接创建'));
+ const name=wsEl(wsEl(form,'label',t('角色名字'),'field'),'input');
+ const advanced=wsEl(form,'details',null,'advanced');wsEl(advanced,'summary',t('高级 · 角色卡结构'));
+ const template=wsEl(wsEl(advanced,'label',t('结构'),'field'),'select');template.setAttribute('aria-label',t('模板'));
+ template.add(new Option(t('酒馆结构（SillyTavern / Chub V2：描述、性格、场景、开场白、示例对话）'),'simple'));
+ template.add(new Option(t('OD 结构（Personality、APD、ED、Scenario 等分栏，结构相对简单）'),'od'));
  const editor=companionRuleEditor(form,name);editor.panel.hidden=true;
- const blank=wsButton(form,'新建空白角色',async()=>{
+ const blank=wsButton(form,t('新建空白角色'),async()=>{
   await roleCreate(template.value,name.value,selected,name,editor.settings);
  });
- const quick=wsButton(form,'AI快速创建',openQuickWorkshop,'primary');
+ const quick=wsButton(form,t('AI快速创建'),openQuickWorkshop,'primary');
+ const checkCard=wsButton(form,t('卡体检'),()=>openWorkshop({mode:selected}));
+ const rebuildHelp=wsEl(form,'p',t('卡被平台删了？用导出的聊天记录把角色找回来。支持常见的 JSON、JSONL 和纯文本记录。'),'help');
+ const rebuildCard=wsButton(form,t('从聊天记录重建角色'),()=>openWorkshop({rebuild:true,mode:selected}));
  const plainForm=wsEl(form,'div',null,'plain-fields');plainForm.hidden=true;
  const plain=plainFields(plainForm);
- wsButton(plainForm,'创建AI助手',async()=>{
+ wsButton(plainForm,t('创建AI助手'),async()=>{
   const role=await createPlainRole(plain.name.value,plain.instruction.value);
   await wsNewChat(role.id);
  },'primary');
  const tools=wsEl(grid,'section',null,'creation-card');
- wsEl(tools,'h2','导入角色卡');
- wsEl(tools,'p','可直接拖入文件。酒馆卡支持 JSON / PNG / CHARX，OD 卡支持 01–07 文本文件或 ZIP。','help drop-hint-v0281');
- wsButton(tools,'导入酒馆角色卡（V1 / V2 / V3）',()=>wsStartV2(null,selected));
- wsButton(tools,'导入 OD 角色卡',()=>wsStartOD(null,selected));
+ wsEl(tools,'h2',t('导入角色卡'));
+ wsEl(tools,'p',t('可直接拖入文件。酒馆卡支持 JSON / PNG / CHARX，OD 卡支持 01–07 文本文件或 ZIP。'),'help drop-hint-v0281');
+ wsButton(tools,t('导入酒馆角色卡（V1 / V2 / V3）'),()=>wsStartV2(null,selected));
+ wsButton(tools,t('导入 OD 角色卡'),()=>wsStartOD(null,selected));
  {const dropRoot=$('wsPage'),onCreate=()=>selected!=='plain'&&$('app')?.dataset.wsPage==='create',isFiles=e=>[...(e.dataTransfer?.types||[])].includes('Files');
   dropRoot.ondragover=e=>{
    if(!onCreate()||!isFiles(e))return;
@@ -744,12 +753,12 @@ function renderCreationV023(root){
    if(!onCreate()||!isFiles(e)||e.defaultPrevented||singleZipDrop(e.dataTransfer.files))return;
    e.preventDefault();const files=[...e.dataTransfer.files];if(!files.length)return;
    const cardFiles=files.filter(f=>/\.(png|json|charx|webp)$/i.test(f.name));roleImportTarget=null;nextImportPurpose=selected;
-   if(cardFiles.length===files.length){if(cardFiles.length>1)showToast('一次导入一张酒馆卡，先导入第一张：'+cardFiles[0].name);workshopDispatchFile(cardFiles[0]);}
+   if(cardFiles.length===files.length){if(cardFiles.length>1)showToast(t('一次导入一张酒馆卡，先导入第一张：{name}',{name:cardFiles[0].name}));workshopDispatchFile(cardFiles[0]);}
    else{openODImport();runUI(()=>loadODFiles(files));}};}
  const imports=wsEl(grid,'section',null,'creation-card');
- wsEl(imports,'h2','导入历史聊天');
- wsEl(imports,'p','导入后可以整理成长期记忆或接着聊。','help');
- wsButton(imports,'从 ChatGPT / Claude / DeepSeek / OD 导入聊天记录',()=>openImportChat(selected),'primary');
+ wsEl(imports,'h2',t('导入历史聊天'));
+ wsEl(imports,'p',t('导入后可以整理成长期记忆或接着聊。'),'help');
+ wsButton(imports,t('从 ChatGPT / Claude / DeepSeek / OD 导入聊天记录'),()=>openImportChat(selected),'primary');
 }
 function parseClaudeConversation(row){
  const report={skipped:Object.create(null),unknown:Object.create(null),assets:Object.create(null)};
@@ -786,23 +795,23 @@ function parseClaudeConversation(row){
   const model=safe(entry.model);if(model)models.add(model);
   messages.push({sourceId:safe(entry.uuid)||uid(),role,content,createdAt:time(entry.created_at),model});
  }
- return exportSessionStats({source:'claude',id:safe(row.uuid)||uid(),title:safe(row.name)||'未命名对话',
+ return exportSessionStats({source:'claude',id:safe(row.uuid)||uid(),title:safe(row.name)||importedChatTitle,
   createdAt:time(row.created_at),updatedAt:time(row.updated_at),otherVersions:0,models:[...models],messages,report,files:[]});
 }
 function modelImportFilters(host,sessions,render){
  const filters=wsEl(host,'details',null,'import-model-filter');
- wsEl(filters,'summary','按模型筛选');
+ wsEl(filters,'summary',t('按模型筛选'));
  const labels=[...new Set(sessions.flatMap(row=>row.models?.length?row.models:['']))].sort();
  const active=new Set(labels),boxes=[];
  const tools=wsEl(filters,'div',null,'actions');
- for(const [title,mark] of [['全选',true],['全不选',false]])wsButton(tools,title,()=>{
+ for(const [title,mark] of [[t('全选'),true],[t('全不选'),false]])wsButton(tools,title,()=>{
   active.clear();
   for(const [id,box] of boxes){box.checked=mark;if(mark)active.add(id);}
   render();
  });
  for(const id of labels){
   const label=wsEl(filters,'label',null,'check'),box=wsEl(label,'input');box.type='checkbox';box.checked=true;
-  label.append(document.createTextNode(id||'模型未记录'));boxes.push([id,box]);
+  label.append(document.createTextNode(id||t('模型未记录')));boxes.push([id,box]);
   box.onchange=()=>{if(box.checked)active.add(id);else active.delete(id);render();};
  }
  return session=>(session.models?.length?session.models:['']).some(id=>active.has(id));
@@ -825,9 +834,10 @@ function attachMessagePopover(tools,actions,summary){
  actions.addEventListener('toggle',event=>{if(event.target!==actions&&actions.matches(':popover-open'))position();},true);
  actions.addEventListener('click',()=>requestAnimationFrame(()=>{if(actions.matches(':popover-open'))position();}));
 }
-function messageActionIcon(button,label){
- if(tavernHasV025('G')&&/复制|拍照/.test(label)&&typeof document.createElementNS==='function'){button.dataset.actionIcon='';const icon=document.createElementNS('http://www.w3.org/2000/svg','svg');icon.setAttribute('viewBox','0 0 24 24');icon.setAttribute('width','16');icon.setAttribute('height','16');icon.setAttribute('aria-hidden','true');icon.style.cssText='display:inline-block;vertical-align:middle;margin-right:8px;fill:none;stroke:currentColor;stroke-width:1.7';const path=document.createElementNS('http://www.w3.org/2000/svg','path');path.setAttribute('d',/复制/.test(label)?'M8 8h12v13H8z M16 8V3H4v13h4':'M3 7h5l2-3h4l2 3h5v13H3z M16 13a4 4 0 1 1-8 0 4 4 0 0 1 8 0');icon.append(path);button.prepend(icon);return;}
- button.dataset.actionIcon=/删除/.test(label)?'×':/编辑/.test(label)?'✏':/分支|接着/.test(label)?'→':/重要/.test(label)?'☆':/隐藏|查看/.test(label)?'≡':/[👍👎]/u.test(label)?'':/重写/.test(label)?'↻':'·';
+function messageActionIcon(button,action){
+ button.messageActionV024=action;
+ if(tavernHasV025('G')&&(action==='copy'||action==='photo')&&typeof document.createElementNS==='function'){button.dataset.actionIcon='';const icon=document.createElementNS('http://www.w3.org/2000/svg','svg');icon.setAttribute('viewBox','0 0 24 24');icon.setAttribute('width','16');icon.setAttribute('height','16');icon.setAttribute('aria-hidden','true');icon.style.cssText='display:inline-block;vertical-align:middle;margin-right:8px;fill:none;stroke:currentColor;stroke-width:1.7';const path=document.createElementNS('http://www.w3.org/2000/svg','path');path.setAttribute('d',action==='copy'?'M8 8h12v13H8z M16 8V3H4v13h4':'M3 7h5l2-3h4l2 3h5v13H3z M16 13a4 4 0 1 1-8 0 4 4 0 0 1 8 0');icon.append(path);button.prepend(icon);return;}
+ button.dataset.actionIcon=({delete:'×',edit:'✏',fork:'→',continue:'→',important:'☆',hidden:'≡',rewrite:'↻'})[action]||'·';
 }
 async function archiveConversationV023(id,confirm=false) {
  if(activeReply?.chatId===id&&!idle())return false;
@@ -835,11 +845,11 @@ async function archiveConversationV023(id,confirm=false) {
  if(!chat||chat.archivedAt)return;
  let files=[];
  if(confirm||chat.plain&&plainRemoteFiles(attachmentHoldersV030(chat)).length){
-  files=await plainRemoval(chat,attachmentHoldersV030(chat),'把对话「'+(chat.title||'未命名对话')+'」移入回收站？可在“回收站与恢复副本”找回。','移入回收站','移入回收站');
+  files=await plainRemoval(chat,attachmentHoldersV030(chat),t('把对话「{title}」移入回收站？可在“回收站与恢复副本”找回。',{title:chat.title||t('未命名对话')}),t('移入回收站'),t('移入回收站'));
   if(!files)return false;
  }
  if(chat.plain)plainJobs.get(id)?.abort();
- await db.snapshotChat(chat,'移入回收站前');await db.archiveChat(id);SlothCloud.noteChatSave(id);
+ await db.snapshotChat(chat,SnapshotReason.archive);await db.archiveChat(id);SlothCloud.noteChatSave(id);
  if(currentChat?.id===id){currentChat=null;state.activeId=null;await db.setMeta('activeId',null);}
  if(files.length)await deletePlainFiles(files);
  return true;
@@ -851,14 +861,14 @@ function reviewOriginalEntries(chat){
   const seen=new Set();
   for(const [version,item] of replyVersionEntries(message).entries()){
    if(seen.has(item.id)||typeof item.reviewOriginal?.content!=='string')continue;
-   seen.add(item.id);entries.push({label:'第 '+(index+1)+' 条消息 · 第 '+(version+1)+' 版',text:item.reviewOriginal.content});
+   seen.add(item.id);entries.push({label:t('第 {message} 条消息 · 第 {version} 版',{message:companionDisplayCount(index+1),version:companionDisplayCount(version+1)}),text:item.reviewOriginal.content});
   }
  }
  return entries;
 }
 function showReviewOriginals(entries,trigger){
- const {dialog,body}=companionFeedbackDialog('回复初稿');
- const select=wsEl(body,'select');select.setAttribute('aria-label','选择消息和版本');
+ const {dialog,body}=companionFeedbackDialog(t('回复初稿'));
+ const select=wsEl(body,'select');select.setAttribute('aria-label',t('选择消息和版本'));
  for(const [i,entry] of entries.entries()){const option=wsEl(select,'option',entry.label);option.value=String(i);}
  const pre=wsEl(body,'pre');pre.style.whiteSpace='pre-wrap';pre.style.overflowWrap='anywhere';
  const show=()=>{pre.textContent=entries[Number(select.value)].text;};select.onchange=show;show();
@@ -866,20 +876,20 @@ function showReviewOriginals(entries,trigger){
 }
 function renderChatRowActions(parent,chat,mobileActions,group=false){
  const details=wsEl(parent,'details',null,'chat-row-actions'+(group?' ws-mobile-actions-v030':''));
- const summary=wsEl(details,'summary','…');summary.setAttribute('aria-label','对话操作');
+ const summary=wsEl(details,'summary','…');summary.setAttribute('aria-label',t('对话操作'));
  let draftsButton;
  details.addEventListener('toggle',async()=>{
   draftsButton?.remove();draftsButton=null;
   if(!details.open)return;
   const entries=reviewOriginalEntries(await db.getChat(chat.id));
   if(details.open&&details.isConnected&&entries.length&&!draftsButton)
-   draftsButton=wsButton(details,'回复初稿',()=>showReviewOriginals(entries,draftsButton));
+   draftsButton=wsButton(details,t('回复初稿'),()=>showReviewOriginals(entries,draftsButton));
  });
- wsButton(details,'改标题',async()=>{details.open=false;await renameChat(chat.id);await wsRender();});
+ wsButton(details,t('改标题'),async()=>{details.open=false;await renameChat(chat.id);await wsRender();});
   renderCompanionKindSelect(details,chat,{rowMenu:true});
-  wsButton(details,'下载',async()=>{details.open=false;await exportBackup(false,chat.id);});
-  wsButton(details,'导入这段对话',()=>{details.open=false;return openImportChat(characters.find(c=>c.id===chat.characterId)?.mode==='plain'?'plain':chat.companion?'companion':'rp',chat.characterId);});
- wsButton(details,'移入回收站',async()=>{
+  wsButton(details,t('下载'),async()=>{details.open=false;await exportBackup(false,chat.id);});
+  wsButton(details,t('导入这段对话'),()=>{details.open=false;return openImportChat(characters.find(c=>c.id===chat.characterId)?.mode==='plain'?'plain':chat.companion?'companion':'rp',chat.characterId);});
+ wsButton(details,t('移入回收站'),async()=>{
   const archived=await archiveConversationV023(chat.id,true);
   if(archived){await wsRender();showArchiveToastV030(chat.id);}
  },'danger');
@@ -890,15 +900,15 @@ async function archiveRoleV023(role,choice=null){
  if(!choice){const decision=await SlothCloud.beforeArchiveRole(role);if(decision.handled)return decision.result;}
  const chats=await db.listChats({characterId:role.id});
  const expected=choice?.expected||await roleLifecycleExpectedV035(role);
- const {dialog,body}=companionFeedbackDialog('删除角色');
- wsEl(body,'p','从角色库移除「'+role.name+'」？角色可在「回收站」里恢复。');
- if(role.builtIn)wsEl(body,'p','这是内置示范卡，也可以在 设置 → 备份与恢复 里恢复内置示范卡。','help');
+ const {dialog,body}=companionFeedbackDialog(t('删除角色'));
+ wsEl(body,'p',t('从角色库移除「{name}」？角色可在「回收站」里恢复。',{name:role.name}));
+ if(role.builtIn)wsEl(body,'p',t('这是内置示范卡，也可以在 设置 → 备份与恢复 里恢复内置示范卡。'),'help');
  SlothCloud.renderArchiveRoleNotice(body,role);
  const label=wsEl(body,'label',null,'check'),check=wsEl(label,'input');
- check.type='checkbox';check.checked=false;label.append(document.createTextNode('同时把这个角色的 '+chats.length+' 段对话移入回收站'));check.disabled=!chats.length;
+ check.type='checkbox';check.checked=false;label.append(document.createTextNode(t('同时把这个角色的 {n} 段对话移入回收站',{n:companionDisplayCount(chats.length)})));check.disabled=!chats.length;
  const controls=wsEl(body,'div',null,'actions');
- const yes=wsEl(controls,'button','删除角色','danger');yes.onclick=()=>dialog.close('yes');
- const no=wsEl(controls,'button','取消');no.onclick=()=>dialog.close('cancel');
+ const yes=wsEl(controls,'button',t('删除角色'),'danger');yes.onclick=()=>dialog.close('yes');
+ const no=wsEl(controls,'button',t('取消'));no.onclick=()=>dialog.close('cancel');
  const accepted=new Promise(resolve=>dialog.addEventListener('close',()=>resolve(dialog.returnValue==='yes'),{once:true}));
  dialog.showModal();
  if(!await accepted)return;
@@ -909,16 +919,16 @@ async function archiveRoleV023(role,choice=null){
 function renderRemovedRoleChats(parent,groups) {
  if(!groups.size)return;
  const box=wsEl(parent,'details',null,'removed-role-chats section');
- wsEl(box,'summary','已移除角色的对话');
+ wsEl(box,'summary',t('已移除角色的对话'));
  for(const [role,chats] of groups){
   const group=wsEl(box,'section',null,'section');
   wsEl(group,'h3',role.displayName||role.name);
   const actions=wsEl(group,'div',null,'actions');
-  wsButton(actions,'恢复角色',async()=>{
+  wsButton(actions,t('恢复角色'),async()=>{
    await restoreLocalRoleV035(role);await wsRender();
   });
-  wsButton(actions,'全部移入回收站',async()=>{
-   if(!await siteConfirm('把「'+role.name+'」的全部对话移入回收站？可在“回收站与恢复副本”找回。','移入回收站','移入回收站'))return;
+  wsButton(actions,t('全部移入回收站'),async()=>{
+   if(!await siteConfirm(t('把「{name}」的全部对话移入回收站？可在“回收站与恢复副本”找回。',{name:role.name}),t('移入回收站'),t('移入回收站')))return;
    const all=await db.listChats({characterId:role.id});
    for(const chat of all)await archiveConversationV023(chat.id);
    await wsRender();
@@ -963,7 +973,7 @@ function renderReadOnlyHistory(chat,list){
  let start=Math.min(transcriptWindows.get(chat.id)??Math.max(0,size-transcriptChunk),size);
  const top=wsEl(list,'div',null,'transcript-more');
  const button=wsEl(top,'button');button.type='button';
- const update=()=>{top.hidden=!start;button.textContent='载入更早的 '+Math.min(start,transcriptChunk)+' 条';};
+ const update=()=>{top.hidden=!start;button.textContent=t('载入更早的 {n} 条',{n:companionDisplayCount(Math.min(start,transcriptChunk))});};
  const prepend=()=>{
   if(!start||currentChat?.id!==chat.id||!list.isConnected)return;
   const anchor=top.nextElementSibling,offset=anchor?.getBoundingClientRect().top??0;
@@ -988,12 +998,12 @@ function renderContinuationTail(list,chat){
  const tail=chat.companion?.tail;
  if(!tail?.length)return;
  const box=wsEl(list,'section',null,'continuation-tail');
- wsEl(box,'h3','接续的前文');
+ wsEl(box,'h3',t('接续的前文'));
  const title=chat.companion.tailTitle;
- wsEl(box,'p',(title?'接续自《'+title+'》':'接续的对话')+' · 只读 · 这些内容会作为前文发给 Ta','help');
+ wsEl(box,'p',(title?t('接续自《{title}》',{title}):t('接续的对话'))+t(' · 只读 · 这些内容会作为前文发给 Ta'),'help');
  const append=(host,rows)=>{for(const entry of rows){
   const row=wsEl(host,'article',null,'continuation-tail-row');row.dataset.tailRole=entry.role;
-  wsEl(row,'small',entry.role==='assistant'?(currentCharacter?.displayName||currentCharacter?.name||'角色'):'用户','help');
+  wsEl(row,'small',entry.role==='assistant'?(currentCharacter?.displayName||currentCharacter?.name||t('角色')):t('用户'),'help');
   wsEl(row,'p',companionMessage(entry),'continuation-tail-text');
   for(const image of tailPreviewMedia(entry)){
    const tile=wsEl(row,'span',null,'tail-image');
@@ -1003,7 +1013,7 @@ function renderContinuationTail(list,chat){
  const early=Math.max(0,tail.length-15);
  if(early){
   const details=wsEl(box,'details');
-  wsEl(details,'summary','展开更早的 '+early+' 条');
+  wsEl(details,'summary',t("展开更早的 {early} 条",{early}));
   details.addEventListener('toggle',()=>{if(details.open&&details.children.length===1)append(details,tail.slice(0,early));});
  }
  append(box,tail.slice(early));

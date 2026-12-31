@@ -32,7 +32,7 @@ async function classifyImportKindsV028(job,signal,status){
  }
 }
 async function setImportKindV028(panel,job,source,kind){
- if(!Object.hasOwn(companionKinds,kind))throw appError('请选择有效的对话标签。');
+ if(!Object.hasOwn(companionKinds,kind))throw appError(t('请选择有效的对话标签。'));
  const editedName=$('importPersonaName')?.value,editedDescription=$('importPersonaDescription')?.value;
  const userEdited=job.personaEditedV028===true||(editedDescription!==undefined&&editedDescription!==(job.personaDraft?.description||''));
  const voiceReview=panel.querySelector('.import-voice-review');
@@ -54,7 +54,7 @@ const importKindsRenderV028=renderImportCompanionKinds;
 renderImportCompanionKinds=function(panel,job){
  if(job.autoClassifyV028){
   const rows=companionImportSources(job),needs=Object.values(job.kindSuggestionsV028||{}).filter(row=>row.status==='review').length;
-  wsEl(panel,'p','辅助模型已给出对话标签建议。保存前可在下面修改；'+(needs?needs+' 段需要你手动确认。':'标签只是默认建议。'),'help import-kind-summary-v028');
+  wsEl(panel,'p',needs?t('辅助模型已给出对话标签建议。保存前可在下面修改；{n} 段需要你手动确认。',{n:companionDisplayCount(needs)}):t('辅助模型已给出对话标签建议。保存前可在下面修改；标签只是默认建议。'),'help import-kind-summary-v028');
   const review=wsEl(panel,'div',null,'import-kind-review-v028');
   for(const source of rows){
    const label=wsEl(review,'label',source.title,'field'),select=wsEl(label,'select');

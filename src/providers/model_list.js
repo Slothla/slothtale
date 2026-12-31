@@ -10,7 +10,7 @@
    $(control).append(option);
   }
  }
- for(const [value,label] of [['xhigh','超高'],['max','最高']]){
+ for(const [value,label] of [['xhigh',t('超高')],['max',t('最高')]]){
   const option=document.createElement('option');
   option.value=value;option.textContent=label;option.hidden=true;
   $('reasoning').append(option);
@@ -19,13 +19,13 @@
   MODEL_PRESETS.deepseek.find(m=>m.id===preset.id).context_length=preset.context_length;
  }
  const official=MODEL_PRESETS.deepseek.find(m=>m.id==='deepseek-flash');
- official.label='DeepSeek Flash（官方当前版本）';
- official.note='别名会自动指向官方最新 Flash。便宜、快，推荐。';
+ official.label=t('DeepSeek Flash（官方当前版本）');
+ official.note=t('别名会自动指向官方最新 Flash。便宜、快，推荐。');
  const previous=MODEL_PRESETS.openrouter.find(m=>m.id==='deepseek/deepseek-v4.1-flash-1017');
- previous.label='DeepSeek V4.1 Flash 1017（旧版）';
- previous.note='旧版 Flash，仍可继续使用。';
+ previous.label=t('DeepSeek V4.1 Flash 1017（旧版）');
+ previous.note=t('旧版 Flash，仍可继续使用。');
  AUX_DEFAULT.openrouter=defaultSettings.profiles.openrouter.model;
- MODEL_PRESETS.openrouter.unshift({id:AUX_DEFAULT.openrouter,label:'DeepSeek V4.1 Flash 1214（默认）',note:'推荐使用，支持长上下文。'});
+ MODEL_PRESETS.openrouter.unshift({id:AUX_DEFAULT.openrouter,label:t('DeepSeek V4.1 Flash 1214（默认）'),shortLabel:'DeepSeek V4.1 Flash 1214',note:t('推荐使用，支持长上下文。')});
 }
 
 function autoAuxProfile(p){
@@ -58,19 +58,19 @@ function modelRoutes(){
  return {aux:auxProfile(),tracker,world:world?{...world,model:safe(s.worldModel).trim()||world.model}:tracker};
 }
 function trackerFailure(error,p){
- const message=API.redact(safe(error.message)||'状态请求失败',keyFor(p));
- const reason=error.code==='missing_key'?'没有填 Key':
-  error.status===404?'HTTP 404，找不到模型或接口':
-  [401,403].includes(error.status)?'Key 无效或无权使用该模型':
-  /model[_ -]?(not[_ -]?found|unavailable)|invalid[_ -]?model|model.*(does not exist|not supported)|模型.*(不存在|不可用|不支持)/i.test([error.code,message,error.detail].join(' '))?'模型不存在或不可用':'';
- return reason?providerName(p.id)+' · '+p.model+'：'+reason+'。去设置改追踪器模型。':message;
+ const message=API.redact(safe(error.message)||t('状态请求失败'),keyFor(p));
+ const explanation=error.code==='missing_key'?t('没有填 Key'):
+  error.status===404?t('HTTP 404，找不到模型或接口'):
+  [401,403].includes(error.status)?t('Key 无效或无权使用该模型'):
+  /model[_ -]?(not[_ -]?found|unavailable)|invalid[_ -]?model|model.*(does not exist|not supported)|模型.*(不存在|不可用|不支持)/i.test([error.code,message,error.detail].join(' '))?t('模型不存在或不可用'):'';
+ return explanation?t('{provider} · {model}：{reason}。去设置改追踪器模型。',{provider:providerName(p.id),model:p.model,reason:explanation}):message;
 }
 
 function renderRouteProviders(){
  const s=state.settings;
  for(const [id,value,choices] of [
-  ['auxProvider',s.auxProvider||'',[['','自动']]],
-  ['trackerProvider',trackerMode(s),[['aux','跟随辅助模型'],['chat','跟随对话模型']]]
+  ['auxProvider',s.auxProvider||'',[['',t('自动')]]],
+  ['trackerProvider',trackerMode(s),[['aux',t('跟随辅助模型')],['chat',t('跟随对话模型')]]]
  ]){
   const sel=$(id);
   sel.replaceChildren();
@@ -95,9 +95,9 @@ renderSettings=function(){
 const routeLists=new Map(),routeWarnings=new Set();
 function routeIssue(p,rows){
  const name=providerName(p.id);
- if(!keyFor(p))return name+' 没有填 Key';
+ if(!keyFor(p))return t('{name} 没有填 Key',{name});
  if(!rows)return null;
- return rows.some(row=>row.id===p.model)?'':name+' 里没有这个模型';
+ return rows.some(row=>row.id===p.model)?'':t('{name} 里没有这个模型',{name});
 }
 // 「实际会使用」跟着正在输入的值即时变化（和以前一样），检查和请求仍以已保存的设置为准。
 function liveRoutes(){
@@ -114,8 +114,8 @@ function renderRoutes(){
   // 取不到模型列表时不显示任何提示，只在确实有问题时标出。
   const suffix=issue?' ⚠ '+issue:'';
   // 保留原来的费用提醒：辅助模型和聊天模型是同一个时，辅助请求按聊天模型计费。
-  const same=role==='aux'&&p.id===profile().id&&p.model&&p.model===profile().model?'（和聊天模型相同，费用按聊天模型算）':'';
-  $(role+'Effective').textContent='实际会使用：'+providerName(p.id)+' · '+(p.model||'（未设置）')+same+suffix;
+  const same=role==='aux'&&p.id===profile().id&&p.model&&p.model===profile().model?t('（和聊天模型相同，费用按聊天模型算）'):'';
+  $(role+'Effective').textContent=t('实际会使用：{provider} · {model}{same}{issue}',{provider:providerName(p.id),model:p.model||t('（未设置）'),same,issue:suffix});
  }
  const list=$('trackerPresets');
  if(list.dataset.provider!==routes.tracker.id){
@@ -123,7 +123,7 @@ function renderRoutes(){
   list.replaceChildren();
   for(const m of MODEL_PRESETS[routes.tracker.id]||[])wsEl(list,'option',m.label).value=m.id;
  }
- $('trackerModel').placeholder='留空使用 '+trackerBaseProfile().model;
+ $('trackerModel').placeholder=t('留空使用 {model}',{model:trackerBaseProfile().model});
 }
 function trackerBaseProfile(){
  const mode=trackerMode(state.settings);
@@ -156,7 +156,7 @@ function newRouteWarnings(routes){
   // 和聊天同一家却没填 Key 时，聊天本身就会先提示，这里不再重复弹。
   if(!issue||routeWarnings.has(key)||!keyFor(p)&&p.id===profile().id)continue;
   routeWarnings.add(key);
-  messages.push({role,text:({aux:'辅助',tracker:'追踪器',world:'世界'})[role]+'模型 '+p.model+' 用不了（'+issue+'）'});
+  messages.push({role,text:t('{role}模型 {model} 用不了（{issue}）',{role:({aux:t('辅助'),tracker:t('追踪器'),world:t('世界')})[role],model:p.model,issue})});
  }
  return messages;
 }
@@ -173,8 +173,8 @@ async function checkModelRoutes(switched=false){
  if(revision!==routeRevision)return;
  const warnings=newRouteWarnings(routes);
  if(!warnings.length)return;
- showActionToastV030('切到 '+providerName(profile().id)+' 后，'+warnings.map(w=>w.text).join('；')+'。',[
-  {label:'去设置',run:()=>wsGo('settings',warnings[0].role+'Provider')}
+ showActionToastV030(t('切到 {provider} 后，{warnings}。',{provider:providerName(profile().id),warnings:warnings.map(w=>w.text).join(slothLanguage==='en'?'; ':'；')}),[
+  {label:t('去设置'),run:()=>wsGo('settings',warnings[0].role+'Provider')}
  ]);
 }
 function routeSelection(){
@@ -197,7 +197,7 @@ function officialAuxNotice(){
  const seen='sloth-aux-cost:'+p.id;
  if(localStorage.getItem(seen))return;
  const name=API.profiles[p.id].name;
- askChoice('请留意辅助模型费用','总结、追踪器、世界模型、记忆整理等辅助请求也会按 '+name+' 所用模型的价格计费。建议在辅助模型设置中选择这家价格较低的型号。',[['ok','知道了']]);
+ askChoice(t('请留意辅助模型费用'),t("总结、追踪器、世界模型、记忆整理等辅助请求也会按 {name} 所用模型的价格计费。建议在辅助模型设置中选择这家价格较低的型号。",{name}),[['ok',t('知道了')]]);
  localStorage.setItem(seen,'1');
 }
 const switchModelProvider=switchProvider;
@@ -214,7 +214,7 @@ function updateThinkingHeadControls(){
  $('thinkingHeadSettings').hidden=!official||off;
  $('thinkingHeadDisabled').disabled=settingsBusy()||!official||off;
  $('thinkingHead').disabled=$('thinkingHeadDisabled').disabled||$('thinkingHeadDisabled').checked;
- $('thinkingHeadHint').textContent=official?'填在思考最前，仅DeepSeek官方有效；建议短中性词，避开「用户」与指令词。':'当前接口不支持预填思考开头，仅 DeepSeek 官方支持。';
+ $('thinkingHeadHint').textContent=official?t('填在思考最前，仅DeepSeek官方有效；建议短中性词，避开「用户」与指令词。'):t('当前接口不支持预填思考开头，仅 DeepSeek 官方支持。');
 }
 const renderProviderBudget=renderBudget;
 renderBudget=function(){
@@ -231,21 +231,21 @@ renderBudget=function(){
  for(const option of control.options||[]){
   if(['xhigh','max'].includes(option.value))option.hidden=!capability?.levels?.[option.value];
   if(['medium','high'].includes(option.value))option.hidden=!!capability?.binary;
-  if(option.value==='low')option.textContent=capability?.binary?'开启':'低';
+  if(option.value==='low')option.textContent=capability?.binary?t('开启@@思考'):t('低');
  }
  if(capability?.binary&&['medium','high'].includes(control.value))control.value='low';
  if(['xhigh','max'].includes(control.value)&&!capability?.levels?.[control.value])control.value=capability?.binary?'low':'high';
  control.dataset.unsupported=String(unsupported);
  control.disabled=settingsBusy()||unsupported;
- $('reasoningOff').textContent=capability?.usesDefault?'按模型默认':'关闭';
+ $('reasoningOff').textContent=capability?.usesDefault?t('按模型默认'):t('关闭@@思考');
  if(direct){
-  hint.textContent=unsupported?'尚未核实此模型的思考档位，按模型默认运行。':
-    control.value==='off'&&capability.usesDefault?'按模型默认运行，仍可能产生思考费用。':'可在此选择思考强度，档位越高可能越慢、越贵。';
- }else if(unsupported)hint.textContent='OpenRouter 的模型列表显示该模型不支持思考强度设置。';
- else if(capability?.binary)hint.textContent='此模型仅支持开启或关闭思考。';
+  hint.textContent=unsupported?t('尚未核实此模型的思考档位，按模型默认运行。'):
+    control.value==='off'&&capability.usesDefault?t('按模型默认运行，仍可能产生思考费用。'):t('可在此选择思考强度，档位越高可能越慢、越贵。');
+ }else if(unsupported)hint.textContent=t('OpenRouter 的模型列表显示该模型不支持思考强度设置。');
+ else if(capability?.binary)hint.textContent=t('此模型仅支持开启或关闭思考。');
  else if(capability?.usesDefault){
-  const label=model==='google/gemini-4-neon'?'按模型默认（Neon 默认高）':'按模型默认';
-  hint.textContent=control.value==='off'?label+'，仍可能产生思考费用。':'将发送所选的思考强度。';
+  const label=model==='google/gemini-4-neon'?t('按模型默认（Neon 默认高）'):t('按模型默认');
+  hint.textContent=control.value==='off'?t('{label}，仍可能产生思考费用。',{label}):t('将发送所选的思考强度。');
  }
 };
 window.samplingNotice=message=>showToast(message);
@@ -295,13 +295,13 @@ function modelListRows(data,router,key,provider){
 
 async function getModelList(p,setupKey,refresh,signal,checkOnly=false){
  let url;
- try{url=API.modelsEndpoint(p)}catch{return {error:'请检查接口地址。地址里不能带账号、查询参数或 #。'}}
+ try{url=API.modelsEndpoint(p)}catch{return {error:t('请检查接口地址。地址里不能带账号、查询参数或 #。')}}
  const router=url===API.modelsEndpoint(API.profiles.openrouter);
  const key=router?'':(setupKey??keyFor(p));
  if(key){
   try{
-   if(url.includes(key)||decodeURIComponent(url).includes(key))return {error:'请从接口地址中移除 Key。'};
-  }catch{return {error:'请检查接口地址的编码。'}}
+   if(url.includes(key)||decodeURIComponent(url).includes(key))return {error:t('请从接口地址中移除 Key。')};
+  }catch{return {error:t('请检查接口地址的编码。')}}
  }
  const cacheKey=modelListCacheKey(url);
  if(!refresh&&!checkOnly){
@@ -313,7 +313,7 @@ async function getModelList(p,setupKey,refresh,signal,checkOnly=false){
   }catch{}
  }
  if(!checkOnly)try{localStorage.removeItem(cacheKey)}catch{}
- const unsupported='接口不支持 /models 或地址有误，请检查服务商的接口文档。';
+ const unsupported=t('接口不支持 /models 或地址有误，请检查服务商的接口文档。');
  try{
   const gemini=p.id==='gemini',items=[];
   const init={method:'GET',headers:key?API.authHeaders(p.id,key):{},credentials:'omit',redirect:'error',cache:'no-store',
@@ -328,8 +328,8 @@ async function getModelList(p,setupKey,refresh,signal,checkOnly=false){
     const {title,message}=API.humanize(error,p);
     return {error:title+'。'+message};
    }
-   if(response.status===401||response.status===403)return {error:'Key 无效或无权读取模型列表，请检查该服务商的 API Key。'};
-   if(!response.ok)return {error:'暂时无法获取模型列表（HTTP '+response.status+'），请稍后刷新。'};
+   if(response.status===401||response.status===403)return {error:t('Key 无效或无权读取模型列表，请检查该服务商的 API Key。')};
+   if(!response.ok)return {error:t('暂时无法获取模型列表（HTTP {status}），请稍后刷新。',{status:response.status})};
    const body=await response.json().catch(()=>null);
    if(!Array.isArray(gemini?body?.models:body?.data))return {error:unsupported};
    page='';
@@ -337,24 +337,24 @@ async function getModelList(p,setupKey,refresh,signal,checkOnly=false){
     for(const item of body.models)if(item?.supportedGenerationMethods?.includes('generateContent')&&typeof item.name==='string')
      items.push({...item,id:item.name.replace(/^models\//,'')});
     if(body.nextPageToken){
-     if(key&&body.nextPageToken.includes(key))return {error:'模型列表分页标记无效。'};
+     if(key&&body.nextPageToken.includes(key))return {error:t('模型列表分页标记无效。')};
      page=url+'?pageToken='+encodeURIComponent(body.nextPageToken);
     }
    }else items.push(...body.data);
   }
   const rows=modelListRows(items,router,key,p.id);
-  if(!rows.length)return {error:'接口没有返回可用的模型 ID。'};
+  if(!rows.length)return {error:t('接口没有返回可用的模型 ID。')};
   if(!checkOnly)try{localStorage.setItem(cacheKey,JSON.stringify({at:Date.now(),rows}))}catch{}
   return {rows};
  }catch(error){
   if(p.id==='openai'&&error.name==='TypeError')return {error:API.openaiCors};
-  return {error:signal.aborted?'获取模型列表超时，请稍后刷新。':'浏览器直连失败，可能被服务商的跨域限制（CORS）拦截，也请检查网络和接口地址。'};
+  return {error:signal.aborted?t('获取模型列表超时，请稍后刷新。'):t('浏览器直连失败，可能被服务商的跨域限制（CORS）拦截，也请检查网络和接口地址。')};
  }
 }
 
 function bindModelList(input){
  const button=document.createElement('button');
- button.type='button';button.className='model-list-open';button.textContent='从接口获取模型列表';
+ button.type='button';button.className='model-list-open';button.textContent=t('从接口获取模型列表');
  button.setAttribute('aria-haspopup','dialog');
  input.after(button);
  const setup=input.id==='setupModel';
@@ -377,7 +377,7 @@ function bindModelList(input){
    input.id==='worldModel'?state.settings.profiles[$('worldProvider').value]:profile();
   if(!p)return;
   const load=(refresh,signal)=>{
-   if(setup&&$('setupKey').value&&keyScope!==secretId(p))return {error:'接口地址已变更，请重新填写这个地址的 Key。'};
+   if(setup&&$('setupKey').value&&keyScope!==secretId(p))return {error:t('接口地址已变更，请重新填写这个地址的 Key。')};
    if(setup)return getModelList(p,$('setupKey').value.trim(),refresh,signal);
    if(['webHelperCustom','rerollModelId'].includes(input.id))return getModelList(p,undefined,refresh,signal);
    return loadRouteList(p,true,signal);
@@ -386,30 +386,44 @@ function bindModelList(input){
  };
 }
 
+// The 24-hour cache retains its original detail strings across language changes.
+// Only format the numeric fields written by modelListRows, never the ID or free text.
+function modelListDisplayDetail(detail){
+ if(slothLanguage!=='en')return detail;
+ return detail.split(' · ').map(part=>{
+  const tokens=/^(上下文|最大输出) ([\d,]+)$/.exec(part);
+  if(tokens){
+   const count=fmtNumber(Number(tokens[2].replaceAll(',','')));
+   return tokens[1]==='上下文'?t('上下文 {tokens}',{tokens:count}):t('最大输出 {tokens}',{tokens:count});
+  }
+  const rate=/^(输入|输出) \$([\d.e+-]+)\/百万 token$/.exec(part);
+  return rate?t('{label} ${price}/百万 token',{label:rate[1]==='输入'?t('输入'):t('输出'),price:rate[2]}):part;
+ }).join(' · ');
+}
 function showModelList(input,load){
  const dialog=wsEl(document.body,'dialog',null,'sheet model-list');
- dialog.setAttribute('aria-label','选择模型');
+ dialog.setAttribute('aria-label',t('选择模型'));
  const head=wsEl(dialog,'div',null,'dialog-head');
- wsEl(head,'h2','选择模型');
- const close=wsEl(head,'button','关闭');
+ wsEl(head,'h2',t('选择模型'));
+ const close=wsEl(head,'button',t('关闭'));
  close.onclick=()=>dialog.close();
  const body=wsEl(dialog,'div',null,'dialog-body'),tools=wsEl(body,'div',null,'model-list-tools');
- const search=wsEl(tools,'input');search.type='search';search.placeholder='搜索模型 ID';search.autofocus=true;
+ const search=wsEl(tools,'input');search.type='search';search.placeholder=t('搜索模型 ID');search.autofocus=true;
  search.setAttribute('aria-label',search.placeholder);
- const refresh=wsEl(tools,'button','刷新');
+ const refresh=wsEl(tools,'button',t('刷新'));
  const status=wsEl(body,'p','','help');status.setAttribute('role','status');
  const results=wsEl(body,'div',null,'model-list-results');
  let rows=[],cached=false;
  function render(){
   const query=search.value.trim().toLowerCase();
   const matches=rows.filter(row=>row.id.toLowerCase().includes(query));
-  status.textContent=(matches.length?'找到 '+matches.length+' 个模型':'没有匹配的模型')+(cached?' · 本机缓存（24 小时）':'');
+  status.textContent=(matches.length?t('找到 {count} 个模型',{count:fmtNumber(matches.length,{useGrouping:false})}):t('没有匹配的模型'))+(cached?t(' · 本机缓存（24 小时）'):'');
   results.replaceChildren();results.scrollTop=0;
   for(const {id,detail} of matches){
    const choice=wsEl(results,'button',id);
-   if(detail)wsEl(choice,'small',detail,'help');
+   if(detail)wsEl(choice,'small',modelListDisplayDetail(detail),'help');
    choice.onclick=()=>{
-    if(input.maxLength>=0&&id.length>input.maxLength){status.textContent='该模型 ID 超过输入框的长度限制。';return}
+    if(input.maxLength>=0&&id.length>input.maxLength){status.textContent=t('该模型 ID 超过输入框的长度限制。');return}
     dialog.close();
     if(!input.isConnected||input.disabled)return;
     input.focus();input.value=id;
@@ -420,11 +434,11 @@ function showModelList(input,load){
  const controller=new AbortController();
  dialog.onclose=()=>{controller.abort();dialog.remove();renderBudget()};
  async function update(force){
-  refresh.disabled=true;rows=[];results.replaceChildren();status.textContent='正在获取模型列表…';
+  refresh.disabled=true;rows=[];results.replaceChildren();status.textContent=t('正在获取模型列表…');
   const data=await load(force,AbortSignal.any([controller.signal,AbortSignal.timeout(15000)]));
   if(!dialog.open)return;
   refresh.disabled=false;
-  if(data.error){status.textContent=data.error+' 关闭后仍可手动输入模型 ID。';return}
+  if(data.error){status.textContent=t('{error} 关闭后仍可手动输入模型 ID。',{error:data.error});return}
   rows=data.rows;cached=data.cached;render();
  }
  search.oninput=()=>{if(rows.length)render()};

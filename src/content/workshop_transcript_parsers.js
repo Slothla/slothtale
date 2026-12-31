@@ -1,4 +1,5 @@
 function createWorkshopTranscriptParsers(rules) {
+  const cardNotice=typeof t==='function'?t:(key,vars)=>key.replace(/\{(\w+)\}/g,(_,name)=>vars[name]);
   const pointer=(base,key)=>base+'/'+String(key).replace(/~/g,'~0').replace(/\//g,'~1');
   const joinPath=(base,path)=>path.reduce(pointer,base);
   const object=x=>x!==null&&typeof x==='object'&&!Array.isArray(x);
@@ -10,28 +11,28 @@ function createWorkshopTranscriptParsers(rules) {
     let at=raw.charCodeAt(0)===0xfeff?1:0,nodes=0;
     function space(){while(at<raw.length && /[\x20\r\n\t]/.test(raw[at]))at++;}
     function stringEnd(){
-      if(raw[at++]!=='"')throw Error('JSON 字符串无效');
+      if(raw[at++]!=='"')throw Error(cardNotice('JSON 字符串无效'));
       while(at<raw.length){const c=raw[at++];if(c==='"')return;if(c==='\\')at++;}
-      throw Error('JSON 字符串不完整');
+      throw Error(cardNotice('JSON 字符串不完整'));
     }
     function visit(p,depth){
       space();const start=at,c=raw[at],children=[];
-      if(++nodes>80000||depth>32||p.length>1536)throw Error('JSON 结构超过上限，请按会话拆分');
+      if(++nodes>80000||depth>32||p.length>1536)throw Error(cardNotice('JSON 结构超过上限，请按会话拆分'));
       out.tick();
       if(c==='{'||c==='['){
         const arr=c==='[',end=arr?']':'}',seen=new Set();at++;space();
         if(raw[at]!==end)for(;;){
           let key=children.length;
-          if(!arr){const k=at;stringEnd();key=JSON.parse(raw.slice(k,at));if(seen.has(key))throw Error('JSON 属性重复');seen.add(key);space();if(raw[at++]!==':')throw Error('JSON 缺少冒号');}
+          if(!arr){const k=at;stringEnd();key=JSON.parse(raw.slice(k,at));if(seen.has(key))throw Error(cardNotice('JSON 属性重复'));seen.add(key);space();if(raw[at++]!==':')throw Error(cardNotice('JSON 缺少冒号'));}
           const child=pointer(p,key);children.push(child);visit(child,depth+1);space();
           if(raw[at]!==',')break;at++;space();
         }
-        if(raw[at++]!==end)throw Error('JSON 容器不完整');
+        if(raw[at++]!==end)throw Error(cardNotice('JSON 容器不完整'));
       }else if(c==='"')stringEnd();
-      else {while(at<raw.length && !/[\s,\]}]/.test(raw[at]))at++;if(at===start)throw Error('JSON 值无效');}
+      else {while(at<raw.length && !/[\s,\]}]/.test(raw[at]))at++;if(at===start)throw Error(cardNotice('JSON 值无效'));}
       ranges.set(p,{start:start+offset,end:at+offset,children});
     }
-    visit('',0);space();if(at!==raw.length)throw Error('JSON 尾部未匹配');
+    visit('',0);space();if(at!==raw.length)throw Error(cardNotice('JSON 尾部未匹配'));
     const value=JSON.parse(raw.replace(/^\ufeff/,''));
     function claim(p,kind,reason) {
       const r=ranges.get(p);if(!r)return;
@@ -130,16 +131,29 @@ function createWorkshopTranscriptParsers(rules) {
         sourceRange:{pointer:ref,start:range.start,end:range.end}});
     }
   }
-  function byRule(doc,prefix,rule,out,single) {
+  function byRule(doc,rule,out,single) {
     const records=rules.lookup(doc.value,rule.recordsPath),base=joinPath('',rule.recordsPath);
+    const chat=rule.metadata==='chat';
+    if(chat&&object(doc.value)&&(base||single&&doc.value.is_system!==true&&rules.lookup(doc.value,rule.bodyPath)===undefined)){
+      for(const field of ['user_name','character_name','create_date','chat_metadata','title','id'])
+        doc.claim(pointer('',field),'metadata','会话元数据');
+    }
     const rows=single&&object(records)?[records]:records;
     if(!Array.isArray(rows))return;
     rows.forEach((v,i)=>{
       const p=single&&object(records)?base:pointer(base,i),name=rules.lookup(v,rule.speakerPath);
+      if(chat&&v?.is_system===true){doc.claim(p,'metadata','系统消息');return;}
       const speaker=rule.speakers.find(s=>s.literal===name),body=rules.lookup(v,rule.bodyPath);
       if(!speaker||typeof body!=='string')return;
       const bodyPtr=joinPath(p,rule.bodyPath),r=doc.ranges.get(bodyPtr);
       doc.claim(bodyPtr,'message','正文');doc.claim(joinPath(p,rule.speakerPath),'metadata','说话人');
+      if(chat){
+        for(const field of ['is_user','is_system','id','time','timestamp','created_at','send_date','date'])
+          doc.claim(pointer(p,field),'metadata','消息属性');
+        if(rule.bodyPath.length===1&&rule.bodyPath[0]==='mes')
+          for(const field of ['swipes','swipe_id','swipe_info','extra','force_avatar','original_avatar','is_name','gen_started','gen_finished'])
+            doc.claim(pointer(p,field),'metadata','消息属性或未选版本');
+      }
       for(const path of [rule.idPath,rule.timePath])if(path)doc.claim(joinPath(p,path),'metadata','消息属性');
       const id=rule.idPath?rules.lookup(v,rule.idPath):null;
       out.message({conversationId:out.session,branchId:'main',sourceMessageId:id==null?null:String(id),
@@ -150,14 +164,16 @@ function createWorkshopTranscriptParsers(rules) {
   async function parse(raw,out,options) {
     const rule=options.rule,trim=raw.trimStart();
     if(rule?.inputKind==='jsonl'){
+      let lines=0;
       out.format('jsonl');for(const m of raw.matchAll(/[^\r\n]+/g)){
         if(!m[0].trim())continue;
-        const doc=document(m[0],m.index,out);byRule(doc,'',rule,out,true);doc.finish();
+        if(++lines%256===0)await out.pause();
+        const doc=document(m[0],m.index,out);byRule(doc,rule,out,true);doc.finish();
       }return;
     }
-    if(rule?.inputKind==='json'||(!rule&&/^[{[]/.test(trim))){
+    if(rule?.inputKind==='json'||(!rule&&!options.unknown&&/^[{[]/.test(trim))){
       const doc=document(raw,0,out);
-      if(rule){out.format('json');byRule(doc,'',rule,out,false);}
+      if(rule){out.format('json');byRule(doc,rule,out,false);}
       else{
         const arr=Array.isArray(doc.value),items=arr?doc.value:[doc.value];
         for(const [i,v] of items.entries()){const fmt=detect(v),p=arr?pointer('',i):'';
@@ -176,5 +192,5 @@ function createWorkshopTranscriptParsers(rules) {
       await rules.scanText(raw,rule||od,out,rule?null:name,options.manual);
     }else{out.format('unknown');out.span(0,raw.length,'unmatched','请提供规则或手工标记');}
   }
-  return {parse};
+  return {parse,detect};
 }

@@ -4,7 +4,7 @@ let syncGithubAdapter = null, syncGithubToken = '';
 let syncGithubOnlineTimer;
 let syncGithubState = {state:'unbound',reason:null,retryAt:null};
 function syncGithubError(status = 503, reason = 'BindingUnavailable') {
-  return Object.assign(Error('GitHub 同步暂不可用。'),{status,code:status===423?'ReadOnly':'BindingUnavailable',reason});
+  return Object.assign(Error(syncText('GitHub 同步暂不可用。')),{status,code:status===423?'ReadOnly':'BindingUnavailable',reason});
 }
 function syncGithubReject() { throw syncGithubError(); }
 async function syncGithubRejectAsync() { throw syncGithubError(); }

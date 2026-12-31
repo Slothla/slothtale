@@ -3,8 +3,8 @@
  */
 const CacheLayoutV029=window.MizukiCacheLayoutV029;
 const cacheLocalV029=new Map(),cacheMessagesV029=new WeakMap(),cachePreparedV029=new WeakMap();
-const cacheModesV029=[['history','历史优先'],['worldbook','世界书优先'],['hybrid','混合']];
-const cacheModeNameV029=mode=>cacheModesV029.find(row=>row[0]===mode)?.[1]||'历史优先';
+const cacheModesV029=[['history',t('历史优先')],['worldbook',t('世界书优先')],['hybrid',t('混合@@缓存')]];
+const cacheModeNameV029=mode=>cacheModesV029.find(row=>row[0]===mode)?.[1]||t('历史优先');
 const cacheClockV029=()=>typeof performance==='object'?performance.now():Date.now();
 const cachePrefsV029=(c=currentCharacter)=>CacheLayoutV029.settings(c?.tavern?.cacheLayoutV029);
 const cachePriceKeyV029=(p=profile())=>[p.id,p.baseUrl,p.model].join('|');
@@ -70,7 +70,7 @@ function cacheFrameV029(base,chat,rendered=new Map()){
   rendered.set(String(entry.id),triggered.at(-1));
  }
  return {messages:clone(base.messages),blocks:clone(base.blocks),historyStart:base.historyStart,historyEnd:base.historyEnd,
-  triggerIndex:base.blocks.find(b=>/^触发世界书（/.test(b.id))?.index??-1,triggered,
+  triggerIndex:base.blocks.find(b=>b.kind==='triggered')?.index??-1,triggered,
   turnId:chat.messages.findLast(m=>m.role==='user')?.id||chat.id+':opening',
   epoch:chat.contextWindow?.startId||ContextWindow.tail(chat)[0]?.id||'initial',
   model:tavernRequestModelV025||profile().model,at:iso()};
@@ -93,7 +93,7 @@ function cacheBootstrapV029(frame,n){
   for(let turn=0;turn<i;turn++)extra.push({role:'assistant',content:'[本地起步估算 '+turn+']'}, {role:'user',content:'[本地起步估算继续 '+turn+']'});
   const at=item.historyEnd;item.messages.splice(at,0,...extra);
   item.blocks=item.blocks.map(b=>({...b,index:b.index>=at?b.index+extra.length:b.index}));
-  item.blocks.push(...extra.map((m,j)=>({id:'估算消息 '+i+':'+j,index:at+j,layer:'C',text:m.content,role:m.role,stability:'稳定'})));
+  item.blocks.push(...extra.map((m,j)=>({id:'估算消息 '+i+':'+j,index:at+j,layer:'C',text:m.content,role:m.role,stability:'stable'})));
   if(item.triggerIndex>=at)item.triggerIndex+=extra.length;item.historyEnd+=extra.length;frames.push(item);
  }
  return frames;
@@ -161,14 +161,14 @@ function cacheSceneDynamicV029(result,scene,chat,rendered){
  const unique=[...new Map(dynamic.map(row=>[row.key,row])).values()];
  if(!unique.length)return result;
  const content='[当前状态 · 宏]\n'+unique.map(row=>(row.label||row.macro)+'：'+row.value).join('\n');
- let block=result.blocks.find(b=>b.id==='当前状态（宏）');
+ let block=result.blocks.find(b=>b.kind==='macroState');
  if(block){result.messages[block.index]={role:'system',content};block.text=content;}
  else{
   const depthIds=new Set((result.depthRows||[]).filter(row=>!row.depth).map(row=>row.id));
   const at=result.blocks.find(b=>depthIds.has(b.id))?.index??result.messages.length;
   result.messages.splice(at,0,{role:'system',content});
   result.blocks.forEach(b=>{if(b.index>=at)b.index++;});
-  result.blocks.push({id:'当前状态（宏）',index:at,layer:'D',text:content,role:'system',stability:'每轮变化'});
+  result.blocks.push({id:'当前状态（宏）',kind:'macroState',index:at,layer:'D',text:content,role:'system',stability:'dynamic'});
  }
  result.currentState=unique;return result;
 }
@@ -191,15 +191,15 @@ function cacheBoundariesForV029(chat,messages,assembly){
  const blocks=assembly.blocks;
  const source=chat.companion?[...(chat.companion.tail||[]),...ContextWindow.tail(chat,companionWindowStart(chat))]:[];
  let companionIndex=0;
- const history=blocks.filter(b=>/^消息 · /.test(b.id)||b.id==='history').map(b=>{
+ const history=blocks.filter(b=>b.messageId!==undefined||b.id==='history').map(b=>{
   const original=b.id==='history'?source[companionIndex++]:null;
-  return {index:b.index,id:b.id==='history'?String(original?.id??'companion-history:'+companionIndex):b.id.slice(5),role:b.role||messages[b.index]?.role};
+  return {index:b.index,id:b.id==='history'?String(original?.id??'companion-history:'+companionIndex):b.messageId,role:b.role||messages[b.index]?.role};
  });
  const firstDynamic=blocks.filter(b=>b.layer==='D').reduce((n,b)=>Math.min(n,b.index),messages.length);
  const start=Number.isInteger(assembly.historyStart)?assembly.historyStart:history[0]?.index??firstDynamic;
  const end=Number.isInteger(assembly.historyEnd)?assembly.historyEnd:history.length?history.at(-1).index+1:start;
  const scene=blocks.find(b=>b.layer==='S');
- const summary=blocks.find(b=>b.id==='自动摘要');
+ const summary=blocks.find(b=>b.kind==='summary');
  return {chatId:chat.id,epoch:companionWindowStart(chat)||source[0]?.id||chat.messages[0]?.id||'initial',
   permanentEnd:summary?.index??(scene?scene.index:Math.max(0,start)),sceneEnd:scene?scene.index+1:null,
   historyStart:Math.max(0,start),historyEnd:Math.max(0,end),historyMessageIds:history,
@@ -286,7 +286,7 @@ async function cacheReevaluateV029(){
  if(!currentChat||!idle())return;
  if(typeof tavernPreparePromptRegexV029==='function')await tavernPreparePromptRegexV029(currentChat,{preview:true});
  await cachePrepareV029(currentChat,{manual:true});
- showToast(currentChat.cacheSceneV029?.decisions?.at(-1)?.reason||'目前没有可重新评估的世界书。');
+ showToast(cacheReasonTextV029(currentChat.cacheSceneV029?.decisions?.at(-1)?.reason)||t('目前没有可重新评估的世界书。'));
 }
 async function cacheRetreatV029(c=currentCharacter){
  if(!c||!idle())return;
@@ -297,7 +297,7 @@ async function cacheRetreatV029(c=currentCharacter){
   currentChat.cacheSceneV029=CacheLayoutV029.decide(old,[],{...cachePrefsV029(c),mode:'history'},null,'manual-retreat').state;
   currentChat.cacheSceneV029.desiredMode='history';cachePreparedV029.delete(currentChat);await persistChat(currentChat);
  }
- showToast('已退回历史优先，下一次发送恢复原来的世界书布局。');
+ showToast(t('已退回历史优先，下一次发送恢复原来的世界书布局。'));
 }
 
 

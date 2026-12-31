@@ -51,25 +51,25 @@ async function cloudMergePlanV024(local,remote,visibility,basis){
  return cardPlanV035(local,remote,basis,visibility);
 }
 const cloudReviewLabelsV035={
- '名字':'Name','显示名':'Display name','列表简介':'List introduction','简介':'Introduction','头部设定':'Profile','角色设定':'Character details',
- '场景':'Scenario','开场白':'Greeting','导入材料':'Source material','卡文':'Card text','作者备注':'Creator notes','RP 默认规则':'Default RP rules',
- '场景与开场白':'Scenario and greetings','开场白语言':'Greeting language','补充与形象':'Extra details and appearance','补充':'Extra details',
- '检索设置':'Retrieval settings','追踪器':'Tracker','追踪器定义':'Tracker definition','世界表':'World data','资料库':'Reference library',
- '世界书':'World book','兼容内容':'Compatibility','快捷回复':'Quick replies','作者资料':'Author details','格式':'Format','导入格式':'Import format',
- '外貌':'Appearance','陪伴设置':'Companion settings','其他卡片扩展':'Other card extensions'
+ name:'Name',displayName:'Display name',listIntro:'List introduction',intro:'Introduction',profile:'Profile',character:'Character details',
+ storyScenario:'Story scenario',roleIntro:'Character introduction',extensionIntro:'Introduction in extension',scenario:'Scenario',greeting:'Greeting',material:'Source material',card:'Card text',creatorNotes:'Creator notes',rpRules:'Default RP rules',
+ storyScenarioGreetings:'Story scenario and greetings',scenarioGreetings:'Scenario and greetings',greetingLanguage:'Greeting language',extras:'Extra details and appearance',supplement:'Extra details',
+ retrieval:'Retrieval settings',tracker:'Tracker',trackerDefinition:'Tracker definition',world:'World data',library:'Reference library',
+ worldBook:'Lorebook',compatibility:'Compatibility',quickReplies:'Quick replies',author:'Author details',format:'Format',importFormat:'Import format',
+ appearance:'Appearance',companion:'Companion settings',extensions:'Other card extensions'
 };
 function cloudReviewTextV035(){
- const en=!/^zh\b/i.test(globalThis.navigator?.language||'zh');
- return {en,review:en?'Review differences':'去核对',later:en?'Not now':'先不处理',
-  title:en?'This card differs on this device and in the cloud':'这张卡在本机和云端不一样',
-  first:en?'This is the first comparison with the cloud, so every difference is listed.':'这是第一次和云端比对，所以两边不同的地方都会列出来。'};
+ // Preserve the browser-language default of the original bilingual review dialog.
+ const en=(typeof slothLanguage==='string'&&slothLanguage==='en')||!/^zh\b/i.test(globalThis.navigator?.language||'zh');
+ const language=en?'en':'zh';
+ return {en,language,review:cardNotice('去核对',{},language),later:cardNotice('先不处理',{},language),
+  title:cardNotice('这张卡在本机和云端不一样',{},language),
+  first:cardNotice('这是第一次和云端比对，所以两边不同的地方都会列出来。',{},language)};
 }
 function cloudReviewNoticeV035(role,scope,count,first){
- const t=cloudReviewTextV035();
- const message=(t.en?
-  'This card has '+count+(count===1?' difference':' differences')+' between this device and the cloud. Both copies are safe. Only syncing for this card is paused. Select “Review differences” to choose which version to keep for each item.':
-  '这张卡在本机和云端有 '+count+' 处不一样。先不处理也不会丢东西，只会暂停同步这张卡。点「去核对」逐项挑选要保留的内容。')+(first?' '+t.first:'');
- askChoice(role.displayName||role.name,message,[['cancel',t.later],['yes',t.review]]).then(({value})=>{
+ const {language,later,review,first:explanation}=cloudReviewTextV035();
+ const message=cardNotice('这张卡在本机和云端有 {count} 处不一样。先不处理也不会丢东西，只会暂停同步这张卡。点「去核对」逐项挑选要保留的内容。',{count},language)+(first?' '+explanation:'');
+ askChoice(role.displayName||role.name,message,[['cancel',later],['yes',review]]).then(({value})=>{
   if(value==='yes')runUI(()=>cloudReviewOwnedV035(role.id,scope,()=>wsRender()));
  });
  return message;
@@ -90,40 +90,41 @@ async function cloudConflictChoiceV024(plan,first=false){
  if(!plan.conflicts.length)return new Set();
  plan.verifyChoice=plan.checkRemote;
  const dialog=document.createElement('dialog');dialog.className='sheet';document.body.append(dialog);
- const t=cloudReviewTextV035(),en=t.en;
- const form=wsEl(dialog,'form',null,'dialog-body');form.method='dialog';wsEl(form,'h2',t.title);
- const help=en?'Each item keeps the version on this device by default. Expand it to compare both versions. Choose “Use cloud version” to switch.':'每项默认保留本机的。点开可以对比两边；想用云端那份的，切到『用云端的』。';
- wsEl(form,'p',help+(first?' '+t.first:''),'help');
+ const {en,language,title,later,first:explanation}=cloudReviewTextV035();
+ const form=wsEl(dialog,'form',null,'dialog-body');form.method='dialog';wsEl(form,'h2',title);
+ const help=cardNotice('每项默认保留本机的。点开可以对比两边；想用云端那份的，切到『用云端的』。',{},language);
+ wsEl(form,'p',help+(first?' '+explanation:''),'help');
  const options=new Map(),bulk=wsEl(form,'div',null,'actions');
- for(const [value,text] of [['local',en?'Keep all local versions':'全部保留本机'],['remote',en?'Use all cloud versions':'全部用云端']]){
+ for(const [value,text] of [['local',cardNotice('全部保留本机',{},language)],['remote',cardNotice('全部用云端',{},language)]]){
   const button=wsEl(bulk,'button',text);button.type='button';
   button.onclick=()=>{for(const select of options.values())select.value=value;};
  }
- const local=en?'This device':'本机',remote=en?'Cloud':'云端',colon=en?': ':'：';
+ const local=cardNotice('本机',{},language),remote=cardNotice('云端',{},language),colon=en?': ':'：';
  const preview=v=>{
-  if(v===undefined)return en?'(missing)':'（未提供）';
+  if(v===undefined)return cardNotice('（未提供）',{},language);
   if(v===null||typeof v!=='object')return String(v).slice(0,240);
   const size=new TextEncoder().encode(JSON.stringify(v)).length;
-  return en?(Array.isArray(v)?'List':'Object')+', '+size+' bytes':(Array.isArray(v)?'列表':'对象')+'，'+size+' 字节';
+  return cardNotice('{type}，{size} 字节',{type:Array.isArray(v)?cardNotice('列表',{},language):cardNotice('对象',{},language),size},language);
  };
  for(const item of plan.conflicts){
-  const name=en?item.label.replace(/^(.+?)(分组)?$/,(_,key,group)=>(cloudReviewLabelsV035[key]||key)+(group?' group':'')):item.label;
+  const translated=en&&cloudReviewLabelsV035[item.labelId];
+  const name=translated?translated+(item.members[0].container?' group':''):item.label;
   const label=wsEl(form,'label',name,'field'),select=wsEl(label,'select');
-  select.add(new Option(en?'Keep mine':'保留我的','local'));select.add(new Option(en?'Use cloud version':'用云端的','remote'));options.set(item.key,select);
-  const d=wsEl(label,'details');wsEl(d,'summary',en?'Compare versions':'查看两边内容');
+  select.add(new Option(cardNotice('保留我的',{},language),'local'));select.add(new Option(cardNotice('用云端的',{},language),'remote'));options.set(item.key,select);
+  const d=wsEl(label,'details');wsEl(d,'summary',cardNotice('查看两边内容',{},language));
   if(item.path?.length===1&&item.path[0]==='avatar'){
    for(const [name,value] of [[local,item.local],[remote,item.remote]]){
     const figure=wsEl(d,'figure');wsEl(figure,'figcaption',name);
     if(typeof value==='string'&&/^data:image\/(?:png|jpeg|webp);base64,[A-Za-z0-9+/=]+$/i.test(value)){
-     const img=wsEl(figure,'img');img.src=value;img.alt=name+(en?' avatar':'头像');img.width=64;img.height=64;img.style.objectFit='contain';
-    }else wsEl(figure,'span',value?(en?'Preview unavailable':'无法预览'):(en?'No avatar':'未提供头像'));
+     const img=wsEl(figure,'img');img.src=value;img.alt=cardNotice('{name}头像',{name},language);img.width=64;img.height=64;img.style.objectFit='contain';
+    }else wsEl(figure,'span',value?(cardNotice('无法预览',{},language)):(cardNotice('未提供头像',{},language)));
    }
   }else if(item.members?.every(field=>field.container)){
-   const status=v=>v?(en?'Group present':'已提供这个分组'):(en?'Group missing':'未提供这个分组');
+   const status=v=>v?(cardNotice('已提供这个分组',{},language)):(cardNotice('未提供这个分组',{},language));
    wsEl(d,'p',local+colon+status(item.local)+' / '+remote+colon+status(item.remote));
   }else wsEl(d,'pre',local+colon+preview(item.local)+'\n'+remote+colon+preview(item.remote),'ws-version-text');
  }
- const actions=wsEl(form,'div',null,'actions');for(const [value,text] of [['cancel',t.later],['yes',en?'Confirm':'确认']]){const btn=wsEl(actions,'button',text,value==='yes'?'primary':'');btn.value=value;}
+ const actions=wsEl(form,'div',null,'actions');for(const [value,text] of [['cancel',later],['yes',cardNotice('确认',{},language)]]){const btn=wsEl(actions,'button',text,value==='yes'?'primary':'');btn.value=value;}
  dialog.returnValue='cancel';dialog.showModal();
  return new Promise(resolve=>dialog.addEventListener('close',()=>{const result=dialog.returnValue==='yes'?new Set([...options].filter(([,select])=>select.value==='remote').map(([key])=>key)):null;dialog.remove();resolve(result);},{once:true}));
 }
@@ -131,7 +132,7 @@ function cloudSourceLinkV024(role){const link=mzCards.get(role.id);return (cloud
 function cloudLocalMatchesV024(remoteId){return characters.filter(c=>!c.roleArchived&&cloudSourceLinkV024(c)?.id===remoteId);}
 function cloudUniqueNameV024(name){const names=new Set(characters.map(c=>(c.displayName||c.name).toLowerCase()));let n=2;while(names.has((name+'（'+n+'）').toLowerCase()))n++;return name+'（'+n+'）';}
 async function cloudImportCardV024(row,own,reviewId=null){
- if(!row?.body?.cardV2?.data)throw appError('角色卡内容不完整，无法导入。');
+ if(!row?.body?.cardV2?.data)throw appError(t('角色卡内容不完整，无法导入。'));
  const account=cloudAccountV029();
  const scope=cardScopeV035(row.id);
  const matches=cloudLocalMatchesV024(row.id);if(own){for(const c of characters)if(!c.roleArchived&&(mzCards.get(c.id)?.remoteId===row.id||mzCards.get(c.id)?.pendingId===row.id)&&!matches.includes(c))matches.push(c);}
@@ -142,27 +143,27 @@ async function cloudImportCardV024(row,own,reviewId=null){
   if(own)await usePrivateAppearanceV027(role,row.id);
   const hashes={...await cloudHashesV024(row.body),scope};role.cloudSource={id:row.id,rev:row.rev,hashes,...(mzMe?.github?{scope:mzMe.email}:{})};
   // v0.28: provenance labels distinguish imports; preserve the authored name.
-  role.cardVersion=1;role.versionSource='云端导入';role.createdAt=iso();
-  await cardReceiveC1({id,before:null,candidate:role,originalRole:row.body,account,scope,expectedLink:null,remoteId:row.id,source:'云端导入',explicit:true,
+  role.cardVersion=1;role.versionSource=CloudRoleSource.cloudImport;role.createdAt=iso();
+  await cardReceiveC1({id,before:null,candidate:role,originalRole:row.body,account,scope,expectedLink:null,remoteId:row.id,source:CloudRoleSource.cloudImport,explicit:true,
    patch:own&&!matches.length?{remoteId:row.id,visibility:row.visibility,rev:row.rev}:{sourceId:row.id,sourceRev:row.rev}});
   await reloadCharacters();return id;
  }
  const prev=await db.getCharacter(chosen.id);if(!prev)return null;
  const link=await db.getMeta(mzCardKey(prev.id));
  const owned=own&&(link?.remoteId===row.id||!link?.remoteId&&link?.pendingId===row.id);
- if(reviewId&&(!owned||prev.roleArchived||link.localOnly||!link.cardSyncV035?.pending))throw appError('关联已改变，请重新核对。');
+ if(reviewId&&(!owned||prev.roleArchived||link.localOnly||!link.cardSyncV035?.pending))throw appError(t('关联已改变，请重新核对。'));
  if(owned)cardOwnedRowV035(row,scope);
  const state=link?.cardSyncV035;
- if(owned&&state&&!cardEqualV035(state.scope,scope))throw appError('卡片所属绑定已变化。');
+ if(owned&&state&&!cardEqualV035(state.scope,scope))throw appError(t('卡片所属绑定已变化。'));
  const source=prev.cloudSource;
  const sourceBasis=source?.id===row.id&&cloudSourceInScopeV030(source)&&source.hashes?.version===1&&source.hashes.complete===true&&
   cardEqualV035(source.hashes.scope,scope)?cloudSourceBasisV035(source):null;
  const plan=await cloudMergePlanV024(prev,row.body,row.visibility,owned?(cardValidStateV035(state,scope)?state.basis:null):sourceBasis);
  plan.checkRemote=()=>cardVerifyRowV035(row,scope);
  if(reviewId&&!plan.conflicts.length){
-  const t=cloudReviewTextV035();
-  const message=t.en?'There are no differences left to choose between. Continue updating this card?':'已经没有需要逐项选择的差异了。继续更新这张卡吗？';
-  if((await askChoice(prev.displayName||prev.name,message,[['cancel',t.later],['yes',t.en?'Confirm':'确认']])).value!=='yes')return null;
+  const {language,later}=cloudReviewTextV035();
+  const message=cardNotice('已经没有需要逐项选择的差异了。继续更新这张卡吗？',{},language);
+  if((await askChoice(prev.displayName||prev.name,message,[['cancel',later],['yes',cardNotice('确认',{},language)]])).value!=='yes')return null;
  }
  const selection=await cloudConflictChoiceV024(plan,owned?!state?.basis:!sourceBasis);if(selection===null)return null;
  const accepted=cardBasisV035(row.rev,plan.fields,owned?state?.basis:sourceBasis);
@@ -185,7 +186,7 @@ async function cloudImportCardV024(row,own,reviewId=null){
   !field.container&&['F13','F14'].includes(field.id)&&!cardEqualV035(RoleFieldsC1.read(next,field.path),field.R)));
  next.cloudSource={id:row.id,rev:row.rev,hashes:{...plan.hashes,scope,mirrors:accepted.mirrors||{}},...(mzMe?.github?{scope:mzMe.email}:{})};
  assertReferenceRoleSize(next);
- await cardReceiveC1({id:prev.id,before:prev,candidate:next,originalRole:row.body,remoteId:row.id,account,expectedLink:link,source:'云端更新',explicit:true,
+ await cardReceiveC1({id:prev.id,before:prev,candidate:next,originalRole:row.body,remoteId:row.id,account,expectedLink:link,source:CloudRoleSource.cloudUpdate,explicit:true,
   scope,planned:true,heldFields,verifyRemote:owned?()=>cardVerifyRowV035(row,scope):plan.verifyChoice,
   agreedBasis:owned?accepted:null,
   patch:owned?{remoteId:row.id,pendingId:null,rev:row.rev,visibility:row.visibility}:{sourceId:row.id,sourceRev:row.rev}});

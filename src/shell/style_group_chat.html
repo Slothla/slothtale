@@ -1,0 +1,59 @@
+<style>
+/* Story groups use the active skin and share the existing composer. */
+.group-badge,.group-card .ws-mode-badge{color:var(--accent);font-weight:600}
+.group-badge{display:block;font-size:.78rem}
+.group-card .ws-card-main>.avatar{border-radius:35%;box-shadow:3px 3px 0 var(--line)}
+.group-create{display:flex;align-items:center;gap:12px;flex-wrap:wrap;grid-column:1/-1;background:var(--surface);padding:1rem;border:1px solid var(--line);border-radius:10px}
+.group-create h2{margin:0;font-size:1.1rem}
+.group-create .help{margin:0;flex:1 1 16rem}
+.group-create button{min-height:44px}
+.creation-purpose:has([data-purpose]:not([data-purpose=rp])[aria-pressed=true])~.creation-actions .group-create{display:none}
+dialog.group-sheet{width:min(660px,94vw);padding:0;max-height:92dvh;background:var(--panel);color:var(--text);border:1px solid var(--line);border-radius:20px}
+dialog.group-sheet[open]{display:flex;flex-direction:column}
+.group-sheet .dialog-body{overflow:auto;min-height:0;padding:20px;display:grid;grid-template-columns:minmax(0,1fr);grid-auto-rows:max-content;gap:12px}
+.group-sheet :is(p,h2,h3){margin:0}
+.group-sheet h3{font-size:1rem}
+.group-fields{display:grid;grid-template-columns:minmax(0,1fr) minmax(7rem,32%);gap:12px}
+.group-fields label,.group-sheet input,.group-sheet textarea{min-width:0}
+.group-selection,.group-members,.group-entry{display:grid;gap:7px;min-width:0}
+.group-entry{border:1px solid var(--line);border-radius:13px;padding:10px;background:var(--surface)}
+.group-row,.group-choices button,#groupBar,.group-strip,.group-strip button,.group-last{display:flex;align-items:center;gap:8px;min-width:0}
+.group-row button,.group-choices button,#groupBar button,.group-last button{min-height:34px;padding:6px 10px;font-size:.87rem;white-space:nowrap;margin:0}
+.group-row button[aria-pressed=true]{color:var(--accent)}
+.group-identity{flex:1;min-width:0;overflow-wrap:anywhere}
+.group-identity small,.group-entry small{display:block;color:var(--muted);font-size:.77rem}
+.group-choices{display:flex;gap:7px;flex-wrap:wrap;max-height:150px;overflow:auto}
+.group-choices button span:nth-child(2),.group-strip button span:nth-child(2){max-width:12em;text-overflow:ellipsis;overflow:hidden}
+.group-sheet .avatar,#groupBar .avatar{display:grid;place-items:center;flex:none;width:32px;height:32px;border-radius:50%;overflow:hidden;background:var(--line);color:var(--text)}
+.group-sheet .avatar img,#groupBar .avatar img{width:100%;height:100%;object-fit:cover}
+.group-save{border-top:1px solid var(--line);padding:12px 20px;justify-content:flex-end;flex:none}
+#groupBar{width:100%;gap:6px;margin:0 auto 6px}
+#groupBar>button{flex:none}
+.group-strip{flex:1;overflow-x:auto;scrollbar-width:thin;padding:4px;gap:6px}
+#groupBar .group-strip button{flex:none;border-radius:22px;padding:3px 9px 3px 3px;background:transparent;gap:6px;touch-action:pan-x}
+#groupBar .group-strip .next{border-color:var(--accent);box-shadow:0 0 0 1px var(--accent)}
+#groupBar .group-strip .muted{color:var(--muted);filter:grayscale(1)}
+.group-chat #webQuick,.group-chat #photoOpen,.group-chat #photoQuota{display:none!important}
+.group-chat .group-last{margin-top:8px;justify-content:flex-end}
+.group-chat .group-last button{background:transparent;color:var(--text);border:1px solid var(--line)}
+.group-chat .group-last button:hover,#groupBar button:hover{border-color:var(--accent)}
+#groupBar .group-muted{display:none}
+@media(max-width:600px){
+ .group-create button{width:100%}
+ dialog#groupEditor{max-height:100dvh;height:100dvh;width:100vw;max-width:100vw;border:0;border-radius:0}
+ .group-sheet .dialog-body{padding:16px;align-content:start}
+ .group-save{padding:10px 16px max(10px,env(safe-area-inset-bottom))}
+ .group-row{gap:4px}
+ .group-row button{padding:6px;font-size:.8rem}
+ .group-identity small{font-size:.68rem}
+ .group-entry{padding:8px}
+ #groupBar{gap:4px}
+ #groupBar>button{padding:8px 7px;font-size:.8rem}
+ #groupBar .group-strip button{position:relative;padding:3px}
+ #groupBar .group-strip button span:nth-child(2){display:none}
+ #groupBar .group-strip .group-muted{display:block;position:absolute;bottom:-2px;right:-3px;border-radius:50%;font-size:10px;line-height:16px;width:16px;color:var(--text);background:var(--surface);border:1px solid var(--line)}
+ .group-row button{min-width:30px}
+ .group-row button[data-mute]{min-width:42px}
+ .group-sheet .field,.group-sheet .check{margin:0}
+}
+</style>

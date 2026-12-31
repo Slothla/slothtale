@@ -5,6 +5,7 @@ rules only; the full private scan belongs to the maintainers' release gate.
 """
 import codecs
 import contextlib
+import hashlib
 import io
 import json
 from pathlib import Path
@@ -109,7 +110,7 @@ class PackageControls(unittest.TestCase):
                 self.assertLessEqual({*spec['all_packages'],*spec['packages'][kind]},names)
                 self.assertTrue(all(i.create_system==3 for i in z.infolist()))
                 self.assertFalse(package_release.forbidden_members(spec,names))
-    def test_client_package_is_the_public_build(self):
+    def test_downloads_only_change_the_public_build_language_marker(self):
         # The client download carries the page with sync; the local build is not packaged.
         built=Path(self.shared.name)/'built'
         for profile in ('public','local'):
@@ -119,10 +120,16 @@ class PackageControls(unittest.TestCase):
         engine=(ROOT/'src/data/21332_attachment_pdf_engine.html').read_bytes()
         for page in (public,local):
             self.assertEqual(page.count(engine),1)
-        with zipfile.ZipFile(self.good/(self.title('client')+'.zip')) as z:
-            self.assertEqual(z.read(self.title('client')+'/index.html'),public)
+        marker=b"const SLOTH_DEFAULT_LANG='au';"
+        for kind,name in (('client','index.html'),('site','public/index.html')):
+            with self.subTest(kind=kind),zipfile.ZipFile(self.good/(self.title(kind)+'.zip')) as z:
+                page=z.read(self.title(kind)+'/'+name)
+                self.assertEqual(page.count(marker),1)
+                self.assertEqual(page.replace(marker,b"const SLOTH_DEFAULT_LANG='zh';"),public)
+                if kind=='site':
+                    version_data=json.loads(z.read(self.title(kind)+'/public/version.json'))
+                    self.assertEqual(version_data['hash'],hashlib.sha256(page).hexdigest())
         with zipfile.ZipFile(self.good/(self.title('site')+'.zip')) as z:
-            self.assertEqual(z.read(self.title('site')+'/public/index.html'),public)
             site_headers=z.read(self.title('site')+'/public/_headers')
         # The client ships the same _headers as the site, next to its index.html, so it can go on a static host as is.
         with zipfile.ZipFile(self.good/(self.title('client')+'.zip')) as z:

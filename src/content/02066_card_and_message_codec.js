@@ -3,6 +3,7 @@
  */
 (function(root){
   'use strict';
+  const cardNotice=typeof t==='function'?t:(key,vars)=>key.replace(/\{(\w+)\}/g,(_,name)=>vars[name]);
   const s=v=>typeof v==='string'?v:(v==null?'':String(v));
   const cpLength=v=>Array.from(s(v)).length;
   const KNOWN_TAGS=new Set(('a abbr address area article aside audio b base bdi bdo blockquote body br button canvas caption cite code col colgroup data datalist dd del details dfn dialog div dl dt em embed fieldset figcaption figure footer form h1 h2 h3 h4 h5 h6 head header hgroup hr html i iframe img input ins kbd label legend li link main map mark menu meta meter nav noscript object ol optgroup option output p picture pre progress q rp rt ruby s samp script search section select slot small source span strong style sub summary sup table tbody td template textarea tfoot th thead time title tr track u ul var video wbr hidden').split(' '));
@@ -66,8 +67,8 @@
   const PNG_SIGNATURE=[137,80,78,71,13,10,26,10];
   class ContentError extends Error{constructor(message){super(message);this.name='ContentError';}}
   function validateCard(card,report){
-    if(!card||typeof card!=='object'||Array.isArray(card)||card.spec!=='chara_card_v2'||typeof card.spec_version!=='string'||!/^2\.\d+$/.test(card.spec_version))throw new ContentError('这不是 Character Card V2 角色卡。请从原平台导出 V2 JSON 或 V2 PNG。');
-    if(!card.data||typeof card.data!=='object'||Array.isArray(card.data)||typeof card.data.name!=='string'||!card.data.name.trim())throw new ContentError('角色卡缺少有效的角色名（data.name），请检查原文件。');
+    if(!card||typeof card!=='object'||Array.isArray(card)||card.spec!=='chara_card_v2'||typeof card.spec_version!=='string'||!/^2\.\d+$/.test(card.spec_version))throw new ContentError(cardNotice('这不是 Character Card V2 角色卡。请从原平台导出 V2 JSON 或 V2 PNG。'));
+    if(!card.data||typeof card.data!=='object'||Array.isArray(card.data)||typeof card.data.name!=='string'||!card.data.name.trim())throw new ContentError(cardNotice('角色卡缺少有效的角色名（data.name），请检查原文件。'));
     const data=card.data;
     function normalize(key,value){
       (report.normalized??=[]).push(key+'：'+data[key]+' → '+JSON.stringify(value));
@@ -76,14 +77,14 @@
     for(const key of ['description','personality','scenario','first_mes','mes_example','creator_notes','system_prompt','post_history_instructions','creator','character_version']){
       if(report&&data[key]===null)normalize(key,'');
       if(report&&key==='character_version'&&typeof data[key]==='number')normalize(key,String(data[key]));
-      if(key in data&&typeof data[key]!=='string')throw new ContentError('角色卡字段 '+key+' 应是文字，请在原平台重新导出。');
+      if(key in data&&typeof data[key]!=='string')throw new ContentError(cardNotice('角色卡字段 {key} 应是文字，请在原平台重新导出。',{key}));
     }
     for(const key of ['alternate_greetings','tags']){
       if(report&&data[key]===null)normalize(key,[]);
-      if(key in data&&(!Array.isArray(data[key])||data[key].some(v=>typeof v!=='string')))throw new ContentError('角色卡字段 '+key+' 应是文字列表，请在原平台重新导出。');
+      if(key in data&&(!Array.isArray(data[key])||data[key].some(v=>typeof v!=='string')))throw new ContentError(cardNotice('角色卡字段 {key} 应是文字列表，请在原平台重新导出。',{key}));
     }
     if(report&&data.extensions===null)normalize('extensions',{});
-    if('extensions' in card.data&&(!card.data.extensions||typeof card.data.extensions!=='object'||Array.isArray(card.data.extensions)))throw new ContentError('角色卡 extensions 格式不正确，请在原平台重新导出。');
+    if('extensions' in card.data&&(!card.data.extensions||typeof card.data.extensions!=='object'||Array.isArray(card.data.extensions)))throw new ContentError(cardNotice('角色卡 extensions 格式不正确，请在原平台重新导出。'));
     return card; // Preserve unknown fields and all supplied strings; do not normalize author text.
   }
   function latin(bytes){let value='';for(let i=0;i<bytes.length;i+=32768)value+=String.fromCharCode(...bytes.subarray(i,i+32768));return value;}
@@ -96,10 +97,10 @@
   const cardV2KeysV024=new Set(['name','description','personality','scenario','first_mes','mes_example','creator_notes','system_prompt','post_history_instructions','alternate_greetings','tags','creator','character_version','extensions','character_book']);
   function readCardObjectV024(bytes){
     try{return JSON.parse(new TextDecoder('utf-8',{fatal:true}).decode(bytes).replace(/^\uFEFF/,''));}
-    catch(_){throw new ContentError('角色卡 JSON 格式或 UTF-8 编码损坏。');}
+    catch(_){throw new ContentError(cardNotice('角色卡 JSON 格式或 UTF-8 编码损坏。'));}
   }
   function convertCardV024(raw){
-    if(!raw||typeof raw!=='object'||Array.isArray(raw))throw new ContentError('无效的角色卡。');
+    if(!raw||typeof raw!=='object'||Array.isArray(raw))throw new ContentError(cardNotice('无效的角色卡。'));
     const v3Extras=Object.create(null);
     let source=raw.data,cardV2=raw,format='V2',report={format:'V2',mapped:[],unsupported:[],unimported:[],resources:[]};
     if(raw.spec==='chara_card_v3'&&/^3\.\d+$/.test(raw.spec_version)&&source&&typeof source==='object'&&!Array.isArray(source)){
@@ -144,7 +145,7 @@
     return {cardV2,report,v3Extras,assets:Array.isArray(source?.assets)?source.assets:[]};
   }
   async function inflatePNGTextV024(bytes){
-    if(typeof DecompressionStream!=='function')throw new ContentError('当前浏览器不支持压缩 PNG 元数据，请升级浏览器。');
+    if(typeof DecompressionStream!=='function')throw new ContentError(cardNotice('当前浏览器不支持压缩 PNG 元数据，请升级浏览器。'));
     const reader=new Blob([bytes]).stream().pipeThrough(new DecompressionStream('deflate')).getReader();
     const chunks=[];let total=0;
     try{for(;;){const {done,value}=await reader.read();if(done)break;total+=value.length;chunks.push(value);}}
@@ -153,7 +154,7 @@
   }
   function decodeBase64(text){
     let binary;
-    try{binary=atob(text);}catch{throw new ContentError('PNG 内的编码无效。');}
+    try{binary=atob(text);}catch{throw new ContentError(cardNotice('PNG 内的编码无效。'));}
     const bytes=new Uint8Array(binary.length);
     for(let i=0;i<binary.length;i++)bytes[i]=binary.charCodeAt(i);
     return bytes;
@@ -162,54 +163,54 @@
     let text;
     if(type==='tEXt')text=latin(data.subarray(zero+1));
     else if(type==='zTXt'){
-      if(data.length<zero+2||data[zero+1]!==0)throw new ContentError('PNG zTXt 压缩方法不支持。');
+      if(data.length<zero+2||data[zero+1]!==0)throw new ContentError(cardNotice('PNG zTXt 压缩方法不支持。'));
       text=latin(await inflatePNGTextV024(data.subarray(zero+2)));
     }else{
       const flag=data[zero+1],method=data[zero+2],langEnd=data.indexOf(0,zero+3),translatedEnd=langEnd<0?-1:data.indexOf(0,langEnd+1);
-      if(![0,1].includes(flag)||method!==0||translatedEnd<0)throw new ContentError('PNG iTXt 元数据不完整。');
+      if(![0,1].includes(flag)||method!==0||translatedEnd<0)throw new ContentError(cardNotice('PNG iTXt 元数据不完整。'));
       const payload=data.subarray(translatedEnd+1);text=new TextDecoder('utf-8',{fatal:true}).decode(flag?await inflatePNGTextV024(payload):payload);
     }
     return text.replace(/[\t\n\r ]/g,'');
   }
   async function pngCardV024(bytes){
-    if(bytes.length<8||PNG_SIGNATURE.some((v,i)=>bytes[i]!==v))throw new ContentError('这个文件不是真正的 PNG。');
+    if(bytes.length<8||PNG_SIGNATURE.some((v,i)=>bytes[i]!==v))throw new ContentError(cardNotice('这个文件不是真正的 PNG。'));
     const view=new DataView(bytes.buffer,bytes.byteOffset,bytes.byteLength),candidates={chara:[],ccv3:[]};
     const image=[bytes.subarray(0,8)],blocks=new Map(),prefix='chara-ext-asset_:';
     let skipped=0;
     let pos=8,seenIHDR=false,seenIDAT=false,seenIEND=false;
     while(pos<bytes.length){
-      if(bytes.length-pos<12)throw new ContentError('PNG 数据块不完整。');
+      if(bytes.length-pos<12)throw new ContentError(cardNotice('PNG 数据块不完整。'));
       const len=view.getUint32(pos),end=pos+12+len,type=latin(bytes.subarray(pos+4,pos+8));
-      if(end>bytes.length||!/^[a-zA-Z]{4}$/.test(type)||view.getUint32(pos+8+len)!==crc32(bytes,pos+4,pos+8+len))throw new ContentError('PNG 完整性校验失败。');
+      if(end>bytes.length||!/^[a-zA-Z]{4}$/.test(type)||view.getUint32(pos+8+len)!==crc32(bytes,pos+4,pos+8+len))throw new ContentError(cardNotice('PNG 完整性校验失败。'));
       const data=bytes.subarray(pos+8,pos+8+len);
       const isText=['tEXt','zTXt','iTXt'].includes(type);
       if(!isText)image.push(bytes.subarray(pos,end));
-      if(!seenIHDR&&type!=='IHDR')throw new ContentError('PNG 缺少开头的图片信息。');
+      if(!seenIHDR&&type!=='IHDR')throw new ContentError(cardNotice('PNG 缺少开头的图片信息。'));
       if(type==='IHDR'){
-        if(seenIHDR||len!==13)throw new ContentError('PNG 图片信息不正确。');seenIHDR=true;
-        const w=view.getUint32(pos+8),h=view.getUint32(pos+12);if(!w||!h||w>16384||h>16384||w*h>64000000)throw new ContentError('PNG 头像分辨率过大或无效。');
+        if(seenIHDR||len!==13)throw new ContentError(cardNotice('PNG 图片信息不正确。'));seenIHDR=true;
+        const w=view.getUint32(pos+8),h=view.getUint32(pos+12);if(!w||!h||w>16384||h>16384||w*h>64000000)throw new ContentError(cardNotice('PNG 头像分辨率过大或无效。'));
       }else if(type==='IDAT')seenIDAT=true;
       else if(isText){
         const zero=data.indexOf(0);
         if(zero>79&&latin(data.subarray(0,prefix.length))===prefix){skipped++;pos=end;continue;}
-        if(zero<1||zero>79)throw new ContentError('PNG 文字元数据格式损坏。');
+        if(zero<1||zero>79)throw new ContentError(cardNotice('PNG 文字元数据格式损坏。'));
         const key=latin(data.subarray(0,zero)),keyword=key.toLowerCase();
         if(Object.hasOwn(candidates,keyword))candidates[keyword].push({type,data,zero});
         if(key.startsWith(prefix))blocks.set(key.slice(prefix.length),{type,data,zero});
-      }else if(type==='IEND'){if(len)throw new ContentError('PNG 结束块损坏。');seenIEND=true;pos=end;break;}
+      }else if(type==='IEND'){if(len)throw new ContentError(cardNotice('PNG 结束块损坏。'));seenIEND=true;pos=end;break;}
       pos=end;
     }
-    if(!seenIHDR||!seenIDAT||!seenIEND)throw new ContentError('PNG 文件不完整。');
+    if(!seenIHDR||!seenIDAT||!seenIEND)throw new ContentError(cardNotice('PNG 文件不完整。'));
     const chosen=candidates.ccv3.length?candidates.ccv3:candidates.chara;
-    if(!chosen.length)throw new ContentError('图片中没有找到角色定义（chara / ccv3）。普通头像不能直接当角色卡。');
+    if(!chosen.length)throw new ContentError(cardNotice('图片中没有找到角色定义（chara / ccv3）。普通头像不能直接当角色卡。'));
     let decoded=null;
     for(const block of chosen){
       const text=await pngTextV024(block);
-      if(!text||!/^[A-Za-z0-9+/]*={0,2}$/.test(text)||text.length%4===1)throw new ContentError('PNG 内的角色文字编码无效。');
-      if(decoded!==null&&decoded!==text)throw new ContentError('PNG 内有互相冲突的角色卡。');decoded=text;
+      if(!text||!/^[A-Za-z0-9+/]*={0,2}$/.test(text)||text.length%4===1)throw new ContentError(cardNotice('PNG 内的角色文字编码无效。'));
+      if(decoded!==null&&decoded!==text)throw new ContentError(cardNotice('PNG 内有互相冲突的角色卡。'));decoded=text;
     }
     const jsonBytes=decodeBase64(decoded),raw=readCardObjectV024(jsonBytes);
-    if(candidates.ccv3.length&&raw.spec!=='chara_card_v3')throw new ContentError('ccv3 块不是有效的 V3 角色卡。');
+    if(candidates.ccv3.length&&raw.spec!=='chara_card_v3')throw new ContentError(cardNotice('ccv3 块不是有效的 V3 角色卡。'));
     const result=convertCardV024(raw);result.textBytes=jsonBytes.length;
     result.png={image:new Blob(image,{type:'image/png'}),blocks,skipped};
     if(pos<bytes.length){
@@ -227,7 +228,7 @@
         const bytes=decodeBase64(avatar.slice(avatar.indexOf(',')+1));
         local=await avatarBitmapV024(new Blob([bytes],{type:avatar.slice(5,avatar.indexOf(';'))}));
       }
-      if(!local)throw new ContentError('请先设置本地头像。');
+      if(!local)throw new ContentError(cardNotice('请先设置本地头像。'));
     }else{
       const canvas=document.createElement('canvas');
       canvas.width=canvas.height=1;
@@ -250,7 +251,7 @@
   const pendingAssetsV3=new WeakMap();
   const assetLimits={total:100*1024*1024,single:30*1024*1024};
   function checkAssetPath(path){
-    if(!path||path.includes('..')||/^(?:\/|[a-z]:)|[\\\0]/i.test(path))throw new ContentError('CHARX 内有不安全的文件路径。');
+    if(!path||path.includes('..')||/^(?:\/|[a-z]:)|[\\\0]/i.test(path))throw new ContentError(cardNotice('CHARX 内有不安全的文件路径。'));
   }
   function assetMime(bytes){
     if(PNG_SIGNATURE.every((v,i)=>bytes[i]===v))return 'image/png';
@@ -280,7 +281,7 @@
     const counts={emotion:0,background:0,other:0,external:0,missing:0,unsupported:0,unreferenced:0,skippedBlocks:png?.skipped||0,skipped:0,quota:0};
     for(const path of zip?.names||[]){
       checkAssetPath(path);
-      if(files.has(path))throw new ContentError('CHARX 内有重复的文件路径。');
+      if(files.has(path))throw new ContentError(cardNotice('CHARX 内有重复的文件路径。'));
       files.add(path);
     }
     for(const asset of assets){
@@ -377,16 +378,16 @@
   }
 
   async function importCompatibleCardV024(file,{openZip,onTextSize}={}){
-    if(!file||typeof file.arrayBuffer!=='function')throw new ContentError('请先选择 JSON、PNG 或 CHARX 文件。');
+    if(!file||typeof file.arrayBuffer!=='function')throw new ContentError(cardNotice('请先选择 JSON、PNG 或 CHARX 文件。'));
     let result,avatar='',zip=null;
     if(/\.charx$/i.test(s(file.name))){
-      if(file.size>500*1024*1024)throw new ContentError('CHARX 超过 500 MB，请精简后再导入。');
-      if(typeof openZip!=='function')throw new ContentError('CHARX 导入需要应用的 ZIP 读取器。');
-      zip=await openZip(file);const bytes=await zip.bytes('card.json',Infinity);if(!bytes)throw new ContentError('CHARX 根目录缺少 card.json。');
-      const raw=readCardObjectV024(bytes);if(raw.spec!=='chara_card_v3')throw new ContentError('CHARX 的 card.json 不是 V3 卡。');result=convertCardV024(raw);result.report.format='CHARX';result.textBytes=bytes.length;
+      if(file.size>500*1024*1024)throw new ContentError(cardNotice('CHARX 超过 500 MB，请精简后再导入。'));
+      if(typeof openZip!=='function')throw new ContentError(cardNotice('CHARX 导入需要应用的 ZIP 读取器。'));
+      zip=await openZip(file);const bytes=await zip.bytes('card.json',Infinity);if(!bytes)throw new ContentError(cardNotice('CHARX 根目录缺少 card.json。'));
+      const raw=readCardObjectV024(bytes);if(raw.spec!=='chara_card_v3')throw new ContentError(cardNotice('CHARX 的 card.json 不是 V3 卡。'));result=convertCardV024(raw);result.report.format='CHARX';result.textBytes=bytes.length;
     }else{
       const bytes=new Uint8Array(await file.arrayBuffer()),isPNG=bytes.length>=8&&PNG_SIGNATURE.every((v,i)=>bytes[i]===v);
-      if(!isPNG&&/\.png$/i.test(s(file.name)))throw new ContentError('文件后缀是 PNG，但内容不是 PNG。');
+      if(!isPNG&&/\.png$/i.test(s(file.name)))throw new ContentError(cardNotice('文件后缀是 PNG，但内容不是 PNG。'));
       result=isPNG?await pngCardV024(bytes):convertCardV024(readCardObjectV024(bytes));
       if(!isPNG)result.textBytes=bytes.length;
       else if(result.report.format==='V1')avatar='data:image/png;base64,'+btoa(latin(bytes.subarray(0,result.pngLength)));

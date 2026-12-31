@@ -16,7 +16,7 @@ function createWorkshopParseRules() {
   function validate(r) {
     const text=r?.inputKind==='text-lines';
     keys(r,['schemaVersion','inputKind','speakers',...(text?['recordBoundary','body','timestamp']:
-      ['recordsPath','speakerPath','bodyPath'])],text?[]:['timePath','idPath']);
+      ['recordsPath','speakerPath','bodyPath'])],text?[]:['timePath','idPath','metadata']);
     if(r.schemaVersion!==1||!['text-lines','json','jsonl'].includes(r.inputKind)||
       !Array.isArray(r.speakers)||!r.speakers.length||r.speakers.length>32) fail();
     const seen=new Set(),ids=new Set();
@@ -28,17 +28,23 @@ function createWorkshopParseRules() {
     }
     if(text) {
       keys(r.recordBoundary,['kind','suffix']);keys(r.body,['kind']);keys(r.timestamp,['kind']);
-      if(!['speaker-line','literal-prefix','timestamp-speaker'].includes(r.recordBoundary.kind)||
-        !literal(r.recordBoundary.suffix,8)||r.body.kind!=='until-next-header'||
-        r.timestamp.kind!==(r.recordBoundary.kind==='timestamp-speaker'?'iso-date':'none')) fail();
-      if(r.recordBoundary.kind==='literal-prefix'){
+      const {kind,suffix}=r.recordBoundary,timed=kind==='timed-prefix'||kind==='timed-name';
+      if(!['speaker-line','literal-prefix','timestamp-speaker','named-prefix','name-line','timed-prefix','timed-name'].includes(kind)||
+        (kind==='name-line'||kind==='timed-name'?suffix!=='':!literal(suffix,8))||r.body.kind!=='until-next-header'||
+        r.timestamp.kind!==(timed?'chat-time':kind==='timestamp-speaker'?'iso-date':'none')) fail();
+      if(kind.endsWith('-prefix')){
         const prefixes=r.speakers.map(s=>s.literal+r.recordBoundary.suffix);
         if(prefixes.some(x=>prefixes.some(y=>x!==y&&x.startsWith(y))))fail();
       }
     } else {
+      if('metadata' in r&&r.metadata!=='chat')fail();
       path(r.recordsPath,true);for(const k of ['speakerPath','bodyPath','timePath','idPath']) if(k in r)path(r[k]);
     }
     return structuredClone(r);
+  }
+  // Only these fixed timestamp shapes can introduce a timed header. A clock alone has no inferred date.
+  function timePrefix(line){
+    return line.match(/^(?:\[((?:\d{4}[-/]\d{1,2}[-/]\d{1,2}[ T])?\d{1,2}:\d\d(?::\d\d)?|\d{4}-\d\d-\d\d)\][ \t]*|((?:\d{4}[-/]\d{1,2}[-/]\d{1,2}[ T])?\d{1,2}:\d\d(?::\d\d)?|\d{4}-\d\d-\d\d)[ \t]+)/);
   }
   function lookup(value,parts) {
     for(const key of parts) {
@@ -49,6 +55,7 @@ function createWorkshopParseRules() {
   }
   async function scanText(raw,rule,out,odName,manual=[]) {
     const suffix=rule.recordBoundary.suffix,kind=rule.recordBoundary.kind;
+    const timed=kind==='timed-prefix'||kind==='timed-name',bare=kind==='name-line'||kind==='timed-name';
     const names=new Map(rule.speakers.map(s=>[s.literal,s]));
     const repeated=new Map();
     if(odName){
@@ -87,21 +94,25 @@ function createWorkshopParseRules() {
         const stamp=line.match(/^(\d{4}-\d{2}-\d{2}) /);
         if(stamp){date=stamp[1];line=line.slice(stamp[0].length);offset+=stamp[0].length;}
       }
+      if(timed){
+        const stamp=timePrefix(line);
+        if(stamp){date=stamp[1]||stamp[2];line=line.slice(stamp[0].length);offset+=stamp[0].length;}
+      }
       const canSplit=mark || (!quoted&&!fenced&&(!odName||previousBlank));
-      const clean=line.trimEnd(),candidate=clean.endsWith(suffix)?clean.slice(0,-suffix.length):'';
+      const clean=line.trimEnd(),candidate=bare?clean:clean.endsWith(suffix)?clean.slice(0,-suffix.length):'';
       if(mark?.kind==='message'){
         found=rule.speakers.find(s=>s.speakerId===mark.speakerId);
         if(!found) throw Error('人工说话人无效');
         quoted='';fenced=false;
-      } else if(canSplit && (kind!=='timestamp-speaker'||date)) {
-        if(kind==='literal-prefix'){
+      } else if(canSplit && (!(timed||kind==='timestamp-speaker')||date)) {
+        if(kind.endsWith('-prefix')){
           found=rule.speakers.find(s=>line.startsWith(s.literal+suffix));
           if(found) inline=offset+found.literal.length+suffix.length;
         }else if(candidate && !/^[\s“"'「>\\]/.test(candidate)) found=header(candidate);
       }
       if(found) {
         finish(start);current={speaker:found,start,bodyStart:inline<0?end:inline,date};metaPrefix=false;
-      } else if(canSplit && !mark && (candidate || kind==='literal-prefix'&&/^[\p{L}\d _-]{1,80}[:：]/u.test(line)) &&
+      } else if(canSplit && !mark && (!bare&&candidate || timed&&date || kind==='literal-prefix'&&/^[\p{L}\d _-]{1,80}[:：]/u.test(line)) &&
         !/^[\s“"'「>\\]/.test(line)){
         finish(start);metaPrefix=false;out.span(start,end,'unmatched','未知说话人或日期');
       } else if(!current) out.span(start,end,metaPrefix||!line.trim()?'metadata':'unmatched',metaPrefix?'OD 前言':'未匹配行或空行');
@@ -121,5 +132,5 @@ function createWorkshopParseRules() {
     if(quoted||fenced)out.issue('未闭合引文或代码块', {end:raw.length});
     if(offsets.size!==marks.size)throw Error('人工边界必须位于行首');
   }
-  return {validate,lookup,scanText};
+  return {validate,lookup,scanText,timePrefix};
 }

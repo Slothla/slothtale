@@ -73,7 +73,7 @@ promptMessages=function(chat,options={}){
   tavernAssemblyV025.set(chat,assembly);
  }
  function append(id,text){
-  if(assembly)assembly.blocks.push({id,index:messages.length,role:'system',layer:'D',stability:'每轮变化',text});
+  if(assembly)assembly.blocks.push({id,index:messages.length,role:'system',layer:'D',stability:'dynamic',text});
   messages.push({role:'system',content:text});
  }
  const player=personaFor(chat).name,character=replyRole(chat).name;
@@ -98,7 +98,7 @@ function renderActionSuggestions(list,chat){
  if(!items.length)return;
  const group=wsEl(target,'div',null,'action-suggestions');
  target.querySelector(':scope>.content').after(group);
- group.setAttribute('role','group');group.setAttribute('aria-label','回复推荐');
+ group.setAttribute('role','group');group.setAttribute('aria-label',t('回复推荐'));
  for(const line of items){
   const button=wsEl(group,'button',line);button.type='button';
   button.onclick=()=>{

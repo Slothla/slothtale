@@ -7,7 +7,7 @@ function chatDisplayContextV024(chat){
 }
 function chatWindowHeaderV024(list,chat,w){
  renderContinuationTail(list,chat);
- if(chat.forkedFrom)wsEl(list,'p','→ 独立分支 · 来自 '+(chat.forkedFrom.title||'另一段对话')+' · 原线路保留','branch-note');
+ if(chat.forkedFrom)wsEl(list,'p',t('→ 独立分支 · 来自 {title} · 原线路保留',{title:chat.forkedFrom.title||t('另一段对话')}),'branch-note');
  const top=wsEl(list,'div',null,'transcript-more chat-window-more');w.top=top;
  w.button=wsEl(top,'button');w.button.type='button';
  w.button.onclick=()=>{
@@ -30,7 +30,7 @@ function renderChatWindowV024(list,chat){
   const start=w.start;resetTranscriptDisplay();list.replaceChildren();w=chatWindowV024={id:chat.id,list,start,nodes:new Map(),context,header,world};chatWindowHeaderV024(list,chat,w);
  }
  w.start=Math.min(w.start,Math.max(0,messages.length-chatWindowChunkV024));
- w.top.hidden=!w.start;w.button.textContent='加载更早的 '+Math.min(w.start,chatWindowChunkV024)+' 条';
+ w.top.hidden=!w.start;w.button.textContent=t('加载更早的 {n} 条',{n:Math.min(w.start,chatWindowChunkV024)});
  // World events carry inter-message semantics. Keep the existing renderer for this case.
  if(world){
   while(w.top.nextSibling)w.top.nextSibling.remove();w.nodes.clear();
@@ -53,7 +53,7 @@ function renderChatWindowV024(list,chat){
   }
   if(entry.node!==cursor)list.insertBefore(entry.node,cursor);
   const rewrite=entry.node.querySelector('[data-v024-latest-rewrite]');if(rewrite)rewrite.hidden=lastId!==m.id||!hasUser;
-  if(entry.loading!==!!loading){entry.loading=!!loading;for(const b of entry.node.querySelectorAll('.message-actions button,.bubble>.footer button')){if(b.textContent.includes('拍照'))b.disabled=!!photoJob||!!loading||photoUsed()>=photoPrefs().limit;else if(!/^(复制原文|重写 \/ 换模型)/.test(b.textContent.trim()))b.disabled=!!loading;}}
+  if(entry.loading!==!!loading){entry.loading=!!loading;for(const b of entry.node.querySelectorAll('.message-actions button,.bubble>.footer button')){if(b.messageActionV024==='photo')b.disabled=!!photoJob||!!loading||photoUsed()>=photoPrefs().limit;else if(!['copy','rewrite'].includes(b.messageActionV024))b.disabled=!!loading;}}
   cursor=entry.node.nextSibling;
  }
  // A stream row is transient and should survive unrelated state renders.
@@ -76,10 +76,10 @@ async function renderOnboardingV024(root,all){
  const tested=await db.getMeta('lastConnectionTest'),connected=!!keyFor()&&tested?.provider===profile().id&&tested?.model===profile().model;
  if(!root.isConnected||wsPath()!=='chats')return;
  const card=document.createElement('section');card.className='section onboarding-v024';root.prepend(card);
- wsEl(card,'h2','开始使用 SlothTale');
- const steps=[['连接模型',connected,()=>wsGo('settings'),'前往设置，填写 Key 并测试连接。'],['创建或导入角色',roles.length>0,()=>wsGo('create'),'故事角色：剧情、追踪器、骰子；长期陪伴：日常聊天、跨对话记忆。'],['开始第一段对话',false,wsNewChatPick,'选择角色，发送第一条消息。']];
+ wsEl(card,'h2',t('开始使用 SlothTale'));
+ const steps=[[t('连接模型'),connected,()=>wsGo('settings'),t('前往设置，填写 Key 并测试连接。')],[t('创建或导入角色'),roles.length>0,()=>wsGo('create'),t('故事角色：剧情、追踪器、骰子；长期陪伴：日常聊天、跨对话记忆。')],[t('开始第一段对话'),false,wsNewChatPick,t('选择角色，发送第一条消息。')]];
  for(const [label,done,action,help] of steps){const row=wsEl(card,'div',null,'onboarding-step-v024');wsEl(row,'span',done?'✓':'○','onboarding-mark');const info=wsEl(row,'div');wsButton(info,label,action);wsEl(info,'small',help,'help');}
- wsButton(card,'不再显示',async()=>{await db.setMeta('v024OnboardingDismissed',true);card.remove();},'quiet');
+ wsButton(card,t('不再显示'),async()=>{await db.setMeta('v024OnboardingDismissed',true);card.remove();},'quiet');
 }
 function settingsGroupsV024(){
  const group=$('specialModelSettings'),summary=group?.querySelector('summary');if(!summary)return;
@@ -88,46 +88,46 @@ function settingsGroupsV024(){
   const label=$(id)?.closest('label');if(label&&label.parentElement!==body)body.append(label);
  }
  const story=characters.some(c=>!c.roleArchived&&c.mode!=='companion'&&(!c.builtIn||c.cardEdited||state.chats?.some(ch=>ch.characterId===c.id)));
- summary.textContent='故事模式'+(!story?' · 目前没有故事角色':'');
+ summary.textContent=t('故事模式{note}',{note:!story?t(' · 目前没有故事角色'):''});
  if(!story&&group.dataset.v024Story!=='none')group.open=false;
  group.dataset.v024Story=story?'yes':'none';
  refreshModelFallbackLabelsV024();
 }
 function refreshModelFallbackLabelsV024(){
  const p=profile(),aux=$('auxModel'),tracker=$('trackerModel'),world=$('worldModel');
- if(aux)aux.placeholder=AUX_DEFAULT[p.id]?'自动使用 '+AUX_DEFAULT[p.id]:'跟随主模型';
- if(tracker)tracker.placeholder='跟随辅助模型';
- if(world){const prov=$('worldProvider')?.value||'follow';world.placeholder=prov==='follow'?'跟随追踪器模型':'跟随所选服务商主模型';}
- const web=$('webHelperPreset');if(web){let hint=$('webFallbackV024');if(!hint){hint=wsEl(web.closest('label'),'small','','help');hint.id='webFallbackV024';}hint.textContent='留空时自动使用 '+webHelperDefault+'（OpenRouter）。';}
+ if(aux)aux.placeholder=AUX_DEFAULT[p.id]?t('自动使用 {model}',{model:AUX_DEFAULT[p.id]}):t('跟随主模型');
+ if(tracker)tracker.placeholder=t('跟随辅助模型');
+ if(world){const prov=$('worldProvider')?.value||'follow';world.placeholder=prov==='follow'?t('跟随追踪器模型'):t('跟随所选服务商主模型');}
+ const web=$('webHelperPreset');if(web){let hint=$('webFallbackV024');if(!hint){hint=wsEl(web.closest('label'),'small','','help');hint.id='webFallbackV024';}hint.textContent=t('留空时自动使用 {model}（OpenRouter）。',{model:webHelperDefault});}
 }
 function splitMessageMenuV024(actions){
  if(actions.dataset.layered)return;actions.dataset.layered='true';
- const high=wsEl(actions,'details',null,'menu-more-v024');wsEl(high,'summary','更多 · 调试与高级');
+ const high=wsEl(actions,'details',null,'menu-more-v024');wsEl(high,'summary',t('更多 · 调试与高级'));
  const danger=[];
  for(const el of [...actions.children]){
   if(el===high)continue;
   if(el.classList.contains('danger'))danger.push(el);
-  else if(el.matches('.usage-details,.message-model-note,.message-turn-origin')||el.tagName==='P'&&!el.textContent.includes('重要')&&!/^(这条很重要|取消重要标记)/.test(el.previousElementSibling?.textContent||'')||el.tagName==='BUTTON'&&/^(查看隐藏字段|本轮调出的条目|改成我的发言)/.test(el.textContent))high.append(el);
+  else if(el.matches('.usage-details,.message-model-note,.message-turn-origin')||el.tagName==='P'&&!el.importantHelpV024&&el.previousElementSibling?.messageActionV024!=='important'||el.tagName==='BUTTON'&&['hidden','retrieved','convert'].includes(el.messageActionV024))high.append(el);
  }
  high.append(...danger);if(high.children.length===1)high.remove();
 }
 function splitChatMenuV024(options){
  if(options.dataset.layered)return;options.dataset.layered='true';
- const more=wsEl(options,'details',null,'menu-more-v024');wsEl(more,'summary','更多 · 调试与高级');
+ const more=wsEl(options,'details',null,'menu-more-v024');wsEl(more,'summary',t('更多 · 调试与高级'));
  for(const id of ['wsCompanionPreview','wsChatFork','cacheBreakdownOpen','exportOne','exportJsonl','backupOneWithoutImages','memoryPanel','personaOverride','chatPersonaFields','saveChatPersona','rpChaptersOpen']){
   const el=$(id);if(!el)continue;more.append(['backupOneWithoutImages','personaOverride'].includes(id)?el.closest('label'):el);
  }
  const archive=$('wsChatArchive');archive.classList.add('danger');options.append(archive);
 }
 function addMessageCommonV024(actions,tools,m){
- const button=wsButton(actions,'复制原文',async()=>{await navigator.clipboard.writeText(m.content);tools.open=false;showToast('已复制。');});
- messageActionIcon(button,'复制');
+ const button=wsButton(actions,t('复制原文'),async()=>{await navigator.clipboard.writeText(m.content);tools.open=false;showToast(t('已复制。'));});
+ messageActionIcon(button,'copy');
  if(!currentChat?.sourceTranscript&&m.role==='assistant'&&photoPrefs().enabled){
-  const photo=wsButton(actions,'拍照',()=>{tools.open=false;openPhotoDialog(m);});messageActionIcon(photo,'拍照');
+  const photo=wsButton(actions,t('拍照'),()=>{tools.open=false;openPhotoDialog(m);});messageActionIcon(photo,'photo');
   photo.disabled=!!photoJob||loading||photoUsed()>=photoPrefs().limit;
  }
  if(!currentChat?.sourceTranscript&&m.kind!=='greeting'&&m.role==='assistant'){
-  const rewrite=wsButton(actions,'重写 / 换模型',()=>{if(currentChat.messages.at(-1)?.id!==m.id)return;tools.open=false;$('reroll').click();});messageActionIcon(rewrite,'重写');rewrite.dataset.v024LatestRewrite='true';rewrite.hidden=currentChat.messages.at(-1)?.id!==m.id||!currentChat.messages.some(x=>x.role==='user');
+  const rewrite=wsButton(actions,t('重写 / 换模型'),()=>{if(currentChat.messages.at(-1)?.id!==m.id)return;tools.open=false;$('reroll').click();});messageActionIcon(rewrite,'rewrite');rewrite.dataset.v024LatestRewrite='true';rewrite.hidden=currentChat.messages.at(-1)?.id!==m.id||!currentChat.messages.some(x=>x.role==='user');
  }
 }
 

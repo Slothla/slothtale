@@ -30,10 +30,10 @@ function showSideSprite(view,asset){
  const avatar=/^data:image\/(?:png|jpeg|webp);base64,/i.test(role.avatar)?role.avatar:null;
  const url=asset?.url||avatar;
  if(!url){
-  side.textContent=(role.name||'角')[0];
+  side.textContent=(role.name||t('角'))[0];
   return;
  }
- const alt='角色立绘：'+(asset?.item.name||'头像');
+ const alt=t('角色立绘：{name}',{name:asset?.item.name||t('头像@@立绘')});
  const previous=side.lastElementChild;
  if(previous?.src===url){previous.alt=alt;return;}
  const image=new Image();
@@ -43,7 +43,7 @@ function showSideSprite(view,asset){
  image.onerror=()=>{
   if(!live())return;
   if(asset)showSideSprite(view,null);
-  else side.textContent=(role.name||'角')[0];
+  else side.textContent=(role.name||t('角'))[0];
  };
  image.onload=()=>{
   if(!live())return;
@@ -70,7 +70,7 @@ function renderSpriteColumn(view,asset){
   view.side.id='roleSprite';
   const collapse=closed=>{
    view.side.hidden=closed;
-   button.textContent=closed?'展开立绘':'收起立绘';
+   button.textContent=closed?t('展开立绘'):t('收起立绘');
    button.setAttribute('aria-expanded',String(!closed));
   };
   let closed=false;

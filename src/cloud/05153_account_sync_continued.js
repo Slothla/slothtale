@@ -14,10 +14,10 @@ function mzChatEntry(localId) {
 }
 function mzChatCloud(localId) { return !!mzChatEntry(localId); }
 function mzSyncStatus() {
-  if (!navigator.onLine) return '离线';
-  if (mzRunning) return '同步中';
-  if(mzCompanionBlocked.size)return '记忆档案未同步';
-  return mzMaybeDirty || mzLastError ? '未同步' : '已同步';
+  if (!navigator.onLine) return t('离线');
+  if (mzRunning) return t('同步中');
+  if(mzCompanionBlocked.size)return t('记忆档案未同步');
+  return mzMaybeDirty || mzLastError ? t('未同步') : t('已同步');
 }
 function mzReport() { window.dispatchEvent(new Event('mizuki-sync-status'));if(uiReady)renderCloudCapacity();mzRenderCompanionSyncStatus(); }
 function mzSchedule(delay = 2200) {
@@ -50,7 +50,7 @@ function mzBody(chat, remoteId, cardRef) {
   return prepareCloudChat(chat,remoteId,cardRef).body;
 }
 async function mzSetCloud(chat,options) {
-  if(isDraft(chat))return;
+  if(chat.group||isDraft(chat))return;
   await mzExclusive(async()=>{
     await mzLoadManifest();
     if (mzChatCloud(chat.id)) return;
@@ -75,7 +75,7 @@ async function mzWithdraw(chat) {
     const entry = mzChatEntry(chat.id);
     if (!entry) return;
     const copy = await db.getChat(chat.id);
-    if (!copy || !Array.isArray(copy.messages)) throw new Error('本机尚未保存完整对话，请同步后重试。');
+    if (!copy || !Array.isArray(copy.messages)) throw new Error(t('本机尚未保存完整对话，请同步后重试。'));
     const next = clone(mzManifest);
     const id = Object.keys(next.chats).find(id=>next.chats[id].localId === chat.id);
     next.chats[id].withdrawing = true;
@@ -90,7 +90,7 @@ function mzBusy() {
 function mzRetryLater() {
   mzMaybeDirty = true;
   mzSchedule(2500);
-  const error = new Error('本机编辑正在保存。');
+  const error = new Error(t('本机编辑正在保存。'));
   error.defer = true;
   throw error;
 }
@@ -126,7 +126,7 @@ async function mzApplyRemote(row) {
       branch = clone(local);
       delete branch.archivedAt;
       branch.id = uid();
-      branch.title = (branch.title || '未命名对话') + '（另一台设备的分支）';
+      branch.title = (branch.title || MizukiStore.untitledChat) + '（另一台设备的分支）';
       branch.updatedAt = iso();
       writes.push(branch);
       if (!old.withdrawing) {
@@ -162,14 +162,14 @@ async function mzApplyRemote(row) {
     }
     await refreshList();
     renderAll();
-    if (branch) showToast('另一台设备上有新内容，你在这台设备上的修改已另存为分支。');
+    if (branch) showToast(t('另一台设备上有新内容，你在这台设备上的修改已另存为分支。'));
   } finally { operationBusy = false; app.inert = priorInert; updateButtons(); }
 }
 async function mzPushOne(id) {
   const entry = mzManifest.chats[id];
   if (!entry) return;
   let chat = await db.getChat(entry.localId);
-  if (!chat) throw new Error('本机缺少对话副本，请从备份恢复。');
+  if (!chat) throw new Error(t('本机缺少对话副本，请从备份恢复。'));
   const removing = chat.archivedAt || entry.withdrawing;
   if(!removing)chat=await ensureAttachmentThumbs(chat,false);
   const {body,size,omitted}=prepareCloudChat(chat,id,entry.characterRef);
@@ -200,7 +200,7 @@ async function mzPushOne(id) {
     const meta = (await db.listChats({includeDeleted:true})).find(c=>c.id === chat.id);
     if (mzBusy()) mzRetryLater();
     const saved = await syncAdapterV030().put('chats',id,{baseRev:entry.rev,characterRef:entry.characterRef,
-      title:chat.title || '未命名对话',preview:meta?.preview || '',body});
+      title:chat.title || MizukiStore.untitledChat,preview:meta?.preview || '',body});
     const next = clone(mzManifest);
     next.chats[id] = {...entry,rev:saved.rev,digest,thumbsOmitted:omitted};
     await mzCommit(next);
@@ -249,7 +249,7 @@ function mzSync() {
   if (mzRunning) return mzRunning;
   mzRunning = mzExclusive(mzPass).catch(error=>{
     if (!error.defer) {
-      const message = error.message || (mzMe?.github?'云端暂时无法连接':'小站暂时无法连接');
+      const message = error.message || (mzMe?.github?t('云端暂时无法连接'):t('小站暂时无法连接'));
       if (mzLastError !== message && navigator.onLine) showToast(message,true);
       mzLastError = message;
     }

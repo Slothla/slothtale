@@ -20,7 +20,7 @@ const RoleDraftC6=(()=>{
   s.base=structuredClone(role);s.formBase=editBase(s.base);s.introPath=introPath(s.formBase);
  }
  function open(role){
-  if(!role?.id)throw Error('缺少角色 ID');
+  if(!role?.id)throw Error(t('缺少角色 ID'));
   if(!sessions.has(role.id)){
    const s={id:role.id,token:uid(),generation:0,inputEpoch:0,saveAttempt:0,acceptingFile:false,
    edits:new Map(),touched:new Map(),tasks:new Map(),authorization:new Set(),note:'',pending:new Map(),busy:null,last:null};
@@ -28,7 +28,7 @@ const RoleDraftC6=(()=>{
   }
   return sessions.get(role.id);
  }
- function check(s){if(sessions.get(s?.id)!==s)throw Error('草稿会话已切换');}
+ function check(s){if(sessions.get(s?.id)!==s)throw Error(t('草稿会话已切换'));}
  function syncReplyLength(s,saved){
   if(sessions.get(s.id)!==s)return;
   const path=['replyLengthPref'],cell=F.read(saved,path);
@@ -36,7 +36,7 @@ const RoleDraftC6=(()=>{
   F.write(s.formBase,path,cell);
  }
  function independent(s,latest){
-  check(s);if(s.busy||latest.id!==s.id)throw Error('草稿正在提交或角色不匹配');
+  check(s);if(s.busy||latest.id!==s.id)throw Error(t('草稿正在提交或角色不匹配'));
   const current=view(s),next=editBase(latest),overlap=[];
   if(s.tasks.size)overlap.push('files');
   if(dirty(s)&&s.base.mode!==latest.mode)overlap.push('mode');
@@ -52,14 +52,14 @@ const RoleDraftC6=(()=>{
   for(const path of s.touched.keys())if(!s.edits.has(path))s.touched.delete(path);
   resetBase(s,latest);s.generation++;return {overlap:[]};
  }
- function close(s){check(s);if(s.busy)throw Error('正在保存角色修改');sessions.delete(s.id);}
+ function close(s){check(s);if(s.busy)throw Error(t('正在保存角色修改'));sessions.delete(s.id);}
  function set(s,path,value){
-  check(s);if(!fields.has(path))throw Error('此字段不属于普通角色编辑');
+  check(s);if(!fields.has(path))throw Error(t('此字段不属于普通角色编辑'));
   const controlPath=path;
   const isIntro=path==='intro'||path==='od.fields.intro';
-  if(isIntro&&s.introReview)throw Error('请先核对两处简介的输入');
+  if(isIntro&&s.introReview)throw Error(t('请先核对两处简介的输入'));
   if(path==='intro')path=s.introPath;
-   if(path==='tracker.enabled'&&(s.base.mode==='companion'||typeof value!=='boolean'&&value!==undefined))throw Error('追踪器开关无效');
+   if(path==='tracker.enabled'&&(s.base.mode==='companion'||typeof value!=='boolean'&&value!==undefined))throw Error(t('追踪器开关无效'));
   const cell=value===undefined?{present:false}:{present:true,value:structuredClone(value)};
   const original=F.read(s.formBase,path.split('.')),previous=s.edits.get(path)||original;
   if(F.stable(previous)===F.stable(cell))return;
@@ -90,7 +90,7 @@ const RoleDraftC6=(()=>{
  }
  function trackerEnabled(s){return (s.edits.get('tracker.enabled')||F.read(s.base,['tracker','enabled'])).value!==false;}
  function stage(s,kind,candidate){
-  check(s);if(!['tracker','archive','lore','worldBookImports','manualArchive'].includes(kind))throw Error('未知暂存类型');
+  check(s);if(!['tracker','archive','lore','worldBookImports','manualArchive'].includes(kind))throw Error(t('未知暂存类型'));
   if(listPending(kind)){
    candidate??=s.base[kind]||[];
    if(!s.busy&&sameList(kind,candidate,s.base[kind]||[]))candidate=null;
@@ -112,7 +112,7 @@ const RoleDraftC6=(()=>{
  }
  function cancelFile(s,key){check(s);if(s.tasks.delete(key)){s.generation++;s.inputEpoch++;}}
  function rebase(s,role,generation){
-  check(s);if(role.id!==s.id)throw Error('草稿角色不匹配');
+  check(s);if(role.id!==s.id)throw Error(t('草稿角色不匹配'));
   const oldBase=s.formBase,oldPath=s.introPath;
   resetBase(s,role);
   const retained=new Map(),touched=new Map(),intros=[];
@@ -140,9 +140,9 @@ const RoleDraftC6=(()=>{
   s.edits=retained;s.touched=touched;
  }
  function resolveIntro(s,review,path){
-  check(s);if(!review||s.introReview!==review)throw Error('简介核对内容已改变');
+  check(s);if(!review||s.introReview!==review)throw Error(t('简介核对内容已改变'));
   const row=review.find(item=>item.path===path);
-  if(path!==null&&!row)throw Error('未知简介输入');
+  if(path!==null&&!row)throw Error(t('未知简介输入'));
   s.introReview=null;s.generation++;s.inputEpoch++;
   if(row)set(s,path,row.cell.value);
  }

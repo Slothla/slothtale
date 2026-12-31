@@ -144,33 +144,33 @@ async function worldRequest(messages,parentSignal,onUsage){
 }
 function worldUsage(event){
  if(!event?.model)return '';
- let cost=typeof event.cost==='number'?' · US$'+event.cost.toFixed(6):' · 费用未返回';
+ let cost=typeof event.cost==='number'?' · US$'+event.cost.toFixed(6):t(' · 费用未返回');
  const u=event.usage;
  if(event.cost==null&&Number.isFinite(u?.prompt_tokens)&&Number.isFinite(u?.completion_tokens)){
   const hit=u.prompt_cache_hit_tokens??0,miss=u.prompt_tokens-hit,out=u.completion_tokens;
   const price=(input,cache,output)=>(miss*input+hit*cache+out*output)/1e6;
-  if(event.provider==='deepseek'&&event.configuredModel==='deepseek-flash')cost=' · 估算 US$'+price(.15,.003,.6).toFixed(6)+'–'+price(.3,.006,1.2).toFixed(6);
-  if(event.provider==='openrouter'&&event.configuredModel==='xiaomi/mimo-v2.6-pro')cost=' · Xiaomi 路由参考 US$'+price(.435,.0036,.87).toFixed(6)+'（实际路由价格可能不同）';
+  if(event.provider==='deepseek'&&event.configuredModel==='deepseek-flash')cost=t(' · 估算 US$')+price(.15,.003,.6).toFixed(6)+'–'+price(.3,.006,1.2).toFixed(6);
+  if(event.provider==='openrouter'&&event.configuredModel==='xiaomi/mimo-v2.6-pro')cost=t(' · Xiaomi 路由参考 US$')+price(.435,.0036,.87).toFixed(6)+t('（实际路由价格可能不同）');
  }
- return '世界 · '+event.model+' · '+Usage.format(event.usage)+cost;
+ return t('世界 · ')+event.model+' · '+Usage.format(event.usage)+cost;
 }
 function worldCard(container,chat,user){
  const table=worldTable(),event=user.world;
  if(!table||!event?.text)return;
  const card=wsEl(container,'details',null,'world-event');
- wsEl(card,'summary','🌍 世界事件（'+event.tierName+'） · '+event.text);
- wsEl(card,'p','骰子 '+event.roll+' / '+(event.rollTotal-1)+' · 抽中档位 '+event.drawnTier+' · 候选 '+event.candidates+' · 事件 '+event.eventId);
- if(event.eventRoll!==undefined)wsEl(card,'p','事件骰子 '+event.eventRoll+' / '+(event.eventTotal-1));
- wsEl(card,'p',Object.entries(event.stateDelta||{}).map(([k,v])=>k+' → '+v).join(' · ')||'世界状态无变化');
+ wsEl(card,'summary',t('🌍 世界事件（{tier}） · {text}',{tier:event.tierName,text:event.text}));
+ wsEl(card,'p',t('骰子 {roll} / {max} · 抽中档位 {tier} · 候选 {choices} · 事件 {id}',{roll:event.roll,max:event.rollTotal-1,tier:event.drawnTier,choices:event.candidates,id:event.eventId}));
+ if(event.eventRoll!==undefined)wsEl(card,'p',t('事件骰子 {roll} / {max}',{roll:event.eventRoll,max:event.eventTotal-1}));
+ wsEl(card,'p',Object.entries(event.stateDelta||{}).map(([k,v])=>k+' → '+v).join(' · ')||t('世界状态无变化'));
  wsEl(card,'p',worldUsage(event),'help');
- wsButton(card,'编辑事件',async()=>{
+ wsButton(card,t('编辑事件'),async()=>{
   if(!idle())return;
-  const text=(await sitePrompt('编辑这一轮的世界事件',event.text,'编辑世界事件',{multiline:true}))?.trim();if(!text)return;
-  await db.snapshotChat(chat,'编辑世界事件前');event.text=World.limit(text,400);await persistChat(chat);renderAll();
+  const text=(await sitePrompt(t('编辑这一轮的世界事件'),event.text,t('编辑世界事件'),{multiline:true}))?.trim();if(!text)return;
+  await db.snapshotChat(chat,SnapshotReason.editEvent);event.text=World.limit(text,400);await persistChat(chat);renderAll();
  });
- wsButton(card,'删除事件',async()=>{
-  if(!idle()||!(await siteConfirm('删除该事件及其世界状态变化？')))return;
-  await db.snapshotChat(chat,'删除世界事件前');
+ wsButton(card,t('删除事件'),async()=>{
+  if(!idle()||!(await siteConfirm(t('删除该事件及其世界状态变化？'),undefined,undefined,{danger:true})))return;
+  await db.snapshotChat(chat,SnapshotReason.deleteEvent);
   user.world={...event,tier:'none',tierName:'无事',text:'',stateDelta:{},hint:'',deleted:true};diceInvalidate(chat);await persistChat(chat);renderAll();await diceRecalculate(chat,currentCharacter);
  },'danger');
 }

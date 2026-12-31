@@ -39,7 +39,7 @@ function host({readback=false}={}){
     };
     const audit=WorkshopAudit.create({...host,templates:WorkshopSCBTemplates,readback});
     const creation=WorkshopCreation.create({...host,templates:WorkshopSCBTemplates,audit,id:services.id});
-    return {...host,table,templates:WorkshopSCBTemplates,audit,creation,exp,codec};`)(services);
+    return {...host,table,templates:WorkshopSCBTemplates,audit,creation,exp,codec,workshopQuote,workshopChatMessages,workshopIntentional};`)(services);
   return {...h,sent,script,count:task=>sent.filter(s=>s.task===task).length};
 }
 const T={compile:'workshop.compile',opening:'workshop.opening',audit:'workshop.audit',repair:'workshop.repair',recheck:'workshop.recheck',probe:'workshop.probe'};
@@ -57,7 +57,7 @@ async function draft(h,{compile='compileLight',opening='opening',need=false,opti
   return {p,fx};
 }
 const VOICE='不说“我相信你”，说“行，这回算你的”。';
-const severe=(path,evidence,ruleId='player-authorship')=>({ruleId,severity:'severe',path,evidence,minimalRepair:'合成的最小修复建议'});
+const severe=(path,evidence,ruleId='player-authorship')=>({ruleId,severity:'severe',path,evidence,why:'合成：这段原文与检查项不符',minimalRepair:'合成的最小修复建议'});
 
 test('static audit: structure, empty sections, hidden blocks, state ownership, references, author-side leaks, decisions',async()=>{
   const h=host(),{p}=await draft(h,{compile:'compileStandard',need:true}),v=head(p),m=v.model;
@@ -113,13 +113,13 @@ test('static audit: structure, empty sections, hidden blocks, state ownership, r
 test('semantic audit sends only the checks of installed modules and keeps only issues that point at real text',async()=>{
   const h=host(),{p}=await draft(h);
   h.script[T.audit]=[input=>({issues:[
-    {ruleId:'no-padding',severity:'minor',path:'workshop.character.voice',evidence:VOICE,minimalRepair:'合成：可并入行为段'},
-    {ruleId:'no-padding',severity:'minor',path:'workshop.character.voice',evidence:VOICE,minimalRepair:'合成：重复的一条'},
-    {ruleId:'behavior-generation',severity:'severe',path:'workshop.character.core',evidence:'卡里并不存在的句子',minimalRepair:'合成'},
-    {ruleId:'could-be-richer',severity:'severe',path:'workshop.character.core',evidence:'合成 Lina',minimalRepair:'可以再丰富一些'},
-    {ruleId:'state-evidence',severity:'severe',path:'workshop.runtime.rules',evidence:'玩家写下的话和举动为准',minimalRepair:'合成：未安装模块的检查项'},
-    {ruleId:'recovery',severity:'severe',path:'workshop.runtime.nowhere',evidence:'合成',minimalRepair:'合成'},
-    {ruleId:'knowledge-boundary',severity:'minor',path:'workshop.runtime.rules',evidence:'缺少对日志以外消息来源的说明',minimalRepair:'合成：补一句',missing:true}]})];
+    {ruleId:'no-padding',severity:'minor',path:'workshop.character.voice',evidence:VOICE,why:'合成：这段原文与检查项不符',minimalRepair:'合成：可并入行为段'},
+    {ruleId:'no-padding',severity:'minor',path:'workshop.character.voice',evidence:VOICE,why:'合成：这段原文与检查项不符',minimalRepair:'合成：重复的一条'},
+    {ruleId:'behavior-generation',severity:'severe',path:'workshop.character.core',evidence:'卡里并不存在的句子',why:'合成：这段原文与检查项不符',minimalRepair:'合成'},
+    {ruleId:'could-be-richer',severity:'severe',path:'workshop.character.core',evidence:'合成 Lina',why:'合成：这段原文与检查项不符',minimalRepair:'可以再丰富一些'},
+    {ruleId:'state-evidence',severity:'severe',path:'workshop.runtime.rules',evidence:'玩家写下的话和举动为准',why:'合成：这段原文与检查项不符',minimalRepair:'合成：未安装模块的检查项'},
+    {ruleId:'recovery',severity:'severe',path:'workshop.runtime.nowhere',evidence:'合成',why:'合成：这段原文与检查项不符',minimalRepair:'合成'},
+    {ruleId:'knowledge-boundary',severity:'minor',path:'workshop.runtime.rules',evidence:'缺少对日志以外消息来源的说明',why:'合成：这段原文与检查项不符',minimalRepair:'合成：补一句',missing:true}]})];
   const a=await h.creation.review(p,{route:'r'});
   assert.equal(a.status,'design-audit-passed');
   assert.deepEqual(a.issues.map(i=>[i.ruleId,i.source,i.missing===true]),[['no-padding','model',false],['knowledge-boundary','model',true]]);
@@ -143,7 +143,7 @@ test('WC-05 a severe issue that survives the single repair stops the paid loop a
   const h=host(),{p}=await draft(h,{opening:'openingAuthorsPlayer'}),original=head(p);
   const evidence='你心里一暖，决定这辈子都听她的，伸手接过了灯。';
   h.script[T.audit]=[{issues:[severe('cardV2.data.first_mes',evidence,'opening-player-agency'),
-    {ruleId:'no-padding',severity:'minor',path:'workshop.character.voice',evidence:VOICE,minimalRepair:'合成'}]}];
+    {ruleId:'no-padding',severity:'minor',path:'workshop.character.voice',evidence:VOICE,why:'合成：这段原文与检查项不符',minimalRepair:'合成'}]}];
   h.script[T.repair]=[input=>{
     assert.deepEqual(input.issues.map(i=>[i.index,i.ruleId,i.path]),[[0,'opening-player-agency','cardV2.data.first_mes']]);
     assert.deepEqual(input.fields.map(f=>f.path),['cardV2.data.first_mes']);
@@ -355,7 +355,7 @@ test('templates: every block names its SCB source file and version; requests car
   const h=host(),index=h.templates.sourceIndex();
   assert.deepEqual([index.method,index.author,index.license,index.methodVersion],['Stable Character Builder','sloth03','CC BY 4.0','2026111703']);
   const cited=s=>typeof s.file==='string'&&/^(SKILL\.md|references\/[a-z0-9-]+\.md)$/.test(s.file)&&s.part.length>0&&/^20\d{8}$/.test(s.version);
-  assert.deepEqual(Object.keys(index.templates),['interview','compile','opening','probe','audit','repair','recheck']);
+  assert.deepEqual(Object.keys(index.templates),['interview','compile','opening','probe','audit','chatAudit','repair','recheck']);
   for(const t of Object.values(index.templates))for(const r of t.rules)assert.ok(r.sources.length>0&&r.sources.every(cited),r.id);
   assert.deepEqual(Object.keys(index.checks),[...h.templates.checkIds]);
   for(const [id,list] of Object.entries(index.checks))assert.ok(list.length>0&&list.every(cited),id);
@@ -380,9 +380,9 @@ test('templates: every block names its SCB source file and version; requests car
   for(const bad of [{...ok,character:{core:''}},{...ok,tier:'huge'},{...ok,modules:[{id:'m',kind:'affection-meter',solves:'a',readsWrites:'b',breaksIfRemoved:'c'}]},
     {...ok,character:{core:'合成',biography:'合成'}},{...ok,state:{fields:[]}},{...ok,dialogue:['合成']}])assert.equal(compile(bad),false);
   const audit=table['workshop.audit'].validateOutput;
-  assert.equal(audit({issues:[{ruleId:'recovery',severity:'severe',path:'p',evidence:'e',minimalRepair:'r'}]}),true);
-  assert.equal(audit({issues:[{ruleId:'recovery',severity:'severe',path:'p',evidence:'',minimalRepair:'r'}]}),false);
-  assert.equal(audit({issues:[{ruleId:'recovery',severity:'nice-to-have',path:'p',evidence:'e',minimalRepair:'r'}]}),false);
+  assert.equal(audit({issues:[{ruleId:'recovery',severity:'severe',path:'p',evidence:'e',why:'合成：这段原文与检查项不符',minimalRepair:'r'}]}),true);
+  assert.equal(audit({issues:[{ruleId:'recovery',severity:'severe',path:'p',evidence:'',why:'合成：这段原文与检查项不符',minimalRepair:'r'}]}),false);
+  assert.equal(audit({issues:[{ruleId:'recovery',severity:'nice-to-have',path:'p',evidence:'e',why:'合成：这段原文与检查项不符',minimalRepair:'r'}]}),false);
   // 探针输出没有放对白的位置。
   const probe=table['workshop.probe'].validateOutput,trace={state:'a',knowledge:'b',interpretation:'c',choice:'d',expression:'e',consequence:'f'};
   assert.equal(probe({probes:[{id:'x',trace,finding:'f',rule:''}]}),true);
@@ -390,4 +390,101 @@ test('templates: every block names its SCB source file and version; requests car
   // 非默认的专项模块不在检查项和模块类别里。
   assert.ok(!Object.keys(h.templates.moduleKinds).some(k=>/adult|intim/i.test(k)));
   assert.ok(!h.templates.checkIds.some(k=>/adult|intim/i.test(k)));
+});
+
+test('W9c • workshop instructions and JSON wrappers, including closing braces in strings',async()=>{
+  const h=host();
+  for(const [id,expected] of Object.entries({
+    audit:'99007c0f6f759b220fc6da217079cbc55103e7d3cec04d16e4de0234a35ef5c2',
+    chatAudit:'005c2ae48a3e5a17628aa05235f87cc52646bd8992121631631989a1c00ddb15',
+    repair:'9b889f9bbe4287d1de4d9d8717bc480ce36f4e86de1738778df5d8fab4b164a4',
+    recheck:'7f1a0743c626e30e052b913d9c49b7b85efd3d799da42940665f5f989cde5c67'
+  }))assert.equal(createHash('sha256').update(h.templates.taskInstruction(id)).digest('hex'),expected,id);
+  const value={intro:'合成 Lina }',greeting:'灯塔',alternates:[],assumptions:[]},json=JSON.stringify(value);
+  for(const text of ['\x60\x60\x60json\n'+json+'\n\x60\x60\x60','结果如下：'+json,json+'\n以上。','说明\n\x60\x60\x60\n'+json+'\n\x60\x60\x60\n结束']){
+    h.script[T.opening]=[{raw:{text}}];
+    const result=await h.gateway.run({route:'main',task:T.opening,input:{fields:[{path:'intro',text:'合成 Lina'}]}});
+    assert.deepEqual(result.value,value);
+  }
+});
+
+test('W9c • reject bad rows independently, preserve unknown-key row, diagnose all bad and cap local raw in UTF-8',async()=>{
+  const h=host(),task=T.audit,path='cardV2.data.description',text='合成 Lina 在灯塔守夜。';
+  const input={fields:[{path,text}],checks:h.templates.selectChecks()};
+  const first=severe(path,'合成 Lina'),second={...severe(path,'灯塔'),extra:'ignore'};
+  const {minimalRepair,...missing}=first;
+  const bad=[missing,{...first,evidence:''},{...first,path:'unknown'},{...first,why:''},{...first,why:'灯'.repeat(81)}];
+  let detail;
+  const request=()=>h.gateway.run({task,route:'main',input,onFailure:d=>{detail=d;}});
+  h.script[task]=[{issues:[first,...bad,second]},{issues:bad},{raw:{text:'坏'.repeat(23000)}},
+    {raw:{text:'{"issues":{}}'}},{raw:{text:'截断',finishReason:'length'}},{raw:{text:'',refusal:true}}];
+  const result=await request();
+  assert.equal(result.status,'done');assert.equal(result.discarded.length,5);
+  assert.deepEqual(result.value.issues,[first,severe(path,'灯塔')]);
+  assert.equal((await request()).status,'invalid-output');
+  assert.deepEqual([detail.index,detail.field],[0,'minimalRepair']);assert.deepEqual(JSON.parse(detail.raw),{issues:bad});
+  const failure=await request();
+  assert.equal(failure.status,'invalid-json');assert.ok(detail.truncated);
+  assert.equal(Buffer.byteLength(detail.raw),65535);assert.ok(!detail.raw.includes('�'));
+  assert.ok(!JSON.stringify(failure).includes('坏'));
+  assert.equal((await request()).status,'invalid-output');assert.equal(detail.field,'issues');
+  assert.equal((await request()).status,'incomplete');assert.equal(detail.raw,'截断');
+  assert.equal((await request()).status,'refused');
+});
+
+test('W9c • quotation matching returns the source, preserving punctuation, width and order',()=>{
+  const {workshopQuote}=host(),source='合成 Lina 说：「ＡＢ」  风\n起了，船过桥……灯还亮着。';
+  const find=quote=>{const span=workshopQuote(source,quote);return span&&source.slice(...span);};
+  assert.equal(find('“AB” 风 起了'),'「ＡＢ」  风\n起了');
+  assert.equal(find('，船过桥...灯还亮着!'),'船过桥……灯还亮着');
+  assert.equal(find('Lina……灯还亮着'),'Lina 说：「ＡＢ」  风\n起了，船过桥……灯还亮着');
+  assert.equal(find('灯还亮着……船过桥'),null);
+  assert.equal(find('Lina……船过海'),null);
+  assert.equal(find('……'), '……');
+});
+
+test('W9c • world, depth and tracker are read-only, intentional fragments go to the model and filter by field',async()=>{
+  const h=host(),path='cardV2.data.character_book.entries[0].content';
+  const model=h.model.fromRole({cardV2:{data:{name:'合成 Lina',description:'',personality:'',scenario:'',
+    character_book:{entries:[{content:'合成 Lina 守灯',constant:true},{content:'有雾鸣笛',keys:['雾']},{content:'停用内容',enabled:false}]},
+    extensions:{depth_prompt:{prompt:'第一人称'},regex_scripts:[{scriptName:'正则内容'}],tavern_helper:{scripts:['脚本内容']}}}},
+    tracker:{definition:{fields:[{key:'lamp',type:'text'}]}}});
+  const p=h.project.create(model);h.creation.start(p,{entry:'review'});
+  const intentional=[{path,evidence:'合成 Lina'}];
+  h.script[T.audit]=[{issues:[severe(path,'合成 Ｌｉｎａ')]}];
+  const result=await h.audit.run(p,p.activeRevision,{route:'main',intentional});
+  const {input}=h.sent[0];
+  assert.deepEqual(input.intentional,intentional);
+  assert.equal(h.sent.length,1);assert.equal(result.issues.length,1);
+  assert.deepEqual(result.issues.filter(i=>!h.workshopIntentional(i,intentional)),[]);
+  assert.ok(!h.workshopIntentional({...intentional[0],path:'intro'},intentional));
+  const readOnly=input.fields.filter(f=>f.readOnly);
+  assert.deepEqual(readOnly.map(r=>r.text),['合成 Lina 守灯','有雾鸣笛','第一人称','{"fields":[{"key":"lamp","type":"text"}]}']);
+  assert.equal(readOnly[0].trigger,'常驻');assert.deepEqual(readOnly[1].keywords,['雾']);
+  assert.equal(h.audit.book(model).disabled,1);
+  assert.doesNotMatch(JSON.stringify(input),/停用内容|正则内容|脚本内容/);
+  const patched=h.audit.patch(model,[{issue:0,path,op:'append',text:'不写入'}],result.issues,[],[]);
+  assert.equal(patched.refused[0].reason,'read-only');
+});
+
+test('W9c • dialogue sends only projected messages, group verdicts require the target and verified quotes',async()=>{
+  const h=host(),task='workshop.chatAudit',name='合成 Lina',roleId='a';
+  const chat={group:{roster:[{roleId,name},{roleId:'b',name:'合成 Lina 乙'}]},messages:[
+    {role:'user',content:'未送达',undelivered:true},{role:'user',content:'已删除',deleted:true},{role:'user',content:'灯呢？'},
+    {role:'assistant',content:'合成其他回复',speakerId:'b'},
+    {role:'assistant',content:'灯在「Ａ」处。<!-- 光 -->',speakerId:'a',reasoning:'合成思考'}]};
+  const messages=h.workshopChatMessages(chat,roleId,name);
+  assert.deepEqual(messages.map(m=>[m.messageIndex,m.speaker,m.target]),[[3,'玩家',false],[4,'合成 Lina 乙',false],[5,name,true]]);
+  const p=h.project.create(h.model.fromRole({cardV2:{data:{name,description:'守灯'}}}));h.creation.start(p,{entry:'review'});
+  const issue={messageIndex:5,quote:'灯在“A”处',why:'合成原因',cause:'model',ruleId:'repetition'};
+  h.script[task]=[{issues:[issue,{...issue,cause:'card',path:'cardV2.data.description',evidence:'守灯',minimalRepair:'合成修改',ruleId:'rule-missed'},
+    {...issue,quote:'不存在'},{...issue,messageIndex:4,quote:'合成其他回复'},{...issue,messageIndex:3,quote:'灯呢？'}]}];
+  const result=await h.audit.run(p,p.activeRevision,{route:'main',messages,autoRepair:false});
+  const {input}=h.sent[0];
+  assert.deepEqual(input.messages,messages);assert.equal(input.checks.length,8);
+  assert.match(JSON.stringify(input),/<!-- 光 -->/);assert.doesNotMatch(JSON.stringify(input),/合成思考|已删除|未送达/);
+  assert.deepEqual(result.issues.map(i=>i.cause),['model','card']);
+  assert.equal(messages[2].text.slice(...result.issues[0].span),'灯在「Ａ」处');
+  assert.deepEqual(result.discarded.map(d=>d.reason),['evidence-not-found','invalid-item','invalid-item']);
+  assert.ok(!JSON.stringify(p).includes('灯在'));
 });

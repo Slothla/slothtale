@@ -268,21 +268,21 @@ function companionReference(chat) {
   + memorySourceLabels[en?'en':'zh'].intro+'\n'+lines.join('\n');
 }
 async function chooseRoleMode() {
- const {value}=await askChoice('选择角色模式','这是故事 / 角色扮演，还是长期陪伴？故事有独立剧情时间。长期陪伴使用现实时间，新对话继续同一段关系。',[
-  ['yes','故事 / 角色扮演'],['companion','长期陪伴'],['cancel','取消']
+ const {value}=await askChoice(t('选择角色模式'),t('这是故事 / 角色扮演，还是长期陪伴？故事有独立剧情时间。长期陪伴使用现实时间，新对话继续同一段关系。'),[
+  ['yes',t('故事 / 角色扮演')],['companion',t('长期陪伴')],['cancel',t('取消')]
  ]);
  return value==='yes'?'rp':value==='companion'?value:null;
 }
 function renderRoleMode(body,c) {
  const panel=wsEl(body,'section',null,'section companion-mode');
  const enabled=c.mode==='companion';
- wsEl(panel,'h3','当前模式：'+(enabled?'长期陪伴':'故事 / 角色扮演'));
- wsEl(panel,'p',enabled?'真实时间、记忆跨对话共用，不使用骰子、NPC 和时间推进。':'故事时间，每段对话是一条独立的故事线，可以使用骰子、NPC 和进度钟。','help');
+ wsEl(panel,'h3',t('当前模式：{mode}',{mode:enabled?t('长期陪伴'):t('故事 / 角色扮演')}));
+ wsEl(panel,'p',enabled?t('真实时间、记忆跨对话共用，不使用骰子、NPC 和时间推进。'):t('故事时间，每段对话是一条独立的故事线，可以使用骰子、NPC 和进度钟。'),'help');
  wsCopyAcrossButton(panel,c);
- const mode=enabled?'rp':'companion',label=enabled?'RP':'陪伴';
- wsButton(panel,'把这个角色整体改为 '+label+'（它的所有对话一起改）',async()=>{
-  const {value}=await askChoice('确认整体改为 '+label+'？','所有已有对话都会一起切换。想保留原来的模式和对话，可以复制一份。',[
-   ['yes','确认改为 '+label],['copy','改为复制一份'],['cancel','取消']
+ const mode=enabled?'rp':'companion',label=enabled?'RP':t('陪伴');
+ wsButton(panel,t("把这个角色整体改为 {label}（它的所有对话一起改）",{label}),async()=>{
+  const {value}=await askChoice(t("确认整体改为 {label}？",{label}),t('所有已有对话都会一起切换。想保留原来的模式和对话，可以复制一份。'),[
+   ['yes',t('确认改为 {label}',{label})],['copy',t('改为复制一份')],['cancel',t('取消')]
   ]);
   if(value==='copy')return wsCopyAcross(c);
   if(value!=='yes')return;
@@ -294,21 +294,21 @@ function renderRoleMode(body,c) {
  renderCompanionCity(panel,c);
  renderCompanionOwnLife(panel,c).catch(showError);
  renderCompanionPromptFuture(panel,c);
- const recordMet=tavernCheckV025(panel,'记录认识日期',Boolean(c.companionSettings?.met));
+ const recordMet=tavernCheckV025(panel,t('记录认识日期'),Boolean(c.companionSettings?.met));
  recordMet.setAttribute('role','switch');
- const metLabel=wsEl(panel,'label','认识日期（可选）','field'),met=wsEl(metLabel,'input');
+ const metLabel=wsEl(panel,'label',t('认识日期（可选）'),'field'),met=wsEl(metLabel,'input');
  met.type='date';met.id='companionMetDate';met.value=c.companionSettings?.met||'';
- met.setAttribute('aria-label','认识日期');
+ met.setAttribute('aria-label',t('认识日期'));
  recordMet.setAttribute('aria-controls',met.id);
  metLabel.hidden=!recordMet.checked;
- wsEl(metLabel,'small','填了以后，每天会告诉“Ta”今天是你们认识的第几天，周年那天也会提醒。导入聊天记录时会自动填成第一条消息的日期。','help');
- const tailLabel=wsEl(panel,'label','接着聊时带过去的轮数','field');const tail=wsEl(tailLabel,'input');tail.type='number';tail.min=1;tail.max=60;tail.value=companionRounds(c);
- wsEl(tailLabel,'small','点“从这里接着聊”时，把那段对话最后这么多轮原文带进新对话。直接点“新对话”时不带原文，只带记忆和最近几段对话的结尾。默认 12。','help');
- const annLabel=wsEl(panel,'label','纪念日（可选）','field');const anniversaries=wsEl(annLabel,'textarea');
- wsEl(annLabel,'small','没有可以留空。每行一个，例如“06-26 第一次约会”或“2026-06-26 第一次约会”。当天会提醒“Ta”。','help');
+ wsEl(metLabel,'small',t('填了以后，每天会告诉“Ta”今天是你们认识的第几天，周年那天也会提醒。导入聊天记录时会自动填成第一条消息的日期。'),'help');
+ const tailLabel=wsEl(panel,'label',t('接着聊时带过去的轮数'),'field');const tail=wsEl(tailLabel,'input');tail.type='number';tail.min=1;tail.max=60;tail.value=companionRounds(c);
+ wsEl(tailLabel,'small',t('点“从这里接着聊”时，把那段对话最后这么多轮原文带进新对话。直接点“新对话”时不带原文，只带记忆和最近几段对话的结尾。默认 12。'),'help');
+ const annLabel=wsEl(panel,'label',t('纪念日（可选）'),'field');const anniversaries=wsEl(annLabel,'textarea');
+ wsEl(annLabel,'small',t('没有可以留空。每行一个，例如“06-26 第一次约会”或“2026-06-26 第一次约会”。当天会提醒“Ta”。'),'help');
  anniversaries.value=(c.companionSettings?.anniversaries||[]).map(r=>r.date+' '+r.name).join('\n');
  const saveMet=autosaveCompanionField(metLabel,met,c,'met',()=>{
-  if(!met.checkValidity()||(met.value&&companionDate(met.value+'T12:00:00Z','UTC')!==met.value))throw appError('请输入有效的认识日期。');
+  if(!met.checkValidity()||(met.value&&companionDate(met.value+'T12:00:00Z','UTC')!==met.value))throw appError(t('请输入有效的认识日期。'));
   return met.value;
  });
  recordMet.onchange=async()=>{
@@ -319,14 +319,14 @@ function renderRoleMode(body,c) {
   recordMet.disabled=false;
  };
  autosaveCompanionField(tailLabel,tail,c,'tailRounds',()=>{
-  if(!tail.value.trim()||!tail.checkValidity())throw appError('接续轮数请填 1–60。');
+  if(!tail.value.trim()||!tail.checkValidity())throw appError(t('接续轮数请填 1–60。'));
   return Number(tail.value);
  });
  autosaveCompanionField(annLabel,anniversaries,c,'anniversaries',()=>companionAnniversaryValues(anniversaries.value));
 }
 async function saveCompanionSettings(c,patch) {
  await roleWriteV027(c.id,role=>{const {companionSettings,...fields}=patch;Object.assign(role,fields);if(companionSettings)role.companionSettings={...role.companionSettings,...companionSettings};});await reloadCharacters();await wsRender();
- showToast('已保存。新对话将采用新设置。');
+ showToast(t('已保存。新对话将采用新设置。'));
 }
 
 function emptyCompanionArchive() {
@@ -1629,14 +1629,14 @@ async function dayDraftState(c){
   (p.partialInputs||[]).every(ref=>dayDraftProofMatches(ref,byId.get(ref.id)));
  return {date,day,rows,verified,fresh:incremental?rows.slice(index+1):rows,incremental,ledger:ledger||{attempts:[]}};
 }
-function dayDraftBlock(s,t,manual){
- if(s.day&&!s.day.pendingSummary)return '今天已定稿';
- if(Math.max(s.ledger.attempts.length,s.day?.provisional?.count||0)>=t.maxPerDay)return '已达今日上限';
- if(!s.fresh.length)return '还没有新消息';
+function dayDraftBlock(s,tuning,manual){
+ if(s.day&&!s.day.pendingSummary)return t('今天已定稿');
+ if(Math.max(s.ledger.attempts.length,s.day?.provisional?.count||0)>=tuning.maxPerDay)return t('已达今日上限');
+ if(!s.fresh.length)return t('还没有新消息');
  if(manual)return '';
- if(s.fresh.length<t.minNewMessages)return '还差 '+(t.minNewMessages-s.fresh.length)+' 条新消息';
- const gap=Date.parse(s.day?.provisional?.at)+t.minGapMinutes*60000-Date.now();
- return gap>0?'两次暂记还需间隔 '+Math.ceil(gap/60000)+' 分钟':'';
+ if(s.fresh.length<tuning.minNewMessages)return t('还差 {n} 条新消息',{n:companionDisplayCount(tuning.minNewMessages-s.fresh.length)});
+ const gap=Date.parse(s.day?.provisional?.at)+tuning.minGapMinutes*60000-Date.now();
+ return gap>0?t('两次暂记还需间隔 {n} 分钟',{n:companionDisplayCount(Math.ceil(gap/60000))}):'';
 }
 function dayDraftInput(s){
  const messages=[],refs=[],partialInputs=s.incremental?[...(s.day.provisional.partialInputs||[])]:[];
@@ -1756,12 +1756,12 @@ function scheduleCompanionDayDraft(reason,chat=currentChat,c=currentCharacter){
 }
 async function renderDayDraftDebug(host,c){
  const panel=wsEl(host,'details',null,'section');
- panel.id='dayDraftDebug';wsEl(panel,'summary','当天暂记设置与记录');
+ panel.id='dayDraftDebug';wsEl(panel,'summary',t('当天暂记设置与记录'));
  const status=wsEl(panel,'p',null,'help'),text=wsEl(panel,'pre');
  const pending=wsEl(panel,'section');
- const run=wsEl(panel,'button','立即暂记'),stop=wsEl(panel,'button','停止暂记');
+ const run=wsEl(panel,'button',t('立即暂记')),stop=wsEl(panel,'button',t('停止暂记'));
  stop.onclick=()=>dayDraftJobs.get(c.id)?.abort();
- const fields={},labels={idleMinutes:'空闲分钟',minNewMessages:'至少新增消息数',minGapMinutes:'最短间隔分钟',maxPerDay:'每日请求上限'};
+ const fields={},labels={idleMinutes:t('空闲分钟'),minNewMessages:t('至少新增消息数'),minGapMinutes:t('最短间隔分钟'),maxPerDay:t('每日请求上限')};
  const limits={idleMinutes:[5,240],minNewMessages:[1,50],minGapMinutes:[5,720],maxPerDay:[1,48]};
  for(const [key,label] of Object.entries(labels)){
   const input=wsEl(wsEl(panel,'label',label,'field'),'input');fields[key]=input;
@@ -1771,25 +1771,28 @@ async function renderDayDraftDebug(host,c){
  const refresh=async()=>{
   const request=++revision;
   const role=await db.getCharacter(c.id);if(!role)return;
-  const s=await dayDraftState(role),t=referenceSettings(role).dayDraftTuning;
+  const s=await dayDraftState(role),tuning=referenceSettings(role).dayDraftTuning;
   if(request!==revision)return;
-  const idle=Math.max(0,Math.ceil((Date.parse(s.rows.at(-1)?.createdAt)+t.idleMinutes*60000-Date.now())/60000))||0;
+  const idle=Math.max(0,Math.ceil((Date.parse(s.rows.at(-1)?.createdAt)+tuning.idleMinutes*60000-Date.now())/60000))||0;
   const busy=loading||operationBusy||dayDraftJobs.has(c.id)||companionArchiveJobs.has(c.id);
   const last=s.day?.provisional;
-  status.textContent='上次暂记：'+(last?new Date(last.at).toLocaleTimeString():'暂无')+'；今天已暂记 '+(last?.count||0)+' 次，已用 '+s.ledger.attempts.length+' 次请求；新增 '+s.fresh.length+' 条。'+
-   (busy?'正在处理，请稍候':dayDraftBlock(s,t,false)||(idle?'再空闲 '+idle+' 分钟':'离开对话或转入后台时可暂记'));
-  text.textContent=last?s.day.summary:'暂无暂记';
+  status.textContent=t('上次暂记：{last}；今天已暂记 {count} 次，已用 {requests} 次请求；新增 {fresh} 条。{next}',{
+   last:last?(slothLanguage==='en'?fmtTime(last.at,true):new Date(last.at).toLocaleTimeString()):t('暂无'),
+    count:companionDisplayCount(last?.count||0),requests:companionDisplayCount(s.ledger.attempts.length),fresh:companionDisplayCount(s.fresh.length),
+    next:busy?t('正在处理，请稍候'):dayDraftBlock(s,tuning,false)||(idle?t('再空闲 {n} 分钟',{n:companionDisplayCount(idle)}):t('离开对话或转入后台时可暂记'))
+   });
+  text.textContent=last?s.day.summary:t('暂无暂记');
   pending.replaceChildren();
   const todos=s.fresh.filter(companionDayTodo).slice(-12);
   pending.hidden=!todos.length;
   if(todos.length){
-   wsEl(pending,'h4','今天待整理的安排');
+   wsEl(pending,'h4',t('今天待整理的安排'));
    const list=wsEl(pending,'ul');
    for(const todo of todos)wsEl(list,'li',companionPreviewText(todo.content,200));
   }
-  run.disabled=!!dayDraftBlock(s,t,true)||busy||!keyFor();stop.disabled=!dayDraftJobs.has(c.id);
+  run.disabled=!!dayDraftBlock(s,tuning,true)||busy||!keyFor();stop.disabled=!dayDraftJobs.has(c.id);
   receipt.replaceChildren();
-  if(s.ledger.attempts.length)renderReplyUsage(receipt,{id:'draft-'+c.id,usageRequests:s.ledger.attempts},'当天暂记用量');
+  if(s.ledger.attempts.length)renderReplyUsage(receipt,{id:'draft-'+c.id,usageRequests:s.ledger.attempts},t('当天暂记用量'));
  };
  run.onclick=async()=>{run.disabled=true;stop.disabled=false;await writeCompanionDayDraft(c,true);await refresh();
   if(panel.isConnected&&wsPage.endsWith('/memory')){await wsRender();const next=$('dayDraftDebug');if(next)next.open=true;}
@@ -1804,7 +1807,7 @@ async function renderDayDraftDebug(host,c){
   if(currentChat?.characterId===c.id)scheduleCompanionDayDraft('idle');
   setTimeout(()=>refreshDayDraftPanel(c.id),0);
  };
- wsButton(panel,'保存暂记设置',()=>save(false));wsButton(panel,'恢复默认',()=>save(true));
+ wsButton(panel,t('保存暂记设置'),()=>save(false));wsButton(panel,t('恢复默认'),()=>save(true));
  panel.dataset.character=c.id;panel.refreshDayDraft=()=>refresh().catch(()=>{});
  panel.addEventListener('toggle',()=>{if(panel.open)panel.refreshDayDraft();});
 }
@@ -1928,16 +1931,31 @@ function scheduleCompanionArchives() {
   for(const c of await db.listCharacters())if(c.mode==='companion'&&!c.roleArchived)await companionArchiveWork(c);
  },350);
 }
+// Keep stored status strings and civil dates intact. Only format them for display.
+function companionDisplayCount(n){return slothLanguage==='en'?fmtCount(n):String(n);}
+function companionDisplayDate(value){
+ return slothLanguage==='en'&&/^\d{4}-\d\d-\d\d$/.test(value)?fmtDate(value+'T12:00:00'):value;
+}
+function companionArchiveStatus(status){
+ if(status?.error)return t('整理失败：{error}',{error:status.error});
+ if(!status?.text)return t('等有新的日期后会自动整理。');
+ if(status.text==='整理完成')return t('整理完成');
+ if(status.text==='导入整理完成')return t('导入整理完成');
+ const day=status.text.match(/^正在整理 (\d{4}-\d\d-\d\d)（(\d+)\/(\d+)）$/);
+ if(day)return t('正在整理 {date}（{current}/{total}）',{date:companionDisplayDate(day[1]),current:day[2],total:day[3]});
+ const month=status.text.match(/^正在整理月度记忆 (\d{4}-\d\d)$/);
+ return month?t('正在整理月度记忆 {month}',{month:month[1]}):status.text;
+}
 async function refreshArchiveStatus(id,rerender=false) {
  const el=$('companionArchiveStatus');
  if(el?.dataset.character!==id)return;
  const {status}=await getCompanionArchive(id);
- el.textContent=status?.error?'整理失败：'+status.error:status?.text||'等有新的日期后会自动整理。';
+ el.textContent=companionArchiveStatus(status);
  if(rerender&&el.isConnected&&document.activeElement?.tagName!=='TEXTAREA'&&document.activeElement?.tagName!=='SELECT'&&!loading&&wsPage.endsWith('/memory'))await wsRender({archiveRefresh:true});
 }
 async function openCompanionSource(ref) {
  const chat=await db.getChat(ref.chatId);
- if(!chat||chat.archivedAt||!chat.messages.some(m=>m.id===ref.id))throw appError('这条原文已删除或位于回收站。');
+ if(!chat||chat.archivedAt||!chat.messages.some(m=>m.id===ref.id))throw appError(t('这条原文已删除或位于回收站。'));
  const path='chat/'+encodeURIComponent(ref.chatId);
  if(chat.sourceTranscript){
   transcriptWindows.set(chat.id,Math.max(0,chat.messages.findIndex(row=>row.id===ref.id)-8));
@@ -1960,16 +1978,16 @@ async function renderCompanionArchive(parent,c) {
  const draftEnabled=referenceSettings(c).dayDraft;
  if(draftEnabled)await renderDayDraftDebug(host,c);
  const status=wsEl(host,'p','','help');status.id='companionArchiveStatus';status.dataset.character=c.id;
- status.textContent=archive.status?.error?'整理失败：'+archive.status.error:archive.status?.text||'等有新的日期后会自动整理。';
+ status.textContent=companionArchiveStatus(archive.status);
  const actions=wsEl(host,'div',null,'actions');
- for(const [label,today] of [[draftEnabled?'暂记今天并整理过去日期':'现在整理今天',true],['整理过去日期 / 重试',false]]) {
+ for(const [label,today] of [[draftEnabled?t('暂记今天并整理过去日期'):t('现在整理今天'),true],[t('整理过去日期 / 重试'),false]]) {
   const button=wsEl(actions,'button',label);
   button.onclick=()=>{
    if(!idle())return;
    if(draft){
     try{
      RoleEditorsC6.assertView(draft,host);
-     if(draft.id!==c.id)throw Error('草稿角色不匹配，请重新打开');
+     if(draft.id!==c.id)throw Error(t('草稿角色不匹配，请重新打开'));
      RoleEditorsC6.assertIndependent(draft,['day','relationship','userProfile']);
     }
     catch(error){showError(error);return;}
@@ -1980,67 +1998,70 @@ async function renderCompanionArchive(parent,c) {
   };
  }
  const group=(label,level)=>{const section=wsEl(host,'section',null,'section'),heading=wsEl(section,'h3',label);if(level)heading.title=level;return section;};
- const legend=wsEl(host,'details');wsEl(legend,'summary','高级 · 记忆代号');
- wsEl(legend,'p','关系说明和关于你（L0）、月度记忆（L2）、专题（L3）、时间档案（L4）。这些代号表示不同用途，不需要按顺序填写。','help');
+ const legend=wsEl(host,'details');wsEl(legend,'summary',t('高级 · 记忆代号'));
+ wsEl(legend,'p',t('关系说明和关于你（L0）、月度记忆（L2）、专题（L3）、时间档案（L4）。这些代号表示不同用途，不需要按顺序填写。'),'help');
  const refresh=async fn=>{checkReplyRole(c.id);if(draft){RoleEditorsC6.assertView(draft,host);RoleEditorsC6.assertIndependent(draft,['relationship','userProfile','day']);}await changeCompanionArchive(c.id,fn);await wsRender();};
  for(const [key,label,max] of companionNoteFields){
   const section=group(label,'L0'),note=archive[key];
-  if(note?.at)wsEl(section,'p','最近更新于 '+(companionDate(note.at)||fmtWhen(note.at)),'help');
-  if(note?.stale)wsEl(section,'p','来源已有改动，待重新整理。','help');
+  if(note?.at)wsEl(section,'p',t('最近更新于 {date}',{date:companionDisplayDate(companionDate(note.at))||fmtWhen(note.at)}),'help');
+  if(note?.stale)wsEl(section,'p',t('来源已有改动，待重新整理。'),'help');
   const area=wsEl(section,'textarea');area.maxLength=max;area.rows=5;area.value=note?.text||'';
   area.setAttribute('aria-label',label);
   const save=(text,sources=[])=>draft?
    RoleEditorsC6.stageManual(draft,host,raw,{type:key,text,label,sources}):
    refresh(a=>updateCompanionNote(a,key,{text,sources}));
-  wsButton(section,(draft?'暂存':'保存')+label,()=>save(area.value));
+  wsButton(section,draft?t('暂存{label}',{label}):t('保存{label}',{label}),()=>save(area.value));
   const previous=note?.history?.at(-1);
-  if(previous)wsButton(section,'退回上一版'+label,()=>save(previous.text,previous.sources));
+  if(previous)wsButton(section,t("退回上一版{label}",{label}),()=>save(previous.text,previous.sources));
   for(const version of [...(note?.history||[])].reverse()){
    const row=wsEl(section,'details');
-   wsEl(row,'summary','历史版本 · '+(companionDate(version.at)||fmtWhen(version.at))+(version.conflict?' · 更新时有冲突':''));
+   wsEl(row,'summary',t('历史版本 · {date}{conflict}',{date:companionDisplayDate(companionDate(version.at))||fmtWhen(version.at),conflict:version.conflict?t(' · 更新时有冲突'):''}));
    wsEl(row,'pre',version.text);
   }
  }
- const monthly=group('月度记忆','L2');
+ const monthly=group(t('月度记忆'),'L2');
  const months=Object.values(archive.months).sort((a,b)=>b.month.localeCompare(a.month));
- if(!months.length)wsEl(monthly,'p','还没有月度记忆。','help');
+ if(!months.length)wsEl(monthly,'p',t('还没有月度记忆。'),'help');
  for(const month of months) {
-  const detail=wsEl(monthly,'details');wsEl(detail,'summary',month.month+(month.stale?' · 待更新':''));
-  wsEl(detail,'pre',month.summary);wsEl(detail,'small',month.sources.join('、'),'help');
+  const detail=wsEl(monthly,'details');wsEl(detail,'summary',month.stale?t('{name} · 待更新',{name:month.month}):month.month);
+  wsEl(detail,'pre',month.summary);wsEl(detail,'small',tList(month.sources),'help');
  }
- const topics=group('专题','L3'), topicRows=Object.values(archive.topics);
- if(!topicRows.length)wsEl(topics,'p','还没有专题。','help');
+ const topics=group(t('专题'),'L3'), topicRows=Object.values(archive.topics);
+ if(!topicRows.length)wsEl(topics,'p',t('还没有专题。'),'help');
  for(const topic of topicRows) {
   const detail=wsEl(topics,'details'),heading=wsEl(detail,'summary',null,'companion-record-heading');
-  wsEl(heading,'span',topic.name+(topic.stale?' · 待更新':''),'companion-record-title');
+  wsEl(heading,'span',topic.stale?t('{name} · 待更新',{name:topic.name}):topic.name,'companion-record-title');
   companionPinControl(heading,c,archive,'topic:'+topic.name);
-  for(const p of topic.points)wsButton(detail,p.date+' · '+p.text,()=>{
+  for(const p of topic.points)wsButton(detail,companionDisplayDate(p.date)+' · '+p.text,()=>{
    const day=$('companion-date-'+p.date);if(day){filter.value='';filter.onchange();day.open=true;day.scrollIntoView({block:'center'});}
   });
  }
- const timeline=group('时间档案','L4'), filter=wsEl(wsEl(timeline,'label','按专题筛选','field'),'select');
- filter.add(new Option('全部专题',''));
+ const timeline=group(t('时间档案'),'L4'), filter=wsEl(wsEl(timeline,'label',t('按专题筛选'),'field'),'select');
+ filter.add(new Option(t('全部专题'),''));
  for(const topic of topicRows)filter.add(new Option(topic.name,topic.name));
  const cards=[];
  const dates=Object.values(archive.days).sort((a,b)=>b.date.localeCompare(a.date));
- if(!dates.length)wsEl(timeline,'p','还没有时间档案。','help');
+ if(!dates.length)wsEl(timeline,'p',t('还没有时间档案。'),'help');
  for(const record of dates) {
   const detail=wsEl(timeline,'details');detail.id='companion-date-'+record.date;cards.push([detail,record]);
   const heading=wsEl(detail,'summary',null,'companion-record-heading');
-  const title=wsEl(heading,'span',record.provisional?record.date+(record.date===dayDraftDate()?' · 今天 · 暂记，明天会重新整理':' · 暂记，等待正式整理'):record.date+' · '+record.tags.join('、'),'companion-record-title');
+  const dateLabel=companionDisplayDate(record.date);
+  const title=wsEl(heading,'span',record.provisional?
+   (record.date===dayDraftDate()?t('{date} · 今天 · 暂记，明天会重新整理',{date:dateLabel}):t('{date} · 暂记，等待正式整理',{date:dateLabel})):
+   dateLabel+' · '+tList(record.tags),'companion-record-title');
   renderCompanionEmotionScore(title,record);companionPinControl(heading,c,archive,'day:'+record.date);
   detail.addEventListener('toggle',()=>{
    if(!detail.open||detail.children.length>1)return;
    if(record.provisional){wsEl(detail,'pre',record.summary);return;}
-   const editor=wsEl(detail,'textarea');editor.value=record.summary;editor.maxLength=600;editor.rows=5;editor.setAttribute('aria-label','当天摘要');
-   wsButton(detail,draft?'暂存人工修订':'保存人工修订',async()=>{if(draft)return RoleEditorsC6.stageManual(draft,host,raw,{type:'day',id:record.date,text:editor.value,label:'日摘要 · '+record.date});if(!editor.value.trim())throw appError('请填写当天的摘要。');await editCompanionDay(c.id,record.date,editor.value);await wsRender();});
+   const editor=wsEl(detail,'textarea');editor.value=record.summary;editor.maxLength=600;editor.rows=5;editor.setAttribute('aria-label',t('当天摘要'));
+   wsButton(detail,draft?t('暂存人工修订'):t('保存人工修订'),async()=>{if(draft)return RoleEditorsC6.stageManual(draft,host,raw,{type:'day',id:record.date,text:editor.value,label:t('日摘要 · {date}',{date:dateLabel})});if(!editor.value.trim())throw appError(t('请填写当天的摘要。'));await editCompanionDay(c.id,record.date,editor.value);await wsRender();});
    for(const quote of record.quotes) {
-    wsEl(detail,'blockquote',Content.stripHidden(quote.text).trim()||quote.text);wsButton(detail,'跳到这句原文',()=>openCompanionSource(quote));
+    wsEl(detail,'blockquote',Content.stripHidden(quote.text).trim()||quote.text);wsButton(detail,t('跳到这句原文'),()=>openCompanionSource(quote));
    }
-   if(record.refs.length)wsButton(detail,'打开当天原文',()=>openCompanionSource(record.refs[0]));
+   if(record.refs.length)wsButton(detail,t('打开当天原文'),()=>openCompanionSource(record.refs[0]));
    for(const previous of [...record.history].reverse()) {
     const old=wsEl(detail,'details');
-    const change=previous.change==='important-quote-added'?'标记重要原话':previous.change==='important-quote-removed'?'取消重要标记':'修订前';
+    const change=previous.change==='important-quote-added'?t('标记重要原话'):previous.change==='important-quote-removed'?t('取消重要标记'):t('修订前');
     wsEl(old,'summary',change+' · '+(previous.editedAt||previous.at));
     wsEl(old,'pre',previous.quotes?.length&&previous.change?previous.quotes[0].text:previous.summary);
    }
@@ -2068,7 +2089,9 @@ function applyCompanionTrackerTime(definition,values) {
 
 /* v0.16 · ChatGPT export parser, session selection and checkpointed import. */
 const EXPORT_MAX = 300*1024*1024;
+ const exportNotice=typeof t==='function'?t:(key,vars)=>key.replace(/\{(\w+)\}/g,(_,name)=>vars[name]);
 const GPT_TEXT = new Set(['text','multimodal_text','image_asset_pointer','file','file_asset_pointer']);
+const importedChatTitle='未命名对话'; // 三种聊天导出解析器共用的缺省标题。
 const GPT_THINK = new Set(['thoughts','reasoning','reasoning_recap','chain_of_thought','summary']);
 const GPT_TOOL = new Set(['code','execution_output','tool_call','tool_result','tether_browsing_display','tether_quote','tether_tool']);
 const GPT_CONVERSATIONS = /^conversations(?:[-_][a-z0-9._-]+)?\.json$/i;
@@ -2158,7 +2181,7 @@ function parseChatGPTConversation(conversation) {
   }else messages.push({sourceId:safe(m.id)||id,role,content:text,createdAt:unixTime(m.create_time),model});
   rememberGPTImageRefsV022(messages.at(-1),imageRefs);
  }
- return exportSessionStats({source:'gpt',id:safe(conversation.id||conversation.conversation_id)||uid(),title:safe(conversation.title)||'未命名对话',
+ return exportSessionStats({source:'gpt',id:safe(conversation.id||conversation.conversation_id)||uid(),title:safe(conversation.title)||importedChatTitle,
   createdAt,updatedAt,otherVersions,models:[...models],messages,report,files:[],
   starred:conversation.is_starred===true,archived:conversation.is_archived===true,project:safe(conversation.conversation_template_id)});
 }
@@ -2179,10 +2202,10 @@ function parseChatGPTConversations(raw) {
 }
 function pickExportJson(text,name) {
  try{return JSON.parse(text.replace(/^\uFEFF/,''));}
- catch{throw appError('JSON 文件无法读取：'+name);}
+ catch{throw appError(exportNotice("JSON 文件无法读取：{name}",{name}));}
 }
 async function scanExportFiles(files) {
- if(files.reduce((n,f)=>n+(/\.zip$/i.test(f.name)?0:f.size),0)>EXPORT_MAX)throw appError('所选文件总计超过 300 MB，请只选其中几个分片。');
+ if(files.reduce((n,f)=>n+(/\.zip$/i.test(f.name)?0:f.size),0)>EXPORT_MAX)throw appError(exportNotice('所选文件总计超过 300 MB，请只选其中几个分片。'));
  const result={sessions:[],references:[],unread:[]};
  let remaining=EXPORT_MAX;
  const add=(raw,name,zip=null)=>{
@@ -2193,7 +2216,7 @@ async function scanExportFiles(files) {
    result.sessions.push(...sessions,...claude);
   }else if(Array.isArray(raw?.chat_messages))result.sessions.push(parseClaudeConversation(raw));
   else if(Array.isArray(raw?.messages))result.sessions.push(exportSessionStats(dsSessionSummary(raw,null)));
-  else throw appError('这份文件没有可识别的对话：'+name+'。请选择正确的聊天导出文件，例如 Claude 导出的 .zip 或 conversations.json。');
+  else throw appError(exportNotice("这份文件没有可识别的对话：{name}。请选择正确的聊天导出文件，例如 Claude 导出的 .zip 或 conversations.json。",{name}));
  };
  const reference=(name,text)=>{if(text?.trim())result.references.push({id:uid(),name,text});};
  for(const file of files) {
@@ -2204,13 +2227,13 @@ async function scanExportFiles(files) {
    const chatFiles=names.filter(name=>GPT_CONVERSATIONS.test(name.split('/').at(-1)));
    if(!chatFiles.length && isDeepSeekExport(zip.names)) {
     const bytes=names.filter(name=>/^chat_sessions\/[^/]+\.json$/.test(name)).reduce((n,name)=>n+zip.size(name),0);
-    if(bytes>remaining)throw appError('对话正文超过 300 MB，请只选部分分片。');
+    if(bytes>remaining)throw appError(exportNotice('对话正文超过 300 MB，请只选部分分片。'));
     remaining-=bytes;
     const found=await readChatExport(file);
     result.sessions.push(...found.map(exportSessionStats));
     continue;
    }
-   if(!chatFiles.length)throw appError('ZIP 里找不到 ChatGPT 或 Claude 的 conversations.json，也没有 DeepSeek 对话。请选择完整导出包，或单独选择 conversations.json。');
+   if(!chatFiles.length)throw appError(exportNotice('ZIP 里找不到 ChatGPT 或 Claude 的 conversations.json，也没有 DeepSeek 对话。请选择完整导出包，或单独选择 conversations.json。'));
    for(const name of names) {
     const base=name.split('/').at(-1);
     const isChat=GPT_CONVERSATIONS.test(base),isRef=GPT_REFERENCE.test(base);
@@ -2225,7 +2248,7 @@ async function scanExportFiles(files) {
    if(file.size>3*1024*1024){result.unread.push(file.name+'（超出参考文件大小上限）');continue;}
    reference(file.name,await file.text());
   }else if(lower.endsWith('.json')) {
-   if(file.size>remaining)throw appError('对话正文超过 300 MB，请只选部分分片。');
+   if(file.size>remaining)throw appError(exportNotice('对话正文超过 300 MB，请只选部分分片。'));
    remaining-=file.size;
    if(/(?:^|\/)group_chats\.json$/i.test(file.name)){result.unread.push(file.name);continue;}
    add(pickExportJson(await file.text(),file.name),file.name);
@@ -2240,7 +2263,7 @@ async function scanExportFiles(files) {
   if(!last||String(session.updatedAt)>=String(last.updatedAt))unique.set(key,session);
  }
  result.sessions=[...unique.values()];
- if(!result.sessions.some(s=>s.messages.length))throw appError('这份导出没有可导入的对话正文。请检查是否选对文件，例如 Claude 导出的 .zip 或 conversations.json。');
+ if(!result.sessions.some(s=>s.messages.length))throw appError(exportNotice('这份导出没有可导入的对话正文。请检查是否选对文件，例如 Claude 导出的 .zip 或 conversations.json。'));
  return result;
 }
 function timelineTime(value) {
@@ -2290,21 +2313,40 @@ function exportReport(sessions,timeline,unread=[]) {
 }
 function showExportReport(host,report) {
  const section=wsEl(host,'section',null,'section');
- wsEl(section,'h3','导入报告');
- wsEl(section,'p',`原文 ${report.messages} 条 · ${report.branches} 段有分支 · 另有 ${report.versions} 个版本未导入`);
- const field=(title,values)=>wsEl(section,'p',title+'：'+(Object.entries(values).map(([k,v])=>k+' '+v).join('、')||'无'));
- field('已跳过',report.skipped);field('未知类型',report.unknown);field('附件占位',report.assets);
+ wsEl(section,'h3',t('导入报告'));
+ wsEl(section,'p',t('原文 {messages} 条 · {branches} 段有分支 · 另有 {versions} 个版本未导入',{messages:companionDisplayCount(report.messages),branches:companionDisplayCount(report.branches),versions:companionDisplayCount(report.versions)}));
+ const labels=new Map([
+  ['缺少当前分支',t('缺少当前分支')],
+  ['分支循环',t('分支循环')],
+  ['系统消息',t('系统消息')],
+  ['思考过程',t('思考过程')],
+  ['工具消息',t('工具消息')],
+  ['隐藏消息',t('隐藏消息')],
+  ['其他角色',t('其他角色')],
+  ['未知消息类型',t('未知消息类型')],
+  ['图片',t('图片')],
+  ['文件',t('文件')],
+  ['空消息',t('空消息')],
+  ['未知内容片段',t('未知内容片段')],
+  ['无文件名附件',t('无文件名附件')],
+  ['后台风险标记',t('后台风险标记')],
+  ['被拦截的回复',t('被拦截的回复')],
+  ['无正文消息',t('无正文消息')],
+  ['DeepSeek 思考字符',t('DeepSeek 思考字符')]
+ ]);
+ const field=(title,values,known=true)=>wsEl(section,'p',t('{title}：{items}',{title,items:tList(Object.entries(values).map(([k,v])=>(known&&labels.get(k)||k)+' '+(companionDisplayCount(v))))||t('无')}));
+ field(t('已跳过'),report.skipped);field(t('未知类型'),report.unknown,false);field(t('附件占位'),report.assets);
  renderGPTImageReportV022(section,report.images);
- if(report.inferred)wsEl(section,'p',`${report.inferred} 条消息缺时间戳，已借用邻近消息或对话日期。`);
- if(report.undated)wsEl(section,'p',`其中 ${report.undated} 条没有任何来源日期，使用整理时的本地日期。`);
+ if(report.inferred)wsEl(section,'p',t('{n} 条消息缺时间戳，已借用邻近消息或对话日期。',{n:companionDisplayCount(report.inferred)}));
+ if(report.undated)wsEl(section,'p',t('其中 {n} 条没有任何来源日期，使用整理时的本地日期。',{n:companionDisplayCount(report.undated)}));
  if(report.unread.length) {
-  const detail=wsEl(section,'details');wsEl(detail,'summary','未读取的文件（'+report.unread.length+'）');
+  const detail=wsEl(section,'details');wsEl(detail,'summary',t('未读取的文件（{n}）',{n:companionDisplayCount(report.unread.length)}));
   for(const name of report.unread)wsEl(detail,'p',name);
  }
 }
 async function loadExportSelection(files) {
  if(!files.length)return;
- $('icError').hidden=true;$('icProgress').textContent='正在读取文件…';
+ $('icError').hidden=true;$('icProgress').textContent=t('正在读取文件…');
  try{
   const result=await scanExportFiles(files);
   importState.sessions=result.sessions;exportSelection.restoreImages=false;
@@ -2321,22 +2363,22 @@ async function loadExportSelection(files) {
 function showExportSessions() {
  const controls=$('icSessionControls'), list=$('icSessionList');
  controls.replaceChildren();list.replaceChildren();
- const companionHint='勾选的对话都会整理进这个角色的共同记忆，工作、讨论类的也一样，Ta 会记得你们一起做过的事。不想让 Ta 记得的，就别勾。';
- const modes=wsEl(wsEl(controls,'label','导入为','field import-purpose'),'select');
- modes.setAttribute('aria-label','导入为');
- modes.add(new Option('角色扮演（单选对话）','rp'));
- modes.add(new Option('人机陪伴（多选对话）','companion'));
- modes.add(new Option('AI助手（多选对话）','plain'));
+ const companionHint=t('勾选的对话都会整理进这个角色的共同记忆，工作、讨论类的也一样，Ta 会记得你们一起做过的事。不想让 Ta 记得的，就别勾。');
+ const modes=wsEl(wsEl(controls,'label',t('导入为'),'field import-purpose'),'select');
+ modes.setAttribute('aria-label',t('导入为'));
+ modes.add(new Option(t('角色扮演（单选对话）'),'rp'));
+ modes.add(new Option(t('人机陪伴（多选对话）'),'companion'));
+ modes.add(new Option(t('AI助手（多选对话）'),'plain'));
  modes.value=exportSelection.mode;
  modes.setAttribute('aria-describedby','icSessionsHint');
  const plainTarget=plainImportTarget(controls);
- const filter=wsEl(wsEl(controls,'label','按标题搜索','field'),'input');filter.type='search';
- const sorting=wsEl(wsEl(controls,'label','排序','field'),'select');
- sorting.setAttribute('aria-label','排序');
- sorting.add(new Option('字数最多','chars'));sorting.add(new Option('日期最新','date'));
+ const filter=wsEl(wsEl(controls,'label',t('按标题搜索'),'field'),'input');filter.type='search';
+ const sorting=wsEl(wsEl(controls,'label',t('排序'),'field'),'select');
+ sorting.setAttribute('aria-label',t('排序'));
+ sorting.add(new Option(t('字数最多'),'chars'));sorting.add(new Option(t('日期最新'),'date'));
  const sessions=importState.sessions,projects=exportProjectLabels(sessions);
  const matchesModel=modelImportFilters(controls,sessions,()=>render());
- const use=wsEl(controls,'button','选好对话，继续','primary');
+ const use=wsEl(controls,'button',t('选好对话，继续'),'primary');
  const displayCount=wsEl(controls,'p','','help import-filter-count');
  const selectionEstimate=wsEl(controls,'p','','help import-estimate');
  const selections=()=>sessions.filter(s=>matchesModel(s)&&exportSelection.checked.has(s));
@@ -2361,24 +2403,26 @@ function showExportSessions() {
   list.replaceChildren();list.classList.add('companion-session-list');
   const plain=exportSelection.mode==='plain';
   plainTarget.parentElement.hidden=!plain;
-  $('icSessionsHint').textContent=plain?'每段记录会成为可直接续聊的对话。导入时不调用模型。':
-   exportSelection.mode==='rp'?'请选择一段对话，导入后可以在角色扮演中接着聊。':companionHint;
+  $('icSessionsHint').textContent=plain?t('每段记录会成为可直接续聊的对话。导入时不调用模型。'):
+   exportSelection.mode==='rp'?t('请选择一段对话，导入后可以在角色扮演中接着聊。'):companionHint;
   selectionEstimate.hidden=plain;
   const multiple=exportSelection.mode==='companion'||plain;
   const visible=sessions.filter(s=>s.title.toLowerCase().includes(filter.value.toLowerCase())&&matchesModel(s))
    .sort((a,b)=>sorting.value==='chars'?b.chars-a.chars:safe(b.lastAt).localeCompare(safe(a.lastAt)));
-  displayCount.textContent='当前显示 '+visible.length+' 段对话';
+  displayCount.textContent=t('当前显示 {n} 段对话',{n:companionDisplayCount(visible.length)});
   for(const session of visible) {
    const row=wsEl(list,'label',null,'ic-item');row.style.justifyContent='flex-start';
    const input=wsEl(row,'input');input.type=multiple?'checkbox':'radio';input.name='exportSessions';input.style.width='auto';input.style.flex='0 0 auto';input.style.marginTop='3px';input.checked=exportSelection.checked.has(session);input.disabled=!session.messages.length;
    const body=wsEl(row,'span',session.title);body.style.flex='1';body.style.display='flex';body.style.flexDirection='column';
-   const tags=[session.starred?'⭐':'',session.archived?'已归档':'',projects.get(session.project)].filter(Boolean);
+   const tags=[session.starred?'⭐':'',session.archived?t('已归档'):'',projects.get(session.project)].filter(Boolean);
    if(tags.length)wsEl(body,'small',tags.join(' · '));
    const range=[companionDate(session.firstAt),companionDate(session.lastAt)].filter(Boolean);
-   wsEl(body,'small',`${session.messages.length} 条 · ${session.chars} 字`+(range.length?' · '+[...new Set(range)].join(' 至 '):''));
+   const dates=[...new Set(range)].map(companionDisplayDate);
+   wsEl(body,'small',t('{messages} 条 · {chars} 字',{messages:companionDisplayCount(session.messages.length),chars:companionDisplayCount(session.chars)})+
+    (dates.length?' · '+(dates.length===1?dates[0]:t('{first} 至 {last}',{first:dates[0],last:dates[1]})):''));
    if(session.models?.length)wsEl(body,'small',session.models.join('、'));
-   if(session.otherVersions)wsEl(body,'small','另有 '+session.otherVersions+' 个版本未导入');
-   if(!session.messages.length)wsEl(body,'small','没有可导入正文');
+   if(session.otherVersions)wsEl(body,'small',t('另有 {n} 个版本未导入',{n:companionDisplayCount(session.otherVersions)}));
+   if(!session.messages.length)wsEl(body,'small',t('没有可导入正文'));
    input.onchange=()=>{
     if(!multiple)exportSelection.checked.clear();
     if(input.checked)exportSelection.checked.add(session);else exportSelection.checked.delete(session);
@@ -2400,7 +2444,7 @@ function prepareRPExport(session,offerCompanion=false) {
  selectImportSession(session);
  $('icRpReport')?.remove();
  const report=wsEl($('icPrepare'),'div');report.id='icRpReport';
- if(offerCompanion)wsButton(report,'改为长期陪伴',()=>showCompanionPrepare([session]));
+ if(offerCompanion)wsButton(report,t('改为长期陪伴'),()=>showCompanionPrepare([session]));
  showExportReport(report,exportReport([session],null,exportSelection.unread));
 }
 function estimateCompanionImport(sessions) {
@@ -2414,33 +2458,36 @@ function estimateCompanionImport(sessions) {
 function showCompanionPrepare(sessions) {
  const panel=$('icCompanionPanel');panel.replaceChildren();
  const {groups,calls,timeline,zone}=estimateCompanionImport(sessions), report=exportReport(sessions,timeline,exportSelection.unread);
- wsEl(panel,'h3','合并为长期陪伴');
- wsEl(panel,'p','整理时会用辅助模型为每段对话建议“工作 / 陪伴 / 混合”标签，每段增加一次简短请求。保存前可以修改。','help');
+ wsEl(panel,'h3',t('合并为长期陪伴'));
+ wsEl(panel,'p',t('整理时会用辅助模型为每段对话建议“工作 / 陪伴 / 混合”标签，每段增加一次简短请求。保存前可以修改。'),'help');
  const emotionChoice={settings:{emotion:exportSelection.emotion!==false}};
  renderImportEmotionOption(panel,emotionChoice,()=>{exportSelection.emotion=emotionChoice.settings.emotion;});
- const name=wsEl(wsEl(panel,'label','角色名字','field'),'input');name.value=companionDefaultNameV028(sessions);
+ const name=wsEl(wsEl(panel,'label',t('角色名字'),'field'),'input');name.value=companionDefaultNameV028(sessions);
  companionRuleEditor(panel,name,exportSelection.rules);
  const charge=wsEl(panel,'p',formatExportEstimate(sessions,'companion',calls+1+sessions.length),'help');
- const estimate=wsEl(panel,'p',`${groups.length} 天 · ${timeline.messages.length} 条原文 · 预计 ${calls} 次整理请求 · 辅助模型 ${auxProfile().model}`,'help');
- auxInlineSelect(panel,()=>{estimate.textContent=`${groups.length} 天 · ${timeline.messages.length} 条原文 · 预计 ${calls} 次整理请求 · 辅助模型 ${auxProfile().model}`;charge.textContent=formatExportEstimate(sessions,'companion',calls+1+sessions.length);});
- wsEl(panel,'p','按当前设备时区 '+zone+' 切分日期。中途可停止，已完成的日期会保留。','help');
+ const estimate=wsEl(panel,'p',t('{days} 天 · {messages} 条原文 · 预计 {calls} 次整理请求 · 辅助模型 {model}',{days:companionDisplayCount(groups.length),messages:companionDisplayCount(timeline.messages.length),calls:companionDisplayCount(calls),model:auxProfile().model}),'help');
+ auxInlineSelect(panel,()=>{estimate.textContent=t('{days} 天 · {messages} 条原文 · 预计 {calls} 次整理请求 · 辅助模型 {model}',{days:companionDisplayCount(groups.length),messages:companionDisplayCount(timeline.messages.length),calls:companionDisplayCount(calls),model:auxProfile().model});charge.textContent=formatExportEstimate(sessions,'companion',calls+1+sessions.length);});
+ wsEl(panel,'p',t("按当前设备时区 {zone} 切分日期。中途可停止，已完成的日期会保留。",{zone}),'help');
  for(const item of exportSelection.references) {
   const detail=wsEl(panel,'details');wsEl(detail,'summary',item.name);
   const label=wsEl(detail,'label',null,'check'), input=wsEl(label,'input');input.type='checkbox';input.checked=exportSelection.retained.has(item.id);
-  label.append(document.createTextNode('作为关系说明草稿的参考'));
+  label.append(document.createTextNode(t('作为关系说明草稿的参考')));
   input.onchange=()=>{if(input.checked)exportSelection.retained.add(item.id);else exportSelection.retained.delete(item.id);};
   wsEl(detail,'pre',item.text);
  }
- const notes=wsEl(wsEl(panel,'label','把旧平台里「他」记得的关于你的事粘贴到这里（可选）','field'),'textarea');
+ const notes=wsEl(wsEl(panel,'label',t('把旧平台里「他」记得的关于你的事粘贴到这里（可选）'),'field'),'textarea');
  notes.rows=5;notes.value=exportSelection.notes;notes.oninput=()=>{exportSelection.notes=notes.value;};
- const helper=wsEl(panel,'details');wsEl(helper,'summary','给旧平台的记忆提示词');wsEl(helper,'pre',MIGRATION_PROMPT);
- wsButton(helper,'复制提示词',async()=>{await navigator.clipboard.writeText(MIGRATION_PROMPT);showToast('已复制。');});
+ const helper=wsEl(panel,'details');wsEl(helper,'summary',t('给旧平台的记忆提示词'));wsEl(helper,'pre',MIGRATION_PROMPT);
+ wsButton(helper,t('复制提示词'),async()=>{await navigator.clipboard.writeText(MIGRATION_PROMPT);showToast(t('已复制。'));});
  const buttons=wsEl(panel,'div',null,'actions');
- wsButton(buttons,'返回对话列表',showExportSessions);
- wsButton(buttons,'开始整理',async()=>{
-  if(!name.value.trim())throw fieldError('请填写角色名字。',name);
+ wsButton(buttons,t('返回对话列表'),showExportSessions);
+ wsButton(buttons,t('开始整理'),async()=>{
+  if(!name.value.trim()){
+  if(slothLanguage==='zh')throw fieldError('请填写角色名字。',name);
+  throw fieldError(t('请填写角色名字。'),name);
+ }
   const old=await db.getMeta('importJob');
-  if(old&&!await siteConfirm('开始新的导入会替换上次的整理进度，继续吗？','开始新的整理'))return;
+  if(old&&!await siteConfirm(t('开始新的导入会替换上次的整理进度，继续吗？'),t('开始新的整理')))return;
   const migration=exportSelection.references.filter(item=>exportSelection.retained.has(item.id)).map(item=>({...item,at:iso()}));
   if(notes.value.trim())migration.push({id:uid(),name:'迁移时的记忆自述',text:notes.value,at:iso()});
   const archive={...emptyCompanionArchive(),migration};
@@ -2458,7 +2505,7 @@ async function resumeExportImport() {
  if(job?.kind==='companion')await runCompanionImport(job);
  else await runImport(true);
 }
-const companionNoteFields=[['relationship','关系说明',1500],['userProfile','关于你',1200]];
+const companionNoteFields=[['relationship',t('关系说明'),1500],['userProfile',t('关于你'),1200]];
 function companionNotesRevision(archive){
  const formal=Object.values(archive.days).filter(day=>!day.provisional&&!day.pendingSummary).sort((a,b)=>a.date.localeCompare(b.date));
  return {formal,revision:formal.length+':'+formal.at(-1)?.date};
@@ -2468,8 +2515,8 @@ function renderCompanionImportNotes(panel,job){
  // Resumed pre-upgrade imports may have an unaccepted relationship proposal.
  job.notes??={relationship:job.archive.proposals?.findLast(p=>p.status==='pending')};
  const section=wsEl(panel,'section',null,'section');
- wsEl(section,'h3','确认关系说明和关于你');
- wsEl(section,'p','可直接修改或清空。点击「保存角色与记忆档案」确认后生效。后续自动更新，可在记忆档案中修改或退回上一版。','help');
+ wsEl(section,'h3',t('确认关系说明和关于你'));
+ wsEl(section,'p',t('可直接修改或清空。点击「保存角色与记忆档案」确认后生效。后续自动更新，可在记忆档案中修改或退回上一版。'),'help');
  const grid=wsEl(section,'div',null,'companion-import-notes');
  grid.style.display='grid';grid.style.gridTemplateColumns='repeat(auto-fit,minmax(min(100%,240px),1fr))';grid.style.gap='12px';
  for(const [key,label,max] of companionNoteFields){
@@ -2497,24 +2544,24 @@ function confirmCompanionNotes(job){
 }
 function showCompanionImportStatus(job) {
  const panel=$('icCompanionPanel');panel.replaceChildren();icShow('icCompanion');
- wsEl(panel,'h3',job.done?'整理完成':'正在整理 '+job.title);
- const status=wsEl(panel,'p',job.done?`已整理 ${job.days.length} 天。`:'','help');
+ wsEl(panel,'h3',job.done?t('整理完成'):t('正在整理 {title}',{title:job.title}));
+ const status=wsEl(panel,'p',job.done?t('已整理 {days} 天。',{days:companionDisplayCount(job.days.length)}):'','help');
  const actions=wsEl(panel,'div',null,'actions');
  if(job.done) {
   renderCompanionImportNotes(panel,job);
   panel.append(actions);
   if(job.hasChatGPT||companionImportSources(job).some(s=>s.messages.some(m=>m.original?.platform==='gpt')))renderImportMemoryReminder(panel);
-  wsEl(panel,'p',state.settings.greetingChoice==='en'?'This character can remember you and keep you company, but is not a real person. Let them be part of your life, not all of it.':'这里的角色会记得你、陪着你，但他不是真人。请把他当作生活的一部分，而不是全部。','help import-companion-note');
+  wsEl(panel,'p',state.settings.greetingChoice==='en'?'This character can remember you and keep you company, but is not a real person. Let them be part of your life, not all of it.':t('这里的角色会记得你、陪着你，但他不是真人。请把他当作生活的一部分，而不是全部。'),'help import-companion-note');
   renderImportEmotionOption(panel,job.archive,()=>db.setMeta('importJob',job));
   renderCompanionPromptFuture(panel,null,job);
   renderImportPersona(panel,job);
   companionRuleEditor(panel,$('importPersonaName'),job.rules??={});
   renderImportVoice(panel,job);
   renderImportCompanionKinds(panel,job);
-  wsButton(actions,'保存角色与记忆档案',()=>applyCompanionImport(job),'primary');
+  wsButton(actions,t('保存角色与记忆档案'),()=>applyCompanionImport(job),'primary');
  }else{
-  const stop=wsEl(actions,'button','停止');stop.onclick=()=>activeRequest?.abort();
-  const resume=wsEl(actions,'button','继续整理','primary');resume.hidden=true;resume.onclick=()=>runUI(resumeExportImport);
+  const stop=wsEl(actions,'button',t('停止'));stop.onclick=()=>activeRequest?.abort();
+  const resume=wsEl(actions,'button',t('继续整理'),'primary');resume.hidden=true;resume.onclick=()=>runUI(resumeExportImport);
   status.updateActions=()=>{stop.hidden=true;resume.hidden=false;};
  }
  showExportReport(panel,job.report);
@@ -2522,29 +2569,32 @@ function showCompanionImportStatus(job) {
 }
 async function runCompanionImport(job) {
  if(job.done){showCompanionImportStatus(job);return;}
- if(!keyFor()&&job.days.length)throw appError('请先在设置里配置 API Key 后再整理。','CONNECTION');
+ if(!keyFor()&&job.days.length){
+  if(slothLanguage==='zh')throw appError('请先在设置里配置 API Key 后再整理。','CONNECTION');
+  throw appError(t('请先在设置里配置 API Key 后再整理。'),'CONNECTION');
+ }
  const status=showCompanionImportStatus(job), controller=new AbortController();
  loading=true;activeRequest=controller;updateButtons();$('icError').hidden=true;
  const check=()=>{if(controller.signal.aborted)throw new DOMException('已停止','AbortError');};
  try{
   await classifyImportKindsV028(job,controller.signal,status);
   const sources=companionImportSources(job);
-  if(sources.some(s=>s.characterId!==job.id))throw appError('导入记录的角色与当前任务不一致。');
+  if(sources.some(s=>s.characterId!==job.id))throw appError(t('导入记录的角色与当前任务不一致。'));
   const byId=new Map(sources.flatMap(companionSourceRows).map(row=>[row.id,row]));
   while(job.index<job.days.length) {
-   const [date,ids]=job.days[job.index];status.textContent=`正在整理 ${date}（${job.index+1}/${job.days.length}）`;
+   const [date,ids]=job.days[job.index];status.textContent=t('正在整理 {date}（{current}/{total}）',{date:companionDisplayDate(date),current:companionDisplayCount(job.index+1),total:companionDisplayCount(job.days.length)});
    const day=await writeCompanionDay(date,ids.map(id=>byId.get(id)),controller.signal,job.zone,true,job.archive);
    if(day.voice?.length)job.voice=voiceList([...(job.voice||[]),...day.voice]);
    check();appendCompanionDay(job.archive,day);job.index++;
    await db.setMeta('importJob',job);
   }
   for(const [month,days] of companionMonthGroups(job.archive)) {
-   status.textContent='正在整理月度记忆 '+month;
+   status.textContent=t("正在整理月度记忆 {month}",{month});
    const record=await writeCompanionMonth(month,days,controller.signal,job.archive);
    check();if(record)job.archive.months[month]=record;await db.setMeta('importJob',job);
   }
   if(!job.proposed) {
-   status.textContent='正在拟定关系说明和关于你';
+   status.textContent=t('正在拟定关系说明和关于你');
    expireCompanionOpen(job.archive,companionDate(new Date(),job.zone));
    const role={mode:'companion',name:job.title};
    const relationship=await proposeCompanionRelationship(job.archive,controller.signal,role);
@@ -2556,7 +2606,7 @@ async function runCompanionImport(job) {
    check();job.notes={relationship,userProfile};job.proposed=true;await db.setMeta('importJob',job);
   }
   if(hasPersonaArchive(job.archive)&&!job.personaDraft&&!job.personaDraftFailed) {
-   status.textContent='正在拟定基础人设草稿';
+   status.textContent=t('正在拟定基础人设草稿');
    try{job.personaDraft=await requestPersonaDraft({...job.archive,relationship:job.notes?.relationship||job.archive.relationship},job.voice,controller.signal);}
    catch{check();job.personaDraftFailed=true;}
    check();await db.setMeta('importJob',job);
@@ -2565,7 +2615,7 @@ async function runCompanionImport(job) {
   await db.setMeta('importJob',job);showCompanionImportStatus(job);
  }catch(error){
   if(error?.name!=='AbortError'&&!controller.signal.aborted)appendError($('icError'),error);
-  status.textContent=`已完成 ${job.index}/${job.days.length} 天，可继续整理。`;
+  status.textContent=t('已完成 {done}/{days} 天，可继续整理。',{done:companionDisplayCount(job.index),days:companionDisplayCount(job.days.length)});
   status.updateActions();
  }finally{loading=false;activeRequest=null;updateButtons();}
 }
@@ -2591,7 +2641,7 @@ async function applyCompanionImport(job) {
  const sources=companionImportSources(job);
  await db.applyImportedDraft({character:c,sources});
  await reloadCharacters();$('importChatDialog').close();await wsSelectRoleAfterImport(c.id);
- showChatImportSuccess(sources,'原文和记忆档案已保存。');
+ showChatImportSuccess(sources,t('原文和记忆档案已保存。'));
 }
 
 /* v0.16 · Source-linked RP chapters and per-turn memory retrieval. */
@@ -2821,19 +2871,21 @@ function companionDiaryItems(chat,archive,mode,today,trimReminders,{months,dayId
   const limited=companionSummaryOnly({id,date:r.date},archive,mode,today);
   const quotes=(r.quotes||[]).filter(q=>!limited||summary.trim()&&(q.source==='important'||q.important));
   const sources=[['summary',summary],...quotes.map(q=>['quote',q.text]),...(limited?[]:r.agentLog||[]).map(log=>['log',log.text])];
-  return {id,kind:'时间档案',title:dayDraftTitle(r,chat.companion.language==='en'),sources,quotes,
+  return {id,kind:catalogKind.day,title:dayDraftTitle(r,chat.companion.language==='en'),sources,quotes,
    preview:summary,units,text:sources.map(([,text])=>text).filter(Boolean).join('\n'),keys:[r.date,...(r.tags||[])],date:r.date,emotion:r.emotion};
  }).filter(item=>item.text);
 }
 function rpChapterTitle({title,when,where}) {
  return when||where?[title,when,where].filter(Boolean).join(' · '):title;
 }
+// 检索目录 kind 属于请求格式，不跟随界面语言。
+const catalogKind={day:'时间档案',topic:'专题',chapter:'章节'};
 function catalogFor(chat,archive,c,mode=referenceSettings(c,chat).mode) {
  const lore=(c.lore||[]).filter(e=>e.enabled!==false&&e.content?.trim()&&!(e.worldBook&&e.constant)).map((e,i)=>({
   id:'lore:'+(e.id||i),kind:'资料库',title:e.title||'资料条目',text:e.content,keys:e.keys||[],constant:e.constant,
   priority:Number(e.priority)||0
  }));
- const chapters=liveChapters(chat).map(r=>({id:'chapter:'+r.id,kind:'章节',title:chat.companion?r.title:rpChapterTitle(r),text:r.summary,keys:r.keys||[]}));
+ const chapters=liveChapters(chat).map(r=>({id:'chapter:'+r.id,kind:catalogKind.chapter,title:chat.companion?r.title:rpChapterTitle(r),text:r.summary,keys:r.keys||[]}));
  if(!chat.companion)return [...lore,...chapters];
  archive=companionScheduleView(archive,chat);
  const today=companionDate(new Date());
@@ -2878,7 +2930,7 @@ function catalogFor(chat,archive,c,mode=referenceSettings(c,chat).mode) {
    if(limited&&!text&&query.includes(title)&&safe(companionCurrentSummary(day||{})).trim())return [p.date];
    return text?[p.date+' '+text]:[];
   });
-  return {id:'topic:'+r.name,kind:'专题',title,text:[...new Set([...facts,...lines])].join('\n'),keys,recall,named};
+  return {id:'topic:'+r.name,kind:catalogKind.topic,title,text:[...new Set([...facts,...lines])].join('\n'),keys,recall,named};
  }).filter(item=>item.text);
  const items=[...lore,...chapters,...companionWeightedCatalog(chat,archive||emptyCompanionArchive(),days,topics)];
  if(!dated)return items;
@@ -2896,11 +2948,11 @@ function packMemoryItems(items,budget,chat,recallItems) {
  function pack(rows,limit){
   let used=0;
   for(const item of rows) {
-   const kind=labels&&item.kind==='时间档案'?labels.day:item.kind;
+   const kind=labels&&item.kind===catalogKind.day?labels.day:item.kind;
    const title='【'+kind+' · '+item.title+'】\n';
    const overhead=chars(title)+(body?2:0);
    let text=item.text;
-   if(labels&&item.kind==='专题'&&used+overhead+chars(text)>limit){
+   if(labels&&item.kind===catalogKind.topic&&used+overhead+chars(text)>limit){
     let room=limit-used-overhead;
     text=text.split('\n').filter(line=>{
      const size=chars(line);
@@ -2942,16 +2994,16 @@ function selectedMemories(chat) {
  return librarianResults.get(chat)||(currentChat?.id===chat.id?librarianResults.get(currentChat):null);
 }
 function renderRPChapters(chat) {
- const body=$('v016DetailsBody');body.replaceChildren();$('v016DetailsTitle').textContent='章节';
+ const body=$('v016DetailsBody');body.replaceChildren();$('v016DetailsTitle').textContent=t('章节');
  for(const c of liveChapters(chat)){
   const section=wsEl(body,'section',null,'section');wsEl(section,'h3',c.title);
   if(c.keys?.length)wsEl(section,'p',c.keys.join('、'),'help');
   wsEl(section,'p',c.summary);
-  wsButton(section,'打开该章原文',async()=>{$('v016Details').close();await openCompanionSource({chatId:c.sourceChatId||chat.id,id:c.start});});
+  wsButton(section,t('打开该章原文'),async()=>{$('v016Details').close();await openCompanionSource({chatId:c.sourceChatId||chat.id,id:c.start});});
  }
- if(!body.children.length)wsEl(body,'p','还没有完整章节。','help');
+ if(!body.children.length)wsEl(body,'p',t('还没有完整章节。'),'help');
  const actions=wsEl(body,'div',null,'actions');
- wsButton(actions,'整理完整章节 / 重试',async()=>{await buildRPChapters(chat.id,true);renderRPChapters(await db.getChat(chat.id));});
+ wsButton(actions,t('整理完整章节 / 重试'),async()=>{await buildRPChapters(chat.id,true);renderRPChapters(await db.getChat(chat.id));});
  if(!$('v016Details').open)$('v016Details').showModal();
 }
 function eligibleChapter(chat,rounds) {
@@ -3001,7 +3053,7 @@ function cleanKeywords(raw) {
 async function scheduleRPChapters() {
  if(!keyFor()||loading||operationBusy)return;
  for(const entry of await db.listChats()) {
-  if(entry.companion||entry.sourceTranscript||entry.completedRounds<5)continue;
+  if(entry.group||entry.companion||entry.sourceTranscript||entry.completedRounds<5)continue;
   if(loading||operationBusy)return;
   const role=await db.getCharacter(entry.characterId);
   if(!role||role.mode==='plain'||entry.completedRounds<referenceSettings(role).chapterEvery)continue;

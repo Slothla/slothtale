@@ -3,19 +3,19 @@ async function renderCompanionCloudSnapshots(host,c){
  await SlothCloud.renderCompanionRemoteRecovery(host,c);
  const records=await db.listCompanionSnapshots(c.id);
  if(!records.length)return;
- const detail=wsEl(host,'details',null,'companion-cloud-snapshots');wsEl(detail,'summary',/*@if:site*/'云同步恢复点（'/*@else*/'自动恢复点（'/*@endif*/+records.length+'）');
+ const detail=wsEl(host,'details',null,'companion-cloud-snapshots');wsEl(detail,'summary',/*@if:site*/t('云同步恢复点（{n}）',{n:companionDisplayCount(records.length)})/*@else*/t('自动恢复点（{n}）',{n:companionDisplayCount(records.length)})/*@endif*/);
  for(const record of records){
   const row=wsEl(detail,'details');wsEl(row,'summary',(record.createdAt||'')+' · '+record.reason);
   wsEl(row,'pre',JSON.stringify(record.archive,null,2));
-  wsButton(row,'恢复这份档案',async()=>{
+  wsButton(row,t('恢复这份档案'),async()=>{
    if(!idle())return;
-   if(!await siteConfirm('用这份恢复点替换当前记忆档案？当前档案也会先保留一份恢复点。','恢复记忆档案','恢复'))return;
-   const current=await getCompanionArchive(c.id);await db.saveCompanionSnapshot(c.id,current,'手动恢复前');
+   if(!await siteConfirm(t('用这份恢复点替换当前记忆档案？当前档案也会先保留一份恢复点。'),t('恢复记忆档案'),t('恢复')))return;
+   const current=await getCompanionArchive(c.id);await db.saveCompanionSnapshot(c.id,current,SnapshotReason.restoreArchive);
    await changeCompanionArchive(c.id,target=>{for(const key of Object.keys(target))delete target[key];Object.assign(target,clone(record.archive));});
-   await wsRender();showToast('记忆档案已恢复。');
+   await wsRender();showToast(t('记忆档案已恢复。'));
   });
-  wsButton(row,'删除这份恢复点',async()=>{
-   if(!await siteConfirm('删除这份档案恢复点？','删除恢复点','删除'))return;
+  wsButton(row,t('删除这份恢复点'),async()=>{
+   if(!await siteConfirm(t('删除这份档案恢复点？'),t('删除恢复点'),t('删除'),{danger:true}))return;
    await db.deleteCompanionSnapshot(record.id);await wsRender();
   });
  }
@@ -97,12 +97,12 @@ function renderGPTImageChoiceV022(host,selections) {
  const section=wsEl(host,'section',null,'gpt-image-choice-v022');
  const label=wsEl(section,'label',null,'check'),input=wsEl(label,'input');
  input.type='checkbox';input.id='icRestoreImages';input.checked=exportSelection.restoreImages===true;
- label.append(document.createTextNode('恢复聊天里的图片（只存缩略图）'));
+ label.append(document.createTextNode(t('恢复聊天里的图片（只存缩略图）')));
  const estimate=wsEl(section,'p','','help');estimate.id='icRestoreImagesEstimate';
  const update=()=>{
   estimate.hidden=!input.checked;if(!input.checked)return;
   const value=gptImageEstimateV022(selections());
-  estimate.textContent=`选中对话共引用 ${value.requested} 张图片，文件名能匹配 ${value.matched} 张；缩略图预计不超过 ${gptImageSizeV022(value.bytes)}。继续时检查格式；未匹配、重名或不支持的资源会保留 [图片] 占位。`;
+  estimate.textContent=t('选中对话共引用 {requested} 张图片，文件名能匹配 {matched} 张；缩略图预计不超过 {size}。继续时检查格式；未匹配、重名或不支持的资源会保留 [图片] 占位。',{requested:companionDisplayCount(value.requested),matched:companionDisplayCount(value.matched),size:gptImageSizeV022(value.bytes)});
  };
  input.onchange=()=>{exportSelection.restoreImages=input.checked;update();};update();
  return {update,busy(value){input.disabled=value;}};
@@ -118,7 +118,7 @@ async function restoreGPTExportImagesV022(sessions,progress=()=>{},limit=cloudCh
   let used=cloudJsonBytes(makeSourceTranscript('00000000-0000-0000-0000-000000000000',session.title,normalizeTimeline([session]).messages,true))+gptImageObjectReserveV022;
   let full=used>=limit;
   for(const [at,item] of plan.items.entries()){
-   progress(`正在恢复《${session.title}》的图片 ${at+1}/${plan.items.length}…`);
+   progress(t('正在恢复《{title}》的图片 {current}/{total}…',{title:session.title,current:companionDisplayCount(at+1),total:companionDisplayCount(plan.items.length)}));
    if(!item.name){report[item.reason]++;continue;}
    report.matched++;
    if(full){report.capacity++;continue;}
@@ -147,10 +147,10 @@ function renderGPTImageReportV022(host,records) {
  if(!records?.length)return;
  const section=wsEl(host,'div',null,'gpt-image-report-v022');
  for(const row of records){
-  wsEl(section,'p',`《${row.title}》：已恢复 ${row.restored}/${row.requested} 张图片（只存缩略图，约 ${gptImageSizeV022(row.bytes)}）。`);
-  const skipped=[['未匹配',row.missing],['匹配不唯一',row.ambiguous],['未知格式',row.unknown],['资源超过 35 MiB',row.oversized],['读取或解码失败',row.failed]].filter(([,n])=>n);
-  if(skipped.length)wsEl(section,'p',skipped.map(([label,n])=>label+' '+n+' 张').join('；')+'，已保留 [图片] 占位。','help');
-  if(row.capacity)wsEl(section,'p',`《${row.title}》对话有 ${row.capacity} 张图片未恢复（容量）。`,'help');
+  wsEl(section,'p',t('《{title}》：已恢复 {restored}/{requested} 张图片（只存缩略图，约 {size}）。',{title:row.title,restored:companionDisplayCount(row.restored),requested:companionDisplayCount(row.requested),size:gptImageSizeV022(row.bytes)}));
+  const skipped=[[t('未匹配'),row.missing],[t('匹配不唯一'),row.ambiguous],[t('未知格式'),row.unknown],[t('资源超过 35 MiB'),row.oversized],[t('读取或解码失败'),row.failed]].filter(([,n])=>n);
+  if(skipped.length)wsEl(section,'p',t('{items}，已保留 [图片] 占位。',{items:skipped.map(([label,n])=>t('{label} {n} 张',{label,n:companionDisplayCount(n)})).join(slothLanguage==='en'?'; ':'；')}),'help');
+  if(row.capacity)wsEl(section,'p',t('《{title}》对话有 {n} 张图片未恢复（容量）。',{title:row.title,n:companionDisplayCount(row.capacity)}),'help');
  }
 }
 function renderGPTReviewImagesV022(host,job) {

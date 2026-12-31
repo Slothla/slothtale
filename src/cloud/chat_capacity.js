@@ -32,6 +32,6 @@ function renderCloudCapacity(size) {
  bar.hidden=bytes<=cloudChatWarningLimit;
  $('cloudCapacityAction').hidden=blocked||!chat.companion;
  $('cloudCapacityText').textContent=blocked
-  ?'这段对话已超过云端上限，只保存在这台设备上。其他对话照常同步。'
-  :'这段对话快到云端上限了。建议开新对话，记忆不会断。';
+  ?cloudHookText('这段对话已超过云端上限，只保存在这台设备上。其他对话照常同步。')
+  :cloudHookText('这段对话快到云端上限了。建议开新对话，记忆不会断。');
 }

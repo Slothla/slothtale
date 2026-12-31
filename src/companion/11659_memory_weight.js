@@ -563,8 +563,8 @@ function companionOpeningBlock(chat) {
 }
 async function setCompanionArchiveSetting(id,key,value) {
  checkReplyRole(id);
- if(!['emotion','workOpening','ownLife'].includes(key))throw appError('未知的陪伴设置。');
- if(key==='ownLife'&&!['unset','none','small','free'].includes(value))throw appError('请选择自己的日常范围。');
+ if(!['emotion','workOpening','ownLife'].includes(key))throw appError(t('未知的陪伴设置。'));
+ if(key==='ownLife'&&!['unset','none','small','free'].includes(value))throw appError(t('请选择自己的日常范围。'));
  return changeCompanionArchive(id,archive=>{archive.settings[key]=key==='ownLife'?value:value===true;});
 }
 async function toggleCompanionPin(id,key) {
@@ -572,14 +572,14 @@ async function toggleCompanionPin(id,key) {
  return changeCompanionArchive(id,archive=>{
   const at=archive.pins.indexOf(key);
   if(at>=0){archive.pins.splice(at,1);return false;}
-  if(!/^(day|topic|open):.+/u.test(key))throw appError('这条记忆无法珍藏。');
-  if(archive.pins.length>=COMPANION_PIN_LIMIT)throw appError('最多珍藏 30 条，请先取消几个。');
+  if(!/^(day|topic|open):.+/u.test(key))throw appError(t('这条记忆无法珍藏。'));
+  if(archive.pins.length>=COMPANION_PIN_LIMIT)throw appError(t('最多珍藏 30 条，请先取消几个。'));
   archive.pins.push(key);return true;
  });
 }
 async function setCompanionOpenStatus(id,openId,status) {
  checkReplyRole(id);
- if(!['open','done','dropped'].includes(status))throw appError('未知的事项状态。');
+ if(!['open','done','dropped'].includes(status))throw appError(t('未知的事项状态。'));
  return changeCompanionArchive(id,a=>{
   const today=companionDate(new Date()),row=a.open.find(item=>item.id===openId);
   if(status==='done')mergeCompanionOpen(a,[{op:'done',ids:[openId]}],today);
@@ -588,7 +588,7 @@ async function setCompanionOpenStatus(id,openId,status) {
 }
 async function setCompanionOpenKind(id,openId,kind) {
  checkReplyRole(id);
- if(!['life','work'].includes(kind))throw appError('请选择生活或工作。');
+ if(!['life','work'].includes(kind))throw appError(t('请选择生活或工作。'));
  return changeCompanionArchive(id,a=>{const row=a.open.find(item=>item.id===openId);if(row)row.kind=kind;});
 }
 function companionOpenMentioned(text,terms){
@@ -650,7 +650,7 @@ function companionWindowDiary(item,today){
 }
 function companionCatalogDirectory(items,budget,ranked=[],{archive,prior=new Set(),truncated}={}) {
  const today=companionDate(new Date());
- const project=({id,title,keys,kind,preview})=>({id,title,kind,...(preview?{preview}:kind==='章节'?{keys}:{})});
+ const project=({id,title,keys,kind,preview})=>({id,title,kind,...(preview?{preview}:kind===catalogKind.chapter?{keys}:{})});
  const days=[],priority=[],rest=[];
  let topics=0,open=0;
  for(const item of items){
@@ -968,13 +968,20 @@ function companionEmotionResult(result) {
   {emotion:score,emotionNote:Array.from(safe(result.emotionNote??result.note).replace(/\s+/gu,' ').trim()).slice(0,20).join('')}:{};
 }
 const eventEstimateRates={...rpPresetRates,"gemini-helium": [1.5, 7.5], "google/gemini-helium": [1.5, 7.5], "google/gemini-4-argon": [4.0, 20.0], "google/gemini-4-hydrogen": [1.5, 7.5], "google/gemini-4-carbon": [4.0, 20.0], "google/gemini-4-neon": [3.0, 15.0], "openai/gpt-5.6-sol": [5.0, 30.0], "openai/gpt-6.2-sol": [2.0, 10.0], "anthropic/claude-opus-5.5": [4.0, 20.0], "anthropic/claude-sonnet-5.5": [2.0, 10.0], "anthropic/claude-sonnet-4.6": [3.0, 15.0]};
+function emotionEstimateDisplay(estimate){
+ if(slothLanguage==='zh')return emotionEstimate(estimate);
+ const {input,output,rate}=estimate;
+ if(!rate)return t('输入约 {input} 千 token、输出约 {output} 千 token，按所选模型的单价计费',{input:fmtNumber(input/1000,{minimumFractionDigits:1,maximumFractionDigits:1}),output:fmtNumber(output/1000,{minimumFractionDigits:1,maximumFractionDigits:1})});
+ const cost=(input*rate[0]+output*rate[1])/1000000;
+ return cost<.0001?t('参考费用不到 US$0.0001'):t('参考费用约 US${cost}',{cost:fmtNumber(cost,{minimumFractionDigits:4,maximumFractionDigits:4})});
+}
 function emotionBackfillPlan(archive) {
  const days=Object.values(archive.days||{}).filter(row=>safe(row.summary).trim()&&eventScoresMissing(row)).map(row=>row.date).sort();
  const batches=Math.ceil(days.length/20),model=auxProfile().model;
  const rate=importRatePerMillion[model]||eventEstimateRates[model];
  const input=days.reduce((sum,date)=>sum+companionAssemblyTokens({summary:archive.days[date].summary,points:archive.days[date].points||{}}),0)+batches*450;
  const output=days.reduce((sum,date)=>sum+Math.max(20,Object.keys(archive.days[date].points||{}).length*16),0);
- return {days,batches,model,estimateText:emotionEstimate({input,output,rate})};
+ return {days,batches,model,estimateText:emotionEstimateDisplay({input,output,rate})};
 }
 async function backfillCompanionEmotion(id,{signal,onProgress}={}) {
  if(companionEmotionJobs.has(id))throw appError('这个角色的情绪分数正在补算。');
@@ -1003,6 +1010,7 @@ async function backfillCompanionEmotion(id,{signal,onProgress}={}) {
 }
 
 /* v0.21 · User-authored voice feedback. The archive is the source of truth. */
+ const feedbackNotice=typeof t==='function'?t:(key,vars)=>key.replace(/\{(\w+)\}/g,(_,name)=>vars[name]);
 const companionFeedbackCache=new Map();
 const companionFeedbackLimits={corrections:{raw:6,rules:12},voice:{raw:8,rules:8}};
 const companionFeedbackText=(text,max)=>Array.from(Content.stripHidden(safe(text)).trim()).slice(0,max).join('');
@@ -1134,10 +1142,10 @@ function deactivateCompanionFeedback(archive,chatId,messageId) {
 async function saveCompanionFeedback(chat,message,kind,{quote='',reason='',text=''}={}) {
  if(!chat?.companion||message?.role!=='assistant'||message.kind==='greeting'||!companionFeedbackLimits[kind])return null;
  const body=companionFeedbackText(kind==='voice'?(text||message.content):(quote||message.content),kind==='voice'?400:300);
- if(!body)throw appError('这条回复没有可记录的文字。');
- const latest=await db.getChat(chat.id);if(!latest)throw appError('这段对话还没有保存在本机。');
+ if(!body)throw appError(feedbackNotice('这条回复没有可记录的文字。'));
+ const latest=await db.getChat(chat.id);if(!latest)throw appError(feedbackNotice('这段对话还没有保存在本机。'));
  const edited=clone(latest),target=edited.messages.find(row=>row.id===message.id);
- if(!target)throw appError('这条回复已经变化，请重新打开消息菜单。');
+ if(!target)throw appError(feedbackNotice('这条回复已经变化，请重新打开消息菜单。'));
  target.companionFeedback=kind;edited.updatedAt=iso();
  const record={id:uid(),...(kind==='voice'?{text:body}:{quote:body,reason:companionFeedbackText(reason,2000)}),at:iso(),chatId:chat.id,messageId:message.id,kind:chat.companion.kind||'companion'};
  await changeCompanionArchive(chat.characterId,archive=>{
@@ -1164,7 +1172,7 @@ async function undoCompanionFeedback(chat,message) {
  if(edited)edited.updatedAt=iso();
  await changeCompanionArchive(chat.characterId,archive=>deactivateCompanionFeedback(archive,chat.id,message.id),edited||undefined);
  if(typeof SlothCloud!=='undefined')SlothCloud.noteChatSave(chat.id);
- await refreshCompanionFeedback(chat.characterId);showToast('已撤销这条回复的标记。');
+ await refreshCompanionFeedback(chat.characterId);showToast(feedbackNotice('已撤销这条回复的标记。'));
 }
 async function companionFeedbackChatKindChanged(chatId,kind,characterId) {
  await changeCompanionArchive(characterId,archive=>{
@@ -1174,9 +1182,9 @@ async function companionFeedbackChatKindChanged(chatId,kind,characterId) {
  await refreshCompanionFeedback(characterId,{render:false});
 }
 function validateCompanionFeedbackRules(raw,kind) {
- if(!Array.isArray(raw)||raw.some(rule=>typeof rule!=='string'))throw appError('辅助模型没有返回有效的规则列表。');
+ if(!Array.isArray(raw)||raw.some(rule=>typeof rule!=='string'))throw appError(feedbackNotice('辅助模型没有返回有效的规则列表。'));
  const rules=[...new Set(raw.map(rule=>rule.trim()).filter(Boolean))],limit=companionFeedbackLimits[kind].rules;
- if(rules.length>limit||rules.some(rule=>chars(rule)>40))throw appError('规则需不超过 '+limit+' 条，每条最多 40 字。请调整后重试。');
+ if(rules.length>limit||rules.some(rule=>chars(rule)>40))throw appError(feedbackNotice("规则需不超过 {limit} 条，每条最多 40 字。请调整后重试。",{limit}));
  return rules;
 }
 async function requestCompanionFeedbackRules(characterId,kind,signal) {
@@ -1197,7 +1205,7 @@ async function applyCompanionFeedbackRules(characterId,proposal,rules=proposal.r
  const valid=validateCompanionFeedbackRules(rules,proposal.kind),ids=new Set(proposal.older.map(row=>row.id));
  await changeCompanionArchive(characterId,archive=>{
   const data=archive[proposal.kind]=companionFeedbackData(archive,proposal.kind);
-  if(JSON.stringify(data.rules)!==JSON.stringify(proposal.before)||JSON.stringify(data.raw.filter(row=>ids.has(row.id)))!==JSON.stringify(proposal.older))throw appError('这些记录刚刚发生了变化。请重新提炼，避免覆盖新的修改。');
+  if(JSON.stringify(data.rules)!==JSON.stringify(proposal.before)||JSON.stringify(data.raw.filter(row=>ids.has(row.id)))!==JSON.stringify(proposal.older))throw appError(feedbackNotice('这些记录刚刚发生了变化。请重新提炼，避免覆盖新的修改。'));
   data.history.push(...data.raw.filter(row=>ids.has(row.id)).map(row=>({...row,distilledAt:iso()})));
   data.raw=data.raw.filter(row=>!ids.has(row.id));data.rules=valid;
   if(proposal.kind==='corrections')confirmCompanionBans(data);
@@ -1208,26 +1216,26 @@ async function applyCompanionFeedbackRules(characterId,proposal,rules=proposal.r
 function companionFeedbackDialog(title) {
  const dialog=wsEl(document.body,'dialog',null,'sheet companion-feedback-dialog');
  const header=wsEl(dialog,'div',null,'dialog-head');wsEl(header,'h2',title);
- const close=wsEl(header,'button','×');close.type='button';close.setAttribute('aria-label','关闭');close.onclick=()=>dialog.close('cancel');
+ const close=wsEl(header,'button','×');close.type='button';close.setAttribute('aria-label',feedbackNotice('关闭'));close.onclick=()=>dialog.close('cancel');
  const body=wsEl(dialog,'div',null,'dialog-body');
  dialog.addEventListener('close',()=>dialog.remove(),{once:true});
  return {dialog,body,close};
 }
 function reviewCompanionFeedbackRules(proposal) {
- const {dialog,body}=companionFeedbackDialog(proposal.kind==='voice'?'确认语气特征':'确认修正规则');
+ const {dialog,body}=companionFeedbackDialog(proposal.kind==='voice'?feedbackNotice('确认语气特征'):feedbackNotice('确认修正规则'));
  dialog.dataset.feedbackReview=proposal.kind;
- wsEl(body,'p','先核对变化，再保存。原文会保留在历史记录里。','help');
- if(proposal.skippedWork)wsEl(body,'p',proposal.skippedWork+' 条工作对话记录只收进历史，不参与语气提炼。','help');
- const before=wsEl(body,'section',null,'feedback-comparison');wsEl(before,'h3','现在的规则');
- wsEl(before,'pre',proposal.before.join('\n')||'（无）');
- const after=wsEl(body,'section',null,'feedback-comparison');wsEl(after,'h3','提炼后的规则（可修改）');
- const area=wsEl(after,'textarea');area.value=proposal.rules.join('\n');area.rows=6;area.setAttribute('aria-label','提炼后的规则');
+ wsEl(body,'p',feedbackNotice('先核对变化，再保存。原文会保留在历史记录里。'),'help');
+ if(proposal.skippedWork)wsEl(body,'p',feedbackNotice('{n} 条工作对话记录只收进历史，不参与语气提炼。',{n:companionDisplayCount(proposal.skippedWork)}),'help');
+ const before=wsEl(body,'section',null,'feedback-comparison');wsEl(before,'h3',feedbackNotice('现在的规则'));
+ wsEl(before,'pre',proposal.before.join('\n')||feedbackNotice('（无）'));
+ const after=wsEl(body,'section',null,'feedback-comparison');wsEl(after,'h3',feedbackNotice('提炼后的规则（可修改）'));
+ const area=wsEl(after,'textarea');area.value=proposal.rules.join('\n');area.rows=6;area.setAttribute('aria-label',feedbackNotice('提炼后的规则'));
  reviewAbsoluteWording(after,area);
  const removed=proposal.before.filter(rule=>!proposal.rules.includes(rule)),added=proposal.rules.filter(rule=>!proposal.before.includes(rule));
- if(removed.length)wsEl(body,'p','移除 / 改写：'+removed.join('；'),'feedback-removed');
- if(added.length)wsEl(body,'p','新增 / 改写：'+added.join('；'),'feedback-added');
+ if(removed.length)wsEl(body,'p',feedbackNotice('移除 / 改写：{rules}',{rules:removed.join(slothLanguage==='en'?'; ':'；')}),'feedback-removed');
+ if(added.length)wsEl(body,'p',feedbackNotice('新增 / 改写：{rules}',{rules:added.join(slothLanguage==='en'?'; ':'；')}),'feedback-added');
  const error=wsEl(body,'p','','bad');error.setAttribute('role','alert');
- const actions=wsEl(body,'div',null,'actions'),cancel=wsEl(actions,'button','暂不保存'),apply=wsEl(actions,'button','确认保存','primary');
+ const actions=wsEl(body,'div',null,'actions'),cancel=wsEl(actions,'button',feedbackNotice('暂不保存')),apply=wsEl(actions,'button',feedbackNotice('确认保存'),'primary');
  cancel.type=apply.type='button';cancel.onclick=()=>dialog.close('cancel');
  return new Promise(resolve=>{
   let chosen=null;apply.onclick=()=>{try{chosen=validateCompanionFeedbackRules(area.value.split('\n'),proposal.kind);dialog.close('yes');}catch(e){error.textContent=e.message;}};
@@ -1238,19 +1246,19 @@ async function offerCompanionFeedbackDistill(characterId,kind) {
  if(!idle())return;
  const data=companionFeedbackData(await getCompanionArchive(characterId),kind),older=Math.max(0,data.raw.length-companionFeedbackLimits[kind].raw);
  if(!older)return false;
- const label=kind==='voice'?'语气样本':'修正';
- if(!await siteConfirm('有 '+older+' 条较早的'+label+'可以提炼成规则，要现在提炼吗？会使用当前辅助模型，费用按 token 计。', '提炼'+label,'现在提炼'))return false;
- const {dialog,body}=companionFeedbackDialog('正在提炼'+label),controller=new AbortController();
- wsEl(body,'p','使用当前辅助模型整理，完成后会先让你核对规则。','help');
- const stop=wsEl(body,'button','停止');stop.type='button';stop.onclick=()=>dialog.close('cancel');
+ const label=kind==='voice'?feedbackNotice('语气样本'):feedbackNotice('修正');
+ if(!await siteConfirm(feedbackNotice("有 {older} 条较早的{label}可以提炼成规则，要现在提炼吗？会使用当前辅助模型，费用按 token 计。",{older,label}), feedbackNotice("提炼{label}",{label}),feedbackNotice('现在提炼')))return false;
+ const {dialog,body}=companionFeedbackDialog(feedbackNotice('正在提炼{label}',{label})),controller=new AbortController();
+ wsEl(body,'p',feedbackNotice('使用当前辅助模型整理，完成后会先让你核对规则。'),'help');
+ const stop=wsEl(body,'button',feedbackNotice('停止'));stop.type='button';stop.onclick=()=>dialog.close('cancel');
  dialog.addEventListener('close',()=>controller.abort(),{once:true});dialog.showModal();
  let proposal;
  try{proposal=await requestCompanionFeedbackRules(characterId,kind,controller.signal);}
- catch(error){if(controller.signal.aborted){showToast('已停止提炼，原记录还在。');return false;}throw error;}
+ catch(error){if(controller.signal.aborted){showToast(feedbackNotice('已停止提炼，原记录还在。'));return false;}throw error;}
  finally{if(dialog.open)dialog.close('complete');}
  if(!proposal)return false;
  const rules=await reviewCompanionFeedbackRules(proposal);if(rules===null)return false;
- await applyCompanionFeedbackRules(characterId,proposal,rules);showToast('已保存规则，提炼前的原文留在历史记录里。');return true;
+ await applyCompanionFeedbackRules(characterId,proposal,rules);showToast(feedbackNotice('已保存规则，提炼前的原文留在历史记录里。'));return true;
 }
 function selectedCompanionFeedbackText(row) {
  const selection=globalThis.getSelection?.(),content=row.querySelector('.content');
@@ -1262,7 +1270,7 @@ async function regenerateCompanionFeedbackReply(chatId,messageId) {
  const index=currentChat.messages.findIndex(row=>row.id===messageId);
  if(index<0)return;
  if(index<currentChat.messages.length-1){
-  if(!await siteConfirm('这条后面还有对话。会从这里创建分支再重写，原对话和后续消息保留。','重写这条回复','创建分支并重写'))return;
+  if(!await siteConfirm(feedbackNotice('这条后面还有对话。会从这里创建分支再重写，原对话和后续消息保留。'),feedbackNotice('重写这条回复'),feedbackNotice('创建分支并重写')))return;
   if(!await forkAt(messageId,{silent:true}))return;
  }
  await reroll();
@@ -1270,106 +1278,107 @@ async function regenerateCompanionFeedbackReply(chatId,messageId) {
 function openCompanionCorrection(chat,message,selected='') {
  if(!idle())return;
  const archive=companionFeedbackArchive(chat),previous=companionFeedbackData(archive,'corrections').raw.findLast(row=>companionFeedbackSame(row,chat.id,message.id));
- const {dialog,body}=companionFeedbackDialog('Ta不会这么说');dialog.dataset.feedbackEdit='corrections';
- const quote=wsEl(wsEl(body,'label','原句（可修改，最多 300 字）','field'),'textarea');quote.rows=4;quote.maxLength=600;quote.value=companionFeedbackText(selected||previous?.quote||message.content,300);quote.setAttribute('aria-label','修正原句');
- const reason=wsEl(wsEl(body,'label','为什么 / Ta 会怎么说（可空）','field'),'textarea');reason.rows=3;reason.maxLength=2000;reason.value=previous?.reason||'';reason.setAttribute('aria-label','为什么 / Ta 会怎么说');
- const check=wsEl(body,'label',null,'check'),regenerate=wsEl(check,'input');regenerate.type='checkbox';regenerate.checked=true;wsEl(check,'span','记下后重新生成这条');
- if(chat.sourceTranscript){regenerate.checked=false;regenerate.disabled=true;wsEl(body,'p','这是导入的原文存档，记录修正后可在新对话中使用。','help');}
- wsButton(body,'记下',async()=>{
-  await saveCompanionFeedback(chat,message,'corrections',{quote:quote.value,reason:reason.value});dialog.close('saved');
+ const {dialog,body}=companionFeedbackDialog(feedbackNotice('Ta不会这么说'));dialog.dataset.feedbackEdit='corrections';
+ const quote=wsEl(wsEl(body,'label',feedbackNotice('原句（可修改，最多 300 字）'),'field'),'textarea');quote.rows=4;quote.maxLength=600;quote.value=companionFeedbackText(selected||previous?.quote||message.content,300);quote.setAttribute('aria-label',feedbackNotice('修正原句'));
+ const reasonInput=wsEl(wsEl(body,'label',feedbackNotice('为什么 / Ta 会怎么说（可空）'),'field'),'textarea');reasonInput.rows=3;reasonInput.maxLength=2000;reasonInput.value=previous?.reason||'';reasonInput.setAttribute('aria-label',feedbackNotice('为什么 / Ta 会怎么说'));
+ const check=wsEl(body,'label',null,'check'),regenerate=wsEl(check,'input');regenerate.type='checkbox';regenerate.checked=true;wsEl(check,'span',feedbackNotice('记下后重新生成这条'));
+ if(chat.sourceTranscript){regenerate.checked=false;regenerate.disabled=true;wsEl(body,'p',feedbackNotice('这是导入的原文存档，记录修正后可在新对话中使用。'),'help');}
+ wsButton(body,feedbackNotice('记下'),async()=>{
+  await saveCompanionFeedback(chat,message,'corrections',{quote:quote.value,reason:reasonInput.value});dialog.close('saved');
   const redo=regenerate.checked;await offerCompanionFeedbackDistill(chat.characterId,'corrections');
   if(redo)await regenerateCompanionFeedbackReply(chat.id,message.id);
-  else showToast('已记下这条修正。');
- },'primary');dialog.showModal();reason.focus();
+  else showToast(feedbackNotice('已记下这条修正。'));
+ },'primary');dialog.showModal();reasonInput.focus();
 }
 function renderCompanionFeedbackMenu(actions,tools,summary,row,message) {
  const chat=currentChat;if(!chat?.companion||message.role!=='assistant'||message.kind==='greeting')return;
  let selected='';summary.addEventListener('pointerdown',()=>{selected=selectedCompanionFeedbackText(row);});
- const negative=wsButton(actions,'👎 Ta不会这么说',()=>openCompanionCorrection(chat,message,selected||selectedCompanionFeedbackText(row)));
- const positive=wsButton(actions,'👍 就是这个味儿',async()=>{
+ const negative=wsButton(actions,feedbackNotice('👎 Ta不会这么说'),()=>openCompanionCorrection(chat,message,selected||selectedCompanionFeedbackText(row)));
+ const positive=wsButton(actions,feedbackNotice('👍 就是这个味儿'),async()=>{
   await saveCompanionFeedback(chat,message,'voice',{text:selected||selectedCompanionFeedbackText(row)||message.content});
   await offerCompanionFeedbackDistill(chat.characterId,'voice');
-  showToast(chat.companion.kind==='work'?'已标记；工作对话不作为语气样本。':'已记住这个说话的样子。');
+  showToast(chat.companion.kind==='work'?feedbackNotice('已标记；工作对话不作为语气样本。'):feedbackNotice('已记住这个说话的样子。'));
  });negative.disabled=positive.disabled=loading;
 }
 function renderCompanionFeedbackMarker(meta,message) {
  const chat=currentChat,kind=companionFeedbackKind(chat,message);if(!kind)return;
  const marker=wsButton(meta,kind==='voice'?'👍':'👎',()=>undoCompanionFeedback(chat,message),'companion-feedback-marker');
- marker.title=kind==='voice'?'语气样本 · 点此撤销':'修正记录 · 点此撤销';marker.setAttribute('aria-label',kind==='voice'?'撤销点赞':'撤销修正');marker.disabled=loading;
+ marker.title=kind==='voice'?feedbackNotice('语气样本 · 点此撤销'):feedbackNotice('修正记录 · 点此撤销');marker.setAttribute('aria-label',kind==='voice'?feedbackNotice('撤销点赞'):feedbackNotice('撤销修正'));marker.disabled=loading;
 }
 
 /* v0.21 · Archive controls; all writes go through changeCompanionArchive. */
 function companionPinControl(parent,c,archive,key) {
  const pinned=archive.pins?.includes(key);
- const button=wsButton(parent,pinned?'⭐ 已珍藏':'☆ 珍藏',async()=>{await toggleCompanionPin(c.id,key);await wsRender();},'companion-pin');
- button.setAttribute('aria-pressed',String(!!pinned));button.setAttribute('aria-label',(pinned?'取消珍藏 ':'珍藏 ')+key);
+ const button=wsButton(parent,pinned?feedbackNotice('⭐ 已珍藏'):feedbackNotice('☆ 珍藏'),async()=>{await toggleCompanionPin(c.id,key);await wsRender();},'companion-pin');
+ button.setAttribute('aria-pressed',String(!!pinned));button.setAttribute('aria-label',pinned?feedbackNotice('取消珍藏 {key}',{key}):feedbackNotice('珍藏 {key}',{key}));
  button.addEventListener('click',event=>{event.preventDefault();event.stopPropagation();});return button;
 }
 function renderCompanionEmotionScore(parent,record) {
  if(!Number.isInteger(record.emotion)||record.emotion<1||record.emotion>5)return;
  const dot=wsEl(parent,'span','●'.repeat(record.emotion)+'○'.repeat(5-record.emotion),'companion-emotion-score');
- dot.title='情绪强度 '+record.emotion+'/5'+(record.emotionNote?' · '+record.emotionNote:'');dot.setAttribute('aria-label',dot.title);
+ dot.title=feedbackNotice('情绪强度 {score}/5',{score:fmtNumber(record.emotion)})+(record.emotionNote?' · '+record.emotionNote:'');dot.setAttribute('aria-label',dot.title);
 }
 function renderCompanionMemoryControls(host,c,archive) {
  companionFeedbackCache.set(c.id,archive);
  const controls=wsEl(host,'section',null,'section companion-memory-options');controls.dataset.memoryOptions='true';
  const label=wsEl(controls,'label',null,'check'),emotion=wsEl(label,'input');emotion.type='checkbox';emotion.checked=companionSettings(archive).emotion;emotion.id='companionEmotionEnabled';
- wsEl(label,'span','记住情绪强度');emotion.onchange=()=>runUI(async()=>{await setCompanionArchiveSetting(c.id,'emotion',emotion.checked);await wsRender();});
- wsEl(controls,'p','关掉后保留已有分数，只是不再按情绪给记忆排序。重新打开即可继续使用。','help');
- wsButton(controls,'补算情绪强度',()=>openCompanionEmotionBackfill(c.id));
- const plan=emotionBackfillPlan(archive);wsEl(controls,'p',plan.days.length?'还有 '+plan.days.length+' 天没有情绪分数。':'已有日期均已打分；新日期会在整理时按开关处理。','help');
- const open=wsEl(host,'section',null,'section companion-open-items');open.dataset.archiveSection='open';wsEl(open,'h3','没做完的事');
+ wsEl(label,'span',feedbackNotice('记住情绪强度'));emotion.onchange=()=>runUI(async()=>{await setCompanionArchiveSetting(c.id,'emotion',emotion.checked);await wsRender();});
+ wsEl(controls,'p',feedbackNotice('关掉后保留已有分数，只是不再按情绪给记忆排序。重新打开即可继续使用。'),'help');
+ wsButton(controls,feedbackNotice('补算情绪强度'),()=>openCompanionEmotionBackfill(c.id));
+ const plan=emotionBackfillPlan(archive);wsEl(controls,'p',plan.days.length?feedbackNotice('还有 {n} 天没有情绪分数。',{n:companionDisplayCount(plan.days.length)}):feedbackNotice('已有日期均已打分；新日期会在整理时按开关处理。'),'help');
+ const open=wsEl(host,'section',null,'section companion-open-items');open.dataset.archiveSection='open';wsEl(open,'h3',feedbackNotice('没做完的事'));
  const opening=wsEl(open,'label',null,'check'),work=wsEl(opening,'input');work.type='checkbox';work.checked=companionSettings(archive).workOpening;work.id='companionWorkOpening';
- wsEl(opening,'span','开场也可以提工作上没做完的事');work.onchange=()=>runUI(async()=>{await setCompanionArchiveSetting(c.id,'workOpening',work.checked);await wsRender();});
+ wsEl(opening,'span',feedbackNotice('开场也可以提工作上没做完的事'));work.onchange=()=>runUI(async()=>{await setCompanionArchiveSetting(c.id,'workOpening',work.checked);await wsRender();});
  const rerender=async fn=>{await fn();await wsRender();};
- for(const [kind,title] of [['life','生活'],['work','工作']]){
+ for(const [kind,title] of [['life',feedbackNotice('生活')],['work',feedbackNotice('工作')]]){
   const section=wsEl(open,'section',null,'companion-open-group');wsEl(section,'h4',title);
   const records=archive.open.filter(item=>item.kind===kind&&companionInFlight(item)).sort((a,b)=>safe(b.since).localeCompare(safe(a.since)));
-  if(!records.length)wsEl(section,'p','没有待处理的'+title+'事项。','help');
+  if(!records.length)wsEl(section,'p',feedbackNotice("没有待处理的{title}事项。",{title}),'help');
   for(const item of records){
    const card=wsEl(section,'div',null,'companion-open-item');card.dataset.openId=item.id;
    wsEl(card,'p',item.text,'companion-open-text');
    const due=companionOpenDue(item);
-   if(due||item.remind)wsEl(card,'small',[item.awaiting?'待确认':item.repeat?'下次':due?'到期日':'',due,item.remind?'已要求提醒':''].filter(Boolean).join(' · '),'help');
-   wsEl(card,'small','提到于 '+item.since+' · 最近提到 '+item.lastSeen+' · 来源 '+item.source,'help');
+   if(due||item.remind)wsEl(card,'small',[item.awaiting?feedbackNotice('待确认'):item.repeat?feedbackNotice('下次'):due?feedbackNotice('到期日'):'',companionDisplayDate(due),item.remind?feedbackNotice('已要求提醒'):''].filter(Boolean).join(' · '),'help');
+   wsEl(card,'small',feedbackNotice('提到于 {since} · 最近提到 {last} · 来源 {from}',{since:companionDisplayDate(item.since),last:companionDisplayDate(item.lastSeen),from:item.source}),'help');
    const actions=wsEl(card,'div',null,'actions');companionPinControl(actions,c,archive,'open:'+item.id);
-   wsButton(actions,'已解决',()=>rerender(()=>setCompanionOpenStatus(c.id,item.id,'done')));
-   wsButton(actions,'不用再提',()=>rerender(()=>setCompanionOpenStatus(c.id,item.id,'dropped')));
-   wsButton(actions,kind==='life'?'改成工作':'改成生活',()=>rerender(()=>setCompanionOpenKind(c.id,item.id,kind==='life'?'work':'life')));
-   if(item.source?.startsWith('day:'))wsButton(actions,'查看来源日期',()=>{
+   wsButton(actions,feedbackNotice('已解决'),()=>rerender(()=>setCompanionOpenStatus(c.id,item.id,'done')));
+   wsButton(actions,feedbackNotice('不用再提'),()=>rerender(()=>setCompanionOpenStatus(c.id,item.id,'dropped')));
+   wsButton(actions,kind==='life'?feedbackNotice('改成工作'):feedbackNotice('改成生活'),()=>rerender(()=>setCompanionOpenKind(c.id,item.id,kind==='life'?'work':'life')));
+   if(item.source?.startsWith('day:'))wsButton(actions,feedbackNotice('查看来源日期'),()=>{
     const target=$('companion-date-'+item.source.slice(4));if(target){target.hidden=false;target.open=true;target.scrollIntoView({block:'center'});}
    });
   }
  }
  const ended=archive.open.filter(item=>!companionInFlight(item));
- if(ended.length){const history=wsEl(open,'details');wsEl(history,'summary','已解决 / 不再提醒（'+ended.length+'）');for(const item of ended)wsEl(history,'p',({done:'已解决',lapsed:'已过宽限期',unconfirmed:'未确认'}[item.status]||'不再提醒')+' · '+item.text+' · '+(companionOpenDue(item)||item.since),'help');}
+ if(ended.length){const history=wsEl(open,'details');wsEl(history,'summary',feedbackNotice('已解决 / 不再提醒（{n}）',{n:companionDisplayCount(ended.length)}));for(const item of ended)wsEl(history,'p',({done:feedbackNotice('已解决'),lapsed:feedbackNotice('已过宽限期'),unconfirmed:feedbackNotice('未确认')}[item.status]||feedbackNotice('不再提醒'))+' · '+item.text+' · '+companionDisplayDate(companionOpenDue(item)||item.since),'help');}
  renderCompanionFeedbackArchive(host,c,archive,'corrections');renderCompanionFeedbackArchive(host,c,archive,'voice');
 }
 async function openCompanionEmotionBackfill(characterId) {
  if(!idle())return;
  const plan=emotionBackfillPlan(await getCompanionArchive(characterId));
- if(!plan.days.length){showToast('所有日期都已有事件情绪强度。');return;}
- if(!await siteConfirm('将补算 '+plan.days.length+' 天，分 '+plan.batches+' 批（每批最多 20 天）。只发送每天的摘要和事件要点，不发送原文。\n'+plan.estimateText+'\n可以中途停止，已完成的分数会保留。','补算情绪强度','开始补算'))return;
- const {dialog,body}=companionFeedbackDialog('补算情绪强度');dialog.dataset.emotionBackfill='true';
- const status=wsEl(body,'p','正在准备…');status.setAttribute('role','status');
+ if(!plan.days.length){showToast(feedbackNotice('所有日期都已有事件情绪强度。'));return;}
+ if(!await siteConfirm(feedbackNotice('将补算 {days} 天，分 {batches} 批（每批最多 20 天）。只发送每天的摘要和事件要点，不发送原文。\n{estimate}\n可以中途停止，已完成的分数会保留。',{days:companionDisplayCount(plan.days.length),batches:companionDisplayCount(plan.batches),estimate:plan.estimateText}),feedbackNotice('补算情绪强度'),feedbackNotice('开始补算')))return;
+ const {dialog,body}=companionFeedbackDialog(t('补算情绪强度'));dialog.dataset.emotionBackfill='true';
+ const status=wsEl(body,'p',feedbackNotice('正在准备…'));status.setAttribute('role','status');
  const progress=wsEl(body,'progress');progress.max=plan.days.length;progress.value=0;
- const actions=wsEl(body,'div',null,'actions'),stop=wsEl(actions,'button','停止补算'),retry=wsEl(actions,'button','重试未完成的批次'),done=wsEl(actions,'button','关闭');
+ const actions=wsEl(body,'div',null,'actions'),stop=wsEl(actions,'button',feedbackNotice('停止补算')),retry=wsEl(actions,'button',feedbackNotice('重试未完成的批次')),done=wsEl(actions,'button',feedbackNotice('关闭'));
  for(const button of [stop,retry,done])button.type='button';retry.hidden=done.hidden=true;
  let controller=null,stopped=false;
  const run=async()=>{
-  controller=new AbortController();stopped=false;stop.hidden=false;stop.disabled=false;retry.hidden=done.hidden=true;status.textContent='正在补算…';
+  controller=new AbortController();stopped=false;stop.hidden=false;stop.disabled=false;retry.hidden=done.hidden=true;status.textContent=feedbackNotice('正在补算…');
   try{
-   await backfillCompanionEmotion(characterId,{signal:controller.signal,onProgress:info=>{
-    progress.value=info.completed;progress.max=info.total;status.textContent='已完成 '+info.completed+' / '+info.total+' 天 · 第 '+info.batch+' / '+info.batches+' 批';
-   }});
-   status.textContent=stopped?'已停止，完成的分数已保留。':'情绪分数已补算完成。';
+   const onProgress=info=>{
+    progress.value=info.completed;progress.max=info.total;status.textContent=feedbackNotice('已完成 {done} / {total} 天 · 第 {batch} / {batches} 批',{done:companionDisplayCount(info.completed),total:companionDisplayCount(info.total),batch:companionDisplayCount(info.batch),batches:companionDisplayCount(info.batches)});
+   };
+   await backfillCompanionEmotion(characterId,{signal:controller.signal,onProgress});
+   status.textContent=stopped?feedbackNotice('已停止，完成的分数已保留。'):feedbackNotice('情绪分数已补算完成。');
   }catch(error){
-   status.textContent=controller.signal.aborted?'已停止，完成的分数已保留。':'本批未完成：'+API.redact(safe(error.message),keyFor())+'。已经完成的分数仍在。';
+   status.textContent=controller.signal.aborted?feedbackNotice('已停止，完成的分数已保留。'):feedbackNotice('本批未完成：{error}。已经完成的分数仍在。',{error:API.redact(safe(error.message),keyFor())});
   }finally{
    stop.hidden=true;done.hidden=false;const remaining=emotionBackfillPlan(await getCompanionArchive(characterId));retry.hidden=!remaining.days.length;
   }
  };
- stop.onclick=()=>{stopped=true;controller?.abort();stop.disabled=true;status.textContent='正在停止，已完成的分数会保留…';};
+ stop.onclick=()=>{stopped=true;controller?.abort();stop.disabled=true;status.textContent=feedbackNotice('正在停止，已完成的分数会保留…');};
  retry.onclick=()=>run().catch(showError);done.onclick=()=>dialog.close('complete');
  dialog.addEventListener('close',()=>{controller?.abort();if(wsPage.endsWith('/memory'))wsRender().catch(showError);},{once:true});dialog.showModal();await run();
 }
@@ -1381,7 +1390,7 @@ function applyCompanionManualRules(archive,kind,valid){
 }
 async function saveCompanionFeedbackManualRules(characterId,kind,rules,manual=null) {
  const valid=validateCompanionFeedbackRules(rules,kind);
- if(manual)return RoleEditorsC6.stageManual(manual.draft,manual.node,manual.archive,{type:'rules',kind,rules:valid,label:kind==='voice'?'语气特征':'修正规则'});
+ if(manual)return RoleEditorsC6.stageManual(manual.draft,manual.node,manual.archive,{type:'rules',kind,rules:valid,label:kind==='voice'?feedbackNotice('语气特征'):feedbackNotice('修正规则')});
  await changeCompanionArchive(characterId,archive=>applyCompanionManualRules(archive,kind,valid));await refreshCompanionFeedback(characterId,{render:false});
 }
 async function deleteCompanionFeedbackEntry(characterId,kind,bucket,entry) {
@@ -1400,53 +1409,53 @@ function renderCompanionFeedbackArchive(host,c,archive,kind) {
  if(draft)archive=RoleEditorsC6.archiveView(draft,archive);
  const independent=()=>{checkReplyRole(c.id);if(draft){RoleEditorsC6.assertView(draft,host);RoleEditorsC6.assertIndependent(draft,[kind]);}};
  const data=companionFeedbackData(archive,kind),voice=kind==='voice',section=wsEl(host,'section',null,'section companion-feedback-section');
- section.dataset.archiveSection=kind;wsEl(section,'h3',voice?'语气样本 · 就是这个味儿':'修正记录 · Ta不会这么说');
- wsEl(section,'p',voice?'最多带上最近 4 条原文样本。工作对话的赞会保留标记，不用于语气样本或提炼。':'每次只带上最近 6 条原文；更早的记录可以提炼成规则。','help');
- const area=wsEl(wsEl(section,'label',voice?'语气特征（每行一条）':'修正规则（每行一条）','field'),'textarea');area.rows=4;area.value=data.rules.join('\n');area.setAttribute('aria-label',voice?'语气特征':'修正规则');
- wsEl(section,'p','最多 '+companionFeedbackLimits[kind].rules+' 条，每条最多 40 字。修改文字后点保存。','help');
+ section.dataset.archiveSection=kind;wsEl(section,'h3',voice?feedbackNotice('语气样本 · 就是这个味儿'):feedbackNotice('修正记录 · Ta不会这么说'));
+ wsEl(section,'p',voice?feedbackNotice('最多带上最近 4 条原文样本。工作对话的赞会保留标记，不用于语气样本或提炼。'):feedbackNotice('每次只带上最近 6 条原文；更早的记录可以提炼成规则。'),'help');
+ const area=wsEl(wsEl(section,'label',voice?feedbackNotice('语气特征（每行一条）'):feedbackNotice('修正规则（每行一条）'),'field'),'textarea');area.rows=4;area.value=data.rules.join('\n');area.setAttribute('aria-label',voice?feedbackNotice('语气特征'):feedbackNotice('修正规则'));
+ wsEl(section,'p',feedbackNotice('最多 {n} 条，每条最多 40 字。修改文字后点保存。',{n:companionDisplayCount(companionFeedbackLimits[kind].rules)}),'help');
  const actions=wsEl(section,'div',null,'actions');
- wsButton(actions,(draft?'暂存':'保存')+(voice?'语气特征':'修正规则'),async()=>{checkReplyRole(c.id);await saveCompanionFeedbackManualRules(c.id,kind,area.value.split('\n'),manual);if(draft)return;showToast('已保存。');await wsRender();});
- const distill=wsButton(actions,'提炼较早的'+(voice?'样本':'修正'),async()=>{independent();await offerCompanionFeedbackDistill(c.id,kind);await wsRender();});distill.disabled=data.raw.length<=companionFeedbackLimits[kind].raw;
- if(voice&&data.rules.some(rule=>!companionVoiceRules(data).includes(rule)))wsEl(section,'p','部分规则的来源已改成工作对话，已暂停用于语气提示。你可以手动改写这些规则，或把来源对话改回陪伴。','help');
- if(!data.raw.length)wsEl(section,'p','还没有原文记录。可以在陪伴回复的“…”菜单里添加。','help');
+ wsButton(actions,draft?(voice?feedbackNotice('暂存语气特征'):feedbackNotice('暂存修正规则')):(voice?feedbackNotice('保存语气特征'):feedbackNotice('保存修正规则')),async()=>{checkReplyRole(c.id);await saveCompanionFeedbackManualRules(c.id,kind,area.value.split('\n'),manual);if(draft)return;showToast(feedbackNotice('已保存。'));await wsRender();});
+ const distill=wsButton(actions,voice?feedbackNotice('提炼较早的样本'):feedbackNotice('提炼较早的修正'),async()=>{independent();await offerCompanionFeedbackDistill(c.id,kind);await wsRender();});distill.disabled=data.raw.length<=companionFeedbackLimits[kind].raw;
+ if(voice&&data.rules.some(rule=>!companionVoiceRules(data).includes(rule)))wsEl(section,'p',feedbackNotice('部分规则的来源已改成工作对话，已暂停用于语气提示。你可以手动改写这些规则，或把来源对话改回陪伴。'),'help');
+ if(!data.raw.length)wsEl(section,'p',feedbackNotice('还没有原文记录。可以在陪伴回复的“…”菜单里添加。'),'help');
  for(const entry of [...data.raw].reverse()){
   const detail=wsEl(section,'details',null,'companion-feedback-entry');
-  wsEl(detail,'summary',companionDate(entry.at)+' · '+companionFeedbackText(voice?entry.text:entry.quote,60)+(voice&&!companionVoiceEligible(entry,data)?' · 工作，仅记录':''));
-  const original=wsEl(wsEl(detail,'label','原文','field'),'textarea');original.rows=3;original.value=voice?entry.text:entry.quote;original.maxLength=voice?800:600;original.setAttribute('aria-label',voice?'语气样本原文':'修正原句');
-  let reason;if(!voice){reason=wsEl(wsEl(detail,'label','为什么 / Ta 会怎么说','field'),'textarea');reason.rows=2;reason.maxLength=2000;reason.value=entry.reason||'';reason.setAttribute('aria-label','修正原因');}
-  wsEl(detail,'small','来源对话：'+entry.chatId+' · '+fmtWhen(entry.at),'help');
+  wsEl(detail,'summary',companionDisplayDate(companionDate(entry.at))+' · '+companionFeedbackText(voice?entry.text:entry.quote,60)+(voice&&!companionVoiceEligible(entry,data)?feedbackNotice(' · 工作，仅记录'):''));
+  const original=wsEl(wsEl(detail,'label',feedbackNotice('原文'),'field'),'textarea');original.rows=3;original.value=voice?entry.text:entry.quote;original.maxLength=voice?800:600;original.setAttribute('aria-label',voice?feedbackNotice('语气样本原文'):feedbackNotice('修正原句'));
+  let reasonInput;if(!voice){reasonInput=wsEl(wsEl(detail,'label',feedbackNotice('为什么 / Ta 会怎么说'),'field'),'textarea');reasonInput.rows=2;reasonInput.maxLength=2000;reasonInput.value=entry.reason||'';reasonInput.setAttribute('aria-label',feedbackNotice('修正原因'));}
+  wsEl(detail,'small',feedbackNotice('来源对话：{chat} · {when}',{chat:entry.chatId,when:slothLanguage==='en'?fmtDateTime(entry.at):fmtWhen(entry.at)}),'help');
   const row=wsEl(detail,'div',null,'actions');
-  wsButton(row,draft?'暂存原文修改':'保存原文修改',async()=>{
-   const text=companionFeedbackText(original.value,voice?400:300);if(!text)throw appError('原文不能为空。');
-   if(draft)return RoleEditorsC6.stageManual(draft,host,manual.archive,{type:'raw',kind,id:entry.id,chatId:entry.chatId,messageId:entry.messageId,text,reason:reason?.value,label:'原文 · '+entry.id});
+  wsButton(row,draft?feedbackNotice('暂存原文修改'):feedbackNotice('保存原文修改'),async()=>{
+   const text=companionFeedbackText(original.value,voice?400:300);if(!text)throw appError(feedbackNotice('原文不能为空。'));
+   if(draft)return RoleEditorsC6.stageManual(draft,host,manual.archive,{type:'raw',kind,id:entry.id,chatId:entry.chatId,messageId:entry.messageId,text,reason:reasonInput?.value,label:feedbackNotice('原文 · {id}',{id:entry.id})});
    checkReplyRole(c.id);
-   await changeCompanionArchive(c.id,a=>{const target=a[kind].raw.find(r=>r.id===entry.id);if(!target)return;if(voice)target.text=text;else{target.quote=text;target.reason=companionFeedbackText(reason.value,2000);delete target.bansReviewed;refreshCompanionBans(a.corrections);}target.editedAt=iso();});
-   await refreshCompanionFeedback(c.id,{render:false});showToast('已保存原文修改。');await wsRender();
+   await changeCompanionArchive(c.id,a=>{const target=a[kind].raw.find(r=>r.id===entry.id);if(!target)return;if(voice)target.text=text;else{target.quote=text;target.reason=companionFeedbackText(reasonInput.value,2000);delete target.bansReviewed;refreshCompanionBans(a.corrections);}target.editedAt=iso();});
+   await refreshCompanionFeedback(c.id,{render:false});showToast(feedbackNotice('已保存原文修改。'));await wsRender();
   });
-  if(entry.messageId)wsButton(row,'查看来源',()=>openCompanionSource({chatId:entry.chatId,id:entry.messageId}));
-  wsButton(row,'删除这条',async()=>{independent();await deleteCompanionFeedbackEntry(c.id,kind,'raw',entry);await wsRender();});
+  if(entry.messageId)wsButton(row,feedbackNotice('查看来源'),()=>openCompanionSource({chatId:entry.chatId,id:entry.messageId}));
+  wsButton(row,feedbackNotice('删除这条'),async()=>{independent();await deleteCompanionFeedbackEntry(c.id,kind,'raw',entry);await wsRender();});
  }
- const history=wsEl(section,'details',null,'companion-feedback-history');wsEl(history,'summary','提炼前的原文历史（'+data.history.length+'）');
- if(!data.history.length)wsEl(history,'p','提炼后，原文和来源会保留在这里。','help');
+ const history=wsEl(section,'details',null,'companion-feedback-history');wsEl(history,'summary',feedbackNotice('提炼前的原文历史（{n}）',{n:companionDisplayCount(data.history.length)}));
+ if(!data.history.length)wsEl(history,'p',feedbackNotice('提炼后，原文和来源会保留在这里。'),'help');
  for(const entry of [...data.history].reverse()){
   const row=wsEl(history,'section',null,'companion-feedback-entry');wsEl(row,'blockquote',voice?entry.text:entry.quote);
   if(entry.reason)wsEl(row,'p',entry.reason);
-  wsEl(row,'small',companionDate(entry.at)+' · 来源对话：'+entry.chatId+(entry.retracted?' · 已撤销标记':''),'help');
-  const actions=wsEl(row,'div',null,'actions');if(entry.messageId)wsButton(actions,'查看来源',()=>openCompanionSource({chatId:entry.chatId,id:entry.messageId}));
-  wsButton(actions,'删除历史原文',async()=>{independent();await deleteCompanionFeedbackEntry(c.id,kind,'history',entry);await wsRender();});
+  wsEl(row,'small',feedbackNotice('{date} · 来源对话：{chat}',{date:companionDisplayDate(companionDate(entry.at)),chat:entry.chatId})+(entry.retracted?feedbackNotice(' · 已撤销标记'):''),'help');
+  const actions=wsEl(row,'div',null,'actions');if(entry.messageId)wsButton(actions,feedbackNotice('查看来源'),()=>openCompanionSource({chatId:entry.chatId,id:entry.messageId}));
+  wsButton(actions,feedbackNotice('删除历史原文'),async()=>{independent();await deleteCompanionFeedbackEntry(c.id,kind,'history',entry);await wsRender();});
  }
 }
 /* End v0.21 feedback UI. */
 
 /* v0.21: user-selected companion options. No per-turn state enters the fixed prefix. */
-const companionKinds={companion:'陪伴',work:'工作',mixed:'混合'};
+const companionKinds=typeof t==='function'?{companion:t('陪伴'),work:t('工作'),mixed:t('混合@@对话标签')}:{companion:'陪伴',work:'工作',mixed:'混合'};
 const companionOwnLifeChoices={
- unset:['完全不指定（默认，交给模型和人设）','',''],
- none:['不编：只说档案里有的事','你自己的日常只说档案和对话里已有的；没有的就不编，可以说“今天没什么特别的”。','For your own daily life, mention only what is already in the archives or conversation. Do not invent missing details; you can say “Nothing special today.”'],
- small:['只编小事','你可以有些不影响设定的小日常（吃了什么、看了什么、天气让你想到什么），但不编重大事件、新的人物或新的经历。','You may invent small everyday details that do not change your established identity, such as a meal, something you read, or a thought prompted by the weather. Do not invent major events, new people, or new life experiences.'],
- free:['自由发挥','你可以自由地过自己的日子，编出合理的经历和小事，但要和人设、档案保持一致，说过的就算数。','You may freely imagine plausible experiences and everyday details in your own life. Keep them consistent with your persona and archives, and honor what you have already said happened.']
+ unset:[t('完全不指定（默认，交给模型和人设）'),'',''],
+ none:[t('不编：只说档案里有的事'),'你自己的日常只说档案和对话里已有的；没有的就不编，可以说“今天没什么特别的”。','For your own daily life, mention only what is already in the archives or conversation. Do not invent missing details; you can say “Nothing special today.”'],
+ small:[t('只编小事'),'你可以有些不影响设定的小日常（吃了什么、看了什么、天气让你想到什么），但不编重大事件、新的人物或新的经历。','You may invent small everyday details that do not change your established identity, such as a meal, something you read, or a thought prompted by the weather. Do not invent major events, new people, or new life experiences.'],
+ free:[t('自由发挥'),'你可以自由地过自己的日子，编出合理的经历和小事，但要和人设、档案保持一致，说过的就算数。','You may freely imagine plausible experiences and everyday details in your own life. Keep them consistent with your persona and archives, and honor what you have already said happened.']
 };
-const companionPromptFuture='打开提示词组装';
+const companionPromptFuture=t('打开提示词组装');
 function companionChatKind(chat){
  const kind=chat?.companion?.kind||chat?.companionKind;
  return Object.hasOwn(companionKinds,kind)?kind:'companion';
@@ -1477,7 +1486,7 @@ function companionIdentityGuard(chat){
 }
 async function renderCompanionOwnLife(parent,c){
  const panel=wsEl(parent,'fieldset',null,'companion-own-life');
- wsEl(panel,'legend','角色自己的日常');
+ wsEl(panel,'legend',t('角色自己的日常'));
  const archive=await getCompanionArchive(c.id);
  if(!panel.isConnected)return;
  const value=archive.settings?.ownLife||'unset';const saved=fieldSaved(panel);
@@ -1488,15 +1497,16 @@ async function renderCompanionOwnLife(parent,c){
   input.onchange=()=>runUI(async()=>{
    await setCompanionArchiveSetting(c.id,'ownLife',key);
    if(currentChat?.characterId===c.id)companionReferences.set(currentChat,await getCompanionArchive(c.id));
-   saved('已保存');
+   saved(t('已保存'));
   });
  }
- wsEl(panel,'p','当下的互动（比如你说我回来了，角色抱你一下）不受这里影响。','help');
+ wsEl(panel,'p',t('当下的互动（比如你说我回来了，角色抱你一下）不受这里影响。'),'help');
 }
 function companionArchiveHasContent(archive){
  return !!(Object.keys(archive?.days||{}).length||Object.keys(archive?.topics||{}).length||safe(archive?.relationship?.text).trim()||safe(archive?.userProfile?.text).trim());
 }
 async function renderCompanionPersonaNotice(parent,c,{chat=false}={}){
+ const cardNotice=typeof t==='function'?t:key=>key;
  const archive=await getCompanionArchive(c.id);
  if(!parent.isConnected)return;
  const info=SlothCloud.companionStatus(c.id);
@@ -1505,10 +1515,10 @@ async function renderCompanionPersonaNotice(parent,c,{chat=false}={}){
  const box=wsEl(parent,'aside',null,'companion-persona-warning');
  box.dataset.personaWarning='';box.setAttribute('role','status');
  if(!pending||!SlothCloud.renderPendingCompanionNotice(box,c,()=>chat?renderCompanionChatNotice():wsRender()))
-  wsEl(box,'p','这个角色还没有人设，陪伴时角色没有可参考的人设。可以从导入的对话生成人设草稿，或者手写几句。');
- wsButton(box,'生成人设草稿 / 手写',async()=>{
+  wsEl(box,'p',cardNotice('这个角色还没有人设，陪伴时角色没有可参考的人设。可以从导入的对话生成人设草稿，或者手写几句。'));
+ wsButton(box,cardNotice('生成人设草稿 / 手写'),async()=>{
   await wsGo('character/'+encodeURIComponent(c.id)+'/card');
-  const button=[...$('wsPage').querySelectorAll('button')].find(x=>x.textContent==='从记忆档案生成草稿');
+  const button=$('wsPage').querySelector('[data-persona-draft]');
   const section=button?.closest('details');if(section)section.open=true;
   (button?.closest('section')||$('wsPage').querySelector('[data-persona-description]'))?.scrollIntoView({block:'center'});
  });
@@ -1569,7 +1579,7 @@ function reclassifyCompanionDays(archive,chats,changedIds=null){
 }
 async function setCompanionChatKinds(ids,kind){
  if(!idle())return;
- if(!Object.hasOwn(companionKinds,kind))throw appError('请选择陪伴、工作或混合。');
+ if(!Object.hasOwn(companionKinds,kind))throw appError(t('请选择陪伴、工作或混合。'));
  const roles=new Set(),changedIds=new Set();
  for(const id of [...new Set(ids)]){
   const chat=currentChat?.id===id?currentChat:await db.getChat(id);
@@ -1601,13 +1611,13 @@ async function setCompanionChatKinds(ids,kind){
   }
   if(currentChat?.characterId===id){companionReferences.set(currentChat,await getCompanionArchive(id));librarianResults.delete(currentChat);}
  }
- await refreshList();showToast('已设为'+companionKinds[kind]+'。');
+ await refreshList();showToast(t('已设为{kind}。',{kind:companionKinds[kind]}));
  scheduleCompanionArchives();
 }
 function renderCompanionKindSelect(parent,chat,{settings=false,rowMenu=false}={}){
  if(!chat?.companion)return;
- const label=wsEl(parent,'label',settings?'对话标签':rowMenu?'分类':null,settings?'field':rowMenu?'field companion-kind-label':'companion-kind-label');
- const select=wsEl(label,'select');select.dataset.chatKind=chat.id;select.setAttribute('aria-label','对话标签：'+(chat.title||'当前对话'));
+ const label=wsEl(parent,'label',settings?t('对话标签'):rowMenu?t('分类'):null,settings?'field':rowMenu?'field companion-kind-label':'companion-kind-label');
+ const select=wsEl(label,'select');select.dataset.chatKind=chat.id;select.setAttribute('aria-label',t('对话标签：{title}',{title:chat.title||t('当前对话')}));
  for(const [key,text] of Object.entries(companionKinds))select.add(new Option(text,key));
  select.value=companionChatKind(chat);
  select.onchange=()=>runUI(async()=>{
@@ -1615,7 +1625,7 @@ function renderCompanionKindSelect(parent,chat,{settings=false,rowMenu=false}={}
   await setCompanionChatKinds([chat.id],value);
   if(wsPage.startsWith('chat/'))renderAll();else await wsRender();
  });
- if(settings)wsEl(label,'small','工作内容只保留一行概要，不作为人设或语气样本；混合对话会压缩其中的工作内容。','help');
+ if(settings)wsEl(label,'small',t('工作内容只保留一行概要，不作为人设或语气样本；混合对话会压缩其中的工作内容。'),'help');
 }
 function renderCompanionChatKindOptions(){
  const options=$('wsChatOptions').querySelector('.dialog-body');
@@ -1627,17 +1637,17 @@ function renderCompanionChatKindOptions(){
 function renderCompanionBatch(parent,chats){
  const eligible=chats.filter(chat=>chat.companion);
  if(eligible.length<2)return;
- const details=wsEl(parent,'details',null,'companion-batch');wsEl(details,'summary','批量设置对话标签');
- wsEl(details,'p','默认全部是“陪伴”。只有干活用的对话需要改成“工作”或“混合”，改了以后它不会拿来提炼人设和语气。','help');
+ const details=wsEl(parent,'details',null,'companion-batch');wsEl(details,'summary',t('批量设置对话标签'));
+ wsEl(details,'p',t('默认全部是“陪伴”。只有干活用的对话需要改成“工作”或“混合”，改了以后它不会拿来提炼人设和语气。'),'help');
  const body=wsEl(details,'div',null,'companion-batch-body'),selected=new Set();
  for(const chat of eligible){
   const label=wsEl(body,'label',null,'companion-choice'),box=wsEl(label,'input');box.type='checkbox';
-  label.append(document.createTextNode((chat.title||'未命名对话')+' · '+companionKinds[companionChatKind(chat)]));
+  label.append(document.createTextNode((chat.title||t('未命名对话'))+' · '+companionKinds[companionChatKind(chat)]));
   box.onchange=()=>{if(box.checked)selected.add(chat.id);else selected.delete(chat.id);};
  }
  const actions=wsEl(body,'div',null,'actions');
- for(const [kind,text] of Object.entries(companionKinds))wsButton(actions,'所选设为'+text,async()=>{
-  if(!selected.size)throw appError('先勾选要修改的对话。');
+ for(const [kind,text] of Object.entries(companionKinds))wsButton(actions,t("所选设为{text}",{text}),async()=>{
+  if(!selected.size)throw appError(t('先勾选要修改的对话。'));
   await setCompanionChatKinds([...selected],kind);await wsRender();
  });
 }
@@ -1669,16 +1679,16 @@ function renderImportEmotionOption(parent,archive,onChange){
  archive.settings??={};
  const label=wsEl(parent,'label',null,'companion-emotion-card');
  const input=wsEl(label,'input');input.type='checkbox';input.checked=archive.settings.emotion!==false;
- input.setAttribute('aria-label','记住情绪强度（推荐）');
- const content=wsEl(label,'span');wsEl(content,'strong','记住情绪强度（推荐）');
- wsEl(content,'span','每件事会有一个 1–5 的分数：吵架、表白、难过的那件事会更容易被想起，平淡的日子慢慢变淡。整理时多花一点点费用。之后可以在角色页关掉。','help');
+ input.setAttribute('aria-label',t('记住情绪强度（推荐）'));
+ const content=wsEl(label,'span');wsEl(content,'strong',t('记住情绪强度（推荐）'));
+ wsEl(content,'span',t('每件事会有一个 1–5 的分数：吵架、表白、难过的那件事会更容易被想起，平淡的日子慢慢变淡。整理时多花一点点费用。之后可以在角色页关掉。'),'help');
  input.onchange=()=>{archive.settings.emotion=input.checked;if(onChange)runUI(onChange);};
  return input;
 }
 function renderImportCompanionKinds(panel,job){
  const sources=companionImportSources(job);
  if(!sources.length)return;
- const section=wsEl(panel,'details',null,'companion-batch');wsEl(section,'summary','导入的对话 · 陪伴 / 工作 / 混合');
+ const section=wsEl(panel,'details',null,'companion-batch');wsEl(section,'summary',t('导入的对话 · 陪伴 / 工作 / 混合'));
  const body=wsEl(section,'div',null,'companion-batch-body'),selected=new Set();
  for(const source of sources){
   const label=wsEl(body,'label',null,'companion-choice'),box=wsEl(label,'input');box.type='checkbox';
@@ -1686,7 +1696,7 @@ function renderImportCompanionKinds(panel,job){
   box.onchange=()=>{if(box.checked)selected.add(source.id);else selected.delete(source.id);};
  }
  const apply=async kind=>{
-  if(!selected.size)throw appError('先勾选要修改的对话。');
+  if(!selected.size)throw appError(t('先勾选要修改的对话。'));
   const editedName=$('importPersonaName')?.value;
   const editedDescription=$('importPersonaDescription')?.value;
   const userEdited=editedDescription!==undefined&&editedDescription!==(job.personaDraft?.description||'');
@@ -1704,17 +1714,17 @@ function renderImportCompanionKinds(panel,job){
   else{job.personaDraft=null;job.personaDraftFailed=true;}
   if(editedName?.trim())job.title=editedName.trim();
   await db.setMeta('importJob',job);showCompanionImportStatus(job);
-  showToast('标签已保存。可按新标签重新生成人设草稿。');
+  showToast(t('标签已保存。可按新标签重新生成人设草稿。'));
  };
  const actions=wsEl(body,'div',null,'actions');
- for(const [kind,text] of Object.entries(companionKinds))wsButton(actions,'所选设为'+text,()=>apply(kind));
+ for(const [kind,text] of Object.entries(companionKinds))wsButton(actions,t("所选设为{text}",{text}),()=>apply(kind));
 }
 function renderCompanionPromptFuture(parent,c=currentCharacter,job=null){
  if(!job&&c?.mode!=='companion')return;
- const button=wsButton(parent,job?'确认保存并'+companionPromptFuture:companionPromptFuture,async()=>{
+ const button=wsButton(parent,job?t('确认保存并打开提示词组装'):companionPromptFuture,async()=>{
   if(job){await applyCompanionImport(job);await openCompanionAssembly(job.id);}
   else await openCompanionAssembly(c.id);
  },'link companion-prompt-link');
- button.title=job?'保存已整理的角色与档案，并打开提示词组装':'';
+ button.title=job?t('保存已整理的角色与档案，并打开提示词组装'):'';
 }
 

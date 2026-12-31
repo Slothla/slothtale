@@ -20,9 +20,10 @@ def version(root):
 def tree(directory,prefix=''):
     return {prefix+p.relative_to(directory).as_posix():p for p in sorted(directory.rglob('*')) if p.is_file()}
 
-def build(root,dest):
+def build(root,dest,default_lang='au'):
     # Both packages come from the public build.
-    subprocess.run([sys.executable,'-B',str(root/'tools/assemble.py'),'--profile','public','--output',str(dest)],check=True)
+    subprocess.run([sys.executable,'-B',str(root/'tools/assemble.py'),'--profile','public','--output',str(dest),
+                    '--default-lang',default_lang],check=True)
 
 def requirements(root):
     """Load the version-controlled list of files every package must contain."""
@@ -92,12 +93,12 @@ def contents(root,built,kind):
     files={name:path for name,path in files.items() if path.is_file()}
     return files,executables
 
-def package(root,dest,denylist=None,generic=False):
+def package(root,dest,denylist=None,generic=False,default_lang='au'):
     root=root.resolve();dest.mkdir(parents=True,exist_ok=True)
     spec=requirements(root)
     with tempfile.TemporaryDirectory() as work:
         built=Path(work)
-        build(root,built)
+        build(root,built,default_lang)
         with tempfile.TemporaryDirectory(dir=dest) as stage:
             for kind in KINDS:
                 title=f'SlothTale-{version(root)}-{kind}'
@@ -111,10 +112,11 @@ def package(root,dest,denylist=None,generic=False):
                         info.compress_type=zipfile.ZIP_DEFLATED
                         archive.writestr(info,path.read_bytes())
             from open_package_integrity import check
-            check(root,Path(stage),denylist,generic)
+            check(root,Path(stage),denylist,generic,default_lang)
             for path in sorted(Path(stage).iterdir()):path.replace(dest/path.name)
 if __name__=='__main__':
     parser=argparse.ArgumentParser(description=__doc__)
     parser.add_argument('root',type=Path);parser.add_argument('output',type=Path)
     mode=parser.add_mutually_exclusive_group();mode.add_argument('--denylist',type=Path);mode.add_argument('--generic-only',action='store_true')
-    args=parser.parse_args();package(args.root,args.output,args.denylist,args.generic_only)
+    parser.add_argument('--default-lang',choices=('zh','en','au'),default='au')
+    args=parser.parse_args();package(args.root,args.output,args.denylist,args.generic_only,args.default_lang)

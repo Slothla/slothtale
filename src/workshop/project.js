@@ -1,3 +1,9 @@
+// 存储值与旧备份共用，只在显示时翻译。
+const WorkshopRevisionReason=Object.freeze({
+ edit:'合成或编辑',create:'建立工程',late:'（晚到结果，旁支候选）',
+ audit:'审计最小修复',generate:'生成人物、运行规则与剧情场景',opening:'派生简介与开场',
+ adjust:'局部修改：',reconstruct:'根据聊天证据重建候选卡'
+});
 // Adapts only user-selected File/FileSystemFileHandle capabilities.
 function createWorkshopFileAdapter({handle,requestDownload}={}) {
   const adapter={async read(file,limit) {
@@ -46,7 +52,7 @@ function createWorkshopProject(services, model, fields) {
   function revision(parentRevision,m,options={}) {
     model.validate(m);
     const v={id:services.id(),parentRevision,model:structuredClone(m),contentHash:contentHash(m),state:'candidate',
-      decisions:[],methodVersion:'2026111703',templateVersion:'1',capabilityId:'local',reason:'合成或编辑',
+      decisions:[],methodVersion:'2026111703',templateVersion:'1',capabilityId:'local',reason:WorkshopRevisionReason.edit,
       audit:[],exportPlan:{},createdAt:services.now(),...options};
     checkVersion(v);return v;
   }
@@ -61,7 +67,7 @@ function createWorkshopProject(services, model, fields) {
   }
   function attach(p) { live.set(p,{paused:false,writing:false});return p; }
   function create(m) {
-    const v=revision(null,m,{state:'accepted',reason:'建立工程'});
+    const v=revision(null,m,{state:'accepted',reason:WorkshopRevisionReason.create});
     return attach({format,schemaVersion:1,projectId:services.id(),activeRevision:v.id,versions:[v],
       sources:[],nodes:[],checkpointSeq:1,persistedSeq:0});
   }

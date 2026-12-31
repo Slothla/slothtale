@@ -8,7 +8,7 @@ function rerollModelLabel(model,provider) {
  if(!model)return '';
  const lists=provider?[MODEL_PRESETS[provider]||[]]:Object.values(MODEL_PRESETS);
  const preset=lists.flat().find(item=>item.id===model);
- return (preset?.label||String(model).split('/').at(-1)).replace(/（默认）/gu,'').replace(/^Claude\s+/u,'').trim();
+ return (preset?.shortLabel||preset?.label||String(model).split('/').at(-1)).replace(/^Claude\s+/u,'').trim();
 }
 function replyVersionEntries(message) {
  const raw=Array.isArray(message?.replyVersions)?message.replyVersions:[];
@@ -42,9 +42,9 @@ function renderReplyVersions(parent,message) {
  const versions=replyVersionEntries(message),current=versions.findIndex(item=>item.id===message.id);
  const group=wsEl(parent,'details',null,'reply-versions');
  const mixedModels=new Set(versions.map(entry=>entry.model).filter(Boolean)).size>1;
- wsEl(group,'summary','回复版本 '+(current+1)+' / '+versions.length+(mixedModels&&message.model?' · '+rerollModelLabel(message.model):''));
+ wsEl(group,'summary',t('回复版本 {index} / {total}',{index:current+1,total:versions.length})+(mixedModels&&message.model?' · '+rerollModelLabel(message.model):''));
  for(const [index,entry] of versions.entries()){
-  const button=wsButton(group,'第 '+(index+1)+' 版'+(mixedModels&&entry.model?' · '+rerollModelLabel(entry.model):'')+(entry.id===message.id?'（当前）':''),()=>selectReplyVersion(message.id,entry.id));
+  const button=wsButton(group,t('第 {n} 版',{n:index+1})+(mixedModels&&entry.model?' · '+rerollModelLabel(entry.model):'')+(entry.id===message.id?t('（当前）'):''),()=>selectReplyVersion(message.id,entry.id));
   button.title=entry.model||'';button.disabled=loading||entry.id===message.id;
  }
 }
@@ -55,10 +55,10 @@ async function selectReplyVersion(messageId,versionId) {
  const message=source.messages[index],versions=replyVersionEntries(message),choice=versions.find(item=>item.id===versionId);
  if(!choice||choice.id===message.id)return;
  const historical=index<source.messages.length-1;
- if(historical&&!await siteConfirm('这条之后已有对话。切换回复时会创建独立分支，保留原来的后续对话。','切换回复版本','创建分支并切换'))return;
+ if(historical&&!await siteConfirm(t('这条之后已有对话。切换回复时会创建独立分支，保留原来的后续对话。'),t('切换回复版本'),t('创建分支并切换')))return;
  const target=historical?await forkAt(messageId,{silent:true}):source;
  if(!target)return;
- await db.snapshotChat(target,'切换回复版本前');
+ await db.snapshotChat(target,SnapshotReason.switchReply);
  const at=target.messages.findIndex(item=>item.id===messageId);if(at<0)return;
  rewindMemoryBeforeIndex(target,at);
  const state=choice.replyVersionState;
@@ -78,7 +78,7 @@ async function selectReplyVersion(messageId,versionId) {
  repairMemory(target);repairContextWindow(target,at+1);restoreTrackerAt(target);diceInvalidate(target);worldReplay(target);
  if(state?.pending)target.pending=clone(state.pending);
  target.updatedAt=iso();await persistChat(target);renderAll();
- showToast(historical?'已在新分支中切换回复版本，原对话保留。':'已切换回复版本。');
+ showToast(historical?t('已在新分支中切换回复版本，原对话保留。'):t('已切换回复版本。'));
 }
 function rerollSelectedModel() {
  const selected=$('rerollModel').value;
@@ -86,9 +86,9 @@ function rerollSelectedModel() {
 }
 function renderRerollModelChoices(keep=false) {
  const select=$('rerollModel'),previous=keep?select.value:'__current';
- select.replaceChildren();select.add(new Option('当前模型（默认） · '+rerollModelLabel(chatProfile().model,chatProfile().id),'__current'));
+ select.replaceChildren();select.add(new Option(t('当前模型（默认） · {model}',{model:rerollModelLabel(chatProfile().model,chatProfile().id)}),'__current'));
  for(const item of MODEL_PRESETS[chatProfile().id]||[])select.add(new Option(item.label,item.id));
- select.add(new Option('其他模型 ID…','__custom'));
+ select.add(new Option(t('其他模型 ID…'),'__custom'));
  select.value=[...select.options].some(option=>option.value===previous)?previous:'__current';
  if(!keep)$('rerollModelId').value='';
  updateRerollModelHints();
@@ -98,18 +98,18 @@ function updateRerollModelHints() {
  $('rerollModelIdField').hidden=!custom;
  $('rerollCacheHint').hidden=!model||model===chatProfile().model;
  const target=rerollTargetProfile(model),hint=$('rerollModelCapabilities');
- if(custom&&!model){hint.textContent='填写当前服务商提供的完整模型 ID。';return}
+ if(custom&&!model){hint.textContent=t('填写当前服务商提供的完整模型 ID。');return}
  try{
   const config=API.buildRequest({profile:target,settings:chatRequestSettings(currentChat,target),kind:'chat',messages:[{role:'user',content:'…'}]});
   hint.textContent=config.warnings.join(' ');
- }catch(error){hint.textContent=error.message||'请检查模型 ID。'}
+ }catch(error){hint.textContent=error.message||t('请检查模型 ID。')}
 }
 let rerollPanelChat='',rerollRetryId=null,rerollPanelRetry=false,rerollPanelApplying=false;
 async function applyRerollModel() {
  if(rerollPanelApplying||operationBusy||!idle()||currentChat?.id!==rerollPanelChat)return;
  const note=World.limit($('rerollInput').value.trim(),1000),model=rerollSelectedModel();
- if($('rerollModel').value==='__custom'&&!model){$('rerollModelId').focus();showToast('请填写这次重写使用的模型 ID。',true);return}
- if(model.length>200||/[\u0000-\u0020\u007f]/u.test(model)){showToast('模型 ID 不应含空格或控制字符，长度不能超过 200。',true);return}
+ if($('rerollModel').value==='__custom'&&!model){$('rerollModelId').focus();showToast(t('请填写这次重写使用的模型 ID。'),true);return}
+ if(model.length>200||/[\u0000-\u0020\u007f]/u.test(model)){showToast(t('模型 ID 不应含空格或控制字符，长度不能超过 200。'),true);return}
  $('rerollFailure').hidden=true;$('rerollFailure').replaceChildren();$('rerollDialog').close();
  if(rerollRetryId)return retryUndeliveredV030(rerollRetryId,model);
  let outcome;
@@ -122,7 +122,7 @@ async function applyRerollModel() {
    if($('errorDialog').open){
     failure.replaceChildren(...[...$('errorContent').children].filter(node=>!node.classList.contains('actions')).map(node=>node.cloneNode(true)));
     $('errorDialog').close();
-   }else failure.textContent='这次重写没有完成，重写要求和模型选择已保留。';
+   }else failure.textContent=t('这次重写没有完成，重写要求和模型选择已保留。');
    renderRerollModelChoices(true);$('rerollDialog').showModal();$('rerollInput').focus();
   }
  }
@@ -134,8 +134,8 @@ function openRerollPanel(retryId){
  rerollRetryId=retryId;
  if(retryId)rerollPanelRetry=false;
  $('rerollInput').parentElement.hidden=$('rerollReference').parentElement.hidden=!!retryId;
- $('rerollDialog').querySelector('h2').textContent=retryId?'换模型重试':'重写';
- $('rerollApply').textContent=retryId?'重试':'重写';
+ $('rerollDialog').querySelector('h2').textContent=retryId?t('换模型重试'):t('重写');
+ $('rerollApply').textContent=retryId?t('重试'):t('重写');
  const keep=rerollPanelRetry&&rerollPanelChat===currentChat.id;
  if(!keep){$('rerollReference').checked=false;$('rerollInput').value='';$('rerollFailure').hidden=true;$('rerollFailure').replaceChildren();}
  rerollPanelChat=currentChat.id;renderRerollModelChoices(keep);
@@ -166,6 +166,7 @@ function worldBind(){
 function worldTimestamp(value){
  const d=new Date(value);
  if(Number.isNaN(d.getTime()))return '—';
+ if(slothLanguage==='en')return fmtDateTime(d);
  const pad=n=>String(n).padStart(2,'0');
  return d.getFullYear()+'-'+pad(d.getMonth()+1)+'-'+pad(d.getDate())+' '+pad(d.getHours())+':'+pad(d.getMinutes());
 }

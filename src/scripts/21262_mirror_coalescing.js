@@ -21,8 +21,8 @@ function showScriptInitV0291(status,state,record){
  const info=state.initFailure;
  if(!info)return false;
  const {key}=record;
- status.hidden=false;status.textContent=['初始化失败：'+(info.stage||'沙箱就绪'),info.script,info.code,info.message].filter(Boolean).join(' · ');
- wsButton(status,'重新初始化',()=>{scriptDestroyV026(key,'重新初始化');scriptStoppedV026.delete(key);scriptScheduleV026();});
+ status.hidden=false;status.textContent=[t('初始化失败：{stage}',{stage:info.stage||t('沙箱就绪')}),info.script,info.code,info.message].filter(Boolean).join(' · ');
+ wsButton(status,t('重新初始化'),()=>{scriptDestroyV026(key,'重新初始化');scriptStoppedV026.delete(key);scriptScheduleV026();});
  return true;
 }
 

@@ -1,3 +1,4 @@
+const cloudHookText=typeof t==='function'?t:(key,values)=>key.split('@@',1)[0].replace(/\{(\w+)\}/g,(_,k)=>values[k]);
 // Private to the main application IIFE. The base can run without a site module.
 const SlothCloud={
  siteAssetsEnabled(){return false;},
@@ -55,7 +56,15 @@ const SlothCloud={
  roleWriteSource(source,fallback){return fallback;},
  suppressAutoBackupDownload(){return false;},
  // 页面内确认框，和其他确认一致（原生弹窗在个别浏览器里不显示却会卡住页面）。
- async confirmBackup(message){return siteConfirm(message,'导入备份','继续');}
+ async confirmBackup(message){return siteConfirm(message,cloudHookText('导入备份'),cloudHookText('继续'));}
 };
 // Frozen settings/archive fragment and legacy callers retain this spelling.
 function mzNoteChatSave(id){SlothCloud.noteChatSave(id);}
+
+// 存储值与旧备份共用，只在显示时翻译。
+const RoleSource=Object.freeze({
+ copy:'复制',crossCopy:'跨区复制',imported:'初次导入',
+ importUpdate:'导入更新',restore:'恢复版本',localSnapshot:'更新前本地快照',
+ beforeBuiltinRestore:'恢复内置示范卡前',tracker:'追踪器修改',diceMigration:'骰子迁移',
+ appendPersona:'追加基础人设草稿',replacePersona:'替换基础人设草稿'
+});

@@ -51,13 +51,13 @@
  }
  function sanitizeCSS(value,scope='mzp-css',onDiagnostic){
   if(typeof CSSStyleSheet==='undefined')return '';
-  let sheet;try{sheet=new CSSStyleSheet();sheet.replaceSync(str(value).slice(0,524288));}catch{onDiagnostic?.('无法解析面板样式，已忽略。');return '';}
+  let sheet;try{sheet=new CSSStyleSheet();sheet.replaceSync(str(value).slice(0,524288));}catch{onDiagnostic?.(t('无法解析面板样式，已忽略。'));return '';}
   const prefix='[data-v025-scope="'+scope+'"]';let count=0;
   function rules(list,depth=0){if(depth>4)return '';const result=[];
    for(const rule of list){if(++count>200)break;
     if(rule.type===1){const sels=splitSelectors(rule.selectorText).filter(s=>s&&s.length<600&&!/[\\@]/.test(s)&&!/:host|:host-context|::part|::slotted|:root|:visited/i.test(s)).slice(0,32).map(s=>prefix+' '+s);const declaration=sanitizeDeclarations(rule.style,scope);if(sels.length&&declaration)result.push(sels.join(',')+'{'+declaration+'}');}
     else if(rule.type===4||rule.type===12){const condition=str(rule.conditionText);if(condition.length<500&&!/[\\@{};]/.test(condition)&&!/(?:url|expression)\s*\(/i.test(condition)){const inner=rules(rule.cssRules,depth+1);if(inner)result.push((rule.type===4?'@media ':'@supports ')+condition+'{'+inner+'}');}}
-    else onDiagnostic?.('面板中的外部资源或不支持的 CSS 规则已忽略。');
+    else onDiagnostic?.(t('面板中的外部资源或不支持的 CSS 规则已忽略。'));
    }return result.join('\n');
   }
   return rules(sheet.cssRules);
@@ -70,7 +70,7 @@
   const shadow=host.attachShadow({mode:'open'}),scope=scopeName(options.scope),content=document.createElement('div');content.dataset.v025Scope=scope;content.className='tavern-panel-root';
   const base=document.createElement('style');base.textContent=':host{color:inherit;font:inherit} .tavern-panel-root{box-sizing:border-box;max-width:100%;overflow-wrap:anywhere;white-space:normal} .tavern-panel-root *{box-sizing:border-box} .tavern-panel-root img{max-width:100%;height:auto} .tavern-panel-root pre{white-space:pre-wrap;overflow-wrap:anywhere} .tavern-panel-root button{font:inherit;color:inherit;background:transparent;border:1px solid currentColor;border-radius:6px;padding:5px 8px;cursor:pointer} .tavern-panel-root table{max-width:100%}';
   shadow.append(base,content);host.dataset.panelScope=scope;
-  if(text.length>524288){content.textContent=text;options.onDiagnostic?.('HTML 面板超过长度上限，已显示原文。');return host;}
+  if(text.length>524288){content.textContent=text;options.onDiagnostic?.(t('HTML 面板超过长度上限，已显示原文。'));return host;}
   // Template content is inert: no parsed nodes are inserted. Every retained
   // node below is recreated from an allow-list before joining the live DOM.
   const template=document.createElement('template');template.innerHTML=text;const styleTexts=[];let nodes=0;
@@ -83,8 +83,8 @@
   function image(source){
    const attrs=source.attributes,src=source.getAttribute('src')||'',data=dataImage(src),url=safeURL(src),alt=source.getAttribute('alt')||'';
    if(data){const img=document.createElement('img');img.alt=alt;img.referrerPolicy='no-referrer';img.decoding='async';img.src=data;return img;}
-   const holder=document.createElement('span'),button=document.createElement('button');holder.className='od-image-placeholder';button.type='button';button.textContent='点击加载图片';button.title=url?'仅点击后访问图片地址：'+url:'图片地址不受支持';button.disabled=!url;
-   if(url)button.addEventListener('click',()=>{const img=document.createElement('img');img.alt=alt;img.referrerPolicy='no-referrer';img.decoding='async';img.addEventListener('error',()=>{button.textContent='图片加载失败，点击重试';holder.replaceChildren(button);},{once:true});holder.replaceChildren(img);img.src=url;});holder.append(button);return holder;
+   const holder=document.createElement('span'),button=document.createElement('button');holder.className='od-image-placeholder';button.type='button';button.textContent=t('点击加载图片');button.title=url?t('仅点击后访问图片地址：{url}',{url}):t('图片地址不受支持');button.disabled=!url;
+   if(url)button.addEventListener('click',()=>{const img=document.createElement('img');img.alt=alt;img.referrerPolicy='no-referrer';img.decoding='async';img.addEventListener('error',()=>{button.textContent=t('图片加载失败，点击重试');holder.replaceChildren(button);},{once:true});holder.replaceChildren(img);img.src=url;});holder.append(button);return holder;
   }
   function copy(parent,source,depth=0,literal=false){
    if(++nodes>6000||depth>80)return;
@@ -92,7 +92,7 @@
    if(source.nodeType!==1)return;
    const tag=source.tagName.toLowerCase();
    if(tag==='style'){styleTexts.push(source.textContent);return;}
-   if(DROP.has(tag)){options.onDiagnostic?.('已移除不安全标签：'+tag);return;}
+   if(DROP.has(tag)){options.onDiagnostic?.(t('已移除不安全标签：{tag}',{tag}));return;}
    if(!TAGS.has(tag)){for(const child of source.childNodes)copy(parent,child,depth+1,literal);return;}
    let el=tag==='img'?image(source):document.createElement(tag==='button'?'span':tag);
    if(tag==='a'){const url=safeURL(source.getAttribute('href'));if(url){el.href=url;el.rel='noopener noreferrer';el.target='_blank';el.referrerPolicy='no-referrer';}}

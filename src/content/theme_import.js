@@ -9,7 +9,7 @@ function cleanThemeCSS(source,id){
  const decode=name=>name.replace(/\\(?:([\da-f]{1,6})[ \t\n]?|(.))/gi,(_,hex,char)=>hex?String.fromCodePoint(Math.min(parseInt(hex,16),0x10ffff)):char).toLowerCase();
  let output='',removed=0,importing=false,hasFonts=false;
  let depth=0,imageDepth=0,typeDepth=0;
- const invalid=()=>appError('主题 CSS 语法有误，请检查引号和括号。');
+ const invalid=()=>appError(t('主题 CSS 语法有误，请检查引号和括号。'));
  while(token.lastIndex<css.length){
   const raw=token.exec(css)[0];
   const name=decode(raw);
@@ -77,7 +77,7 @@ function themeMetadata(source,filename){
  const fields={};
  for(const [,key,value] of header.matchAll(/@(name|author|base)\s+([^\n@]*)/g))fields[key]=value.trim();
  const base=fields.base||'light';
- if(!['light','dark'].includes(base))throw appError('主题的 @base 只能填写 light 或 dark。');
+ if(!['light','dark'].includes(base))throw appError(t('主题的 @base 只能填写 light 或 dark。'));
  return {name:fields.name||filename.replace(/\.css$/i,''),author:fields.author,base};
 }
 
@@ -91,7 +91,7 @@ function bindThemePicker(save,initial){
  const colors={auto:'linear-gradient(120deg,#f5f1ea calc(50% - .6px),#171b23 calc(50% + .6px)) border-box no-repeat',light:'#f5f1ea',dark:'#171b23',berry:'#c8336b',wisteria:'#c8a6ff',neon:'#00eaff',ink:'#a8322a',deepsea:'#3964fe',deepnight:'#283142'};
  function storeThemes(items){
   try{localStorage.setItem(slothThemesKey,JSON.stringify(items))}
-  catch{throw appError('无法保存主题，请检查浏览器存储权限或删除不用的主题以释放空间。')}
+  catch{throw appError(t('无法保存主题，请检查浏览器存储权限或删除不用的主题以释放空间。'))}
   slothThemes=items;
  }
  function downloadCSS(text,filename){
@@ -108,10 +108,10 @@ function bindThemePicker(save,initial){
    const row=wsEl($('themeList'),'div');
    wsEl(row,'i',null,'theme-swatch').style.backgroundColor=item.color||colors[item.base];
    const label=wsEl(row,'span',item.name);
-   wsEl(label,'small',[item.base==='dark'?'深色':'浅色',item.author].filter(Boolean).join(' · '));
-   wsButton(row,'导出',()=>downloadCSS(item.source,item.filename));
-   wsButton(row,'删除',async()=>{
-    if(!await siteConfirm('删除本机主题「'+item.name+'」？','删除主题','删除'))return;
+   wsEl(label,'small',[item.base==='dark'?t('深色'):t('浅色'),item.author].filter(Boolean).join(' · '));
+   wsButton(row,t('导出'),()=>downloadCSS(item.source,item.filename));
+   wsButton(row,t('删除'),async()=>{
+    if(!await siteConfirm(t('删除本机主题「{name}」？',{name:item.name}),t('删除主题'),t('删除'),{danger:true}))return;
     const active=select.value===item.id;
     storeThemes(slothThemes.filter(t=>t!==item));
     render(active?item.base:select.value);
@@ -134,22 +134,22 @@ function bindThemePicker(save,initial){
  }
  async function importTheme(file){
   if(panel.open)panel.close();
-  if(!/\.css$/i.test(file.name))throw appError('请选择 .css 主题文件。');
-  if(file.size>THEME_MAX_BYTES)throw appError('主题文件超过 512 KB，请缩小后再导入。');
+  if(!/\.css$/i.test(file.name))throw appError(t('请选择 .css 主题文件。'));
+  if(file.size>THEME_MAX_BYTES)throw appError(t('主题文件超过 512 KB，请缩小后再导入。'));
   const bytes=await file.arrayBuffer();
   let source;
   try{source=new TextDecoder('utf-8',{fatal:true,ignoreBOM:true}).decode(bytes)}
-  catch{throw appError('请将主题文件保存为 UTF-8 编码后再导入。')}
+  catch{throw appError(t('请将主题文件保存为 UTF-8 编码后再导入。'))}
   const info=themeMetadata(source,file.name);
   const old=slothThemes.find(item=>item.name===info.name);
-  if(old&&!await siteConfirm('已有同名主题「'+info.name+'」，要覆盖吗？','导入主题','覆盖'))return;
+  if(old&&!await siteConfirm(t('已有同名主题「{name}」，要覆盖吗？',{name:info.name}),t('导入主题'),t('覆盖'),{danger:true}))return;
   const id=old?.id||'custom-'+uid();
   const {css,color,removed}=cleanThemeCSS(source,id);
   const item={id,...info,source,filename:file.name,css,color};
   storeThemes(old?slothThemes.map(t=>t===old?item:t):[...slothThemes,item]);
   render(slothSafeMode?select.value:id);
   if(!slothSafeMode)save(id);
-  showToast('主题已导入，已移除 '+removed+' 处外部引用。'+(slothSafeMode?'安全模式下暂不启用。':''));
+  showToast(slothSafeMode?t('主题已导入，已移除 {n} 处外部引用。安全模式下暂不启用。',{n:removed}):t('主题已导入，已移除 {n} 处外部引用。',{n:removed}));
  }
  render(initial);
  $('themeToggle').onclick=()=>{
@@ -165,7 +165,7 @@ function bindThemePicker(save,initial){
   panel.close();
   await wsGo('settings','uiTheme');
  });
- $('themeTemplate').onclick=()=>downloadCSS(THEME_TEMPLATE,'树懒物语主题模板.css');
+ $('themeTemplate').onclick=()=>downloadCSS(THEME_TEMPLATE,t('树懒物语主题模板.css'));
  $('themeQuickImport').onclick=$('themeImport').onclick=()=>fileInput.click();
  fileInput.onchange=()=>{
   const file=fileInput.files[0];fileInput.value='';
@@ -180,9 +180,9 @@ function bindThemePicker(save,initial){
   runUI(()=>importTheme(file));
  },true);
  if(slothSafeMode){
-  const notice=wsEl(document.body,'div','安全模式已停用自定义主题。可前往设置的「外观」切换主题，或删除有问题的主题。');
+  const notice=wsEl(document.body,'div',t('安全模式已停用自定义主题。可前往设置的「外观」切换主题，或删除有问题的主题。'));
   notice.id='themeSafeNotice';notice.setAttribute('role','status');
-  wsButton(notice,'知道了',()=>notice.remove());
+  wsButton(notice,t('知道了'),()=>notice.remove());
  }
 }
 

@@ -243,7 +243,7 @@ const WorkshopCreation=Object.freeze({
       // Shown with the candidate: what was left out locally, and that the prose may still refer to it.
       const warnings=dropped.length?[{kind:'generation-warning',code:'dropped-parts',dropped:structuredClone(dropped),
         message:'这些模块或状态字段没有准入，已从草稿结构中去掉；正文里可能还有提到它们的句子，请在审计或手工检查时留意。'}]:[];
-      const moved=workshopAdvance(project,p,mark,m,{decisions,reason:'生成人物、运行规则与剧情场景',capabilityId:String(route),
+      const moved=workshopAdvance(project,p,mark,m,{decisions,reason:WorkshopRevisionReason.generate,capabilityId:String(route),
         methodVersion:templates.methodVersion,templateVersion:templates.templateVersion,audit:warnings},onStale);
       project.validate(p);
       return {status:moved.branch?'side-branch':'done',versionId:moved.versionId,branch:moved.branch,rejected:moved.rejected,
@@ -268,7 +268,7 @@ const WorkshopCreation=Object.freeze({
         m=model.editGreetings(m,alt,[...old,...result.value.alternates.map(value=>({value}))]);
       }
       const decisions=structuredClone(v.decisions), assumptions=assume(p,c,m,decisions,result.value.assumptions);
-      const moved=workshopAdvance(project,p,mark,m,{decisions,reason:'派生简介与开场',capabilityId:String(route),
+      const moved=workshopAdvance(project,p,mark,m,{decisions,reason:WorkshopRevisionReason.opening,capabilityId:String(route),
         methodVersion:templates.methodVersion,templateVersion:templates.templateVersion,audit:audit.warningsOf(v)},onStale);
       project.validate(p);
       return {status:moved.branch?'side-branch':'done',versionId:moved.versionId,branch:moved.branch,rejected:moved.rejected,skipped,assumptions,calls};
@@ -287,7 +287,7 @@ const WorkshopCreation=Object.freeze({
       if(result.status!=='done') return {status:result.status==='cancelled'?'cancelled':'adjust-incomplete',reason:result.status,calls};
       const fixed=audit.patch(v.model,result.value.patches,targets,v.decisions,c.brief);
       if(!fixed.applied.length) return {status:'no-change',refused:fixed.refused,calls};
-      const moved=workshopAdvance(project,p,mark,fixed.model,{decisions:structuredClone(v.decisions),reason:'局部修改：'+request.slice(0,60),
+      const moved=workshopAdvance(project,p,mark,fixed.model,{decisions:structuredClone(v.decisions),reason:WorkshopRevisionReason.adjust+request.slice(0,60),
         capabilityId:String(route),templateVersion:templates.templateVersion,audit:audit.warningsOf(v)},onStale);
       return {status:moved.branch?'side-branch':'done',versionId:moved.versionId,branch:moved.branch,rejected:moved.rejected,
         applied:fixed.applied,refused:fixed.refused,changed:model.diff(v.model,fixed.model).map(d=>d.parts.join('.')),calls};

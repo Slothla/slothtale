@@ -19,7 +19,7 @@ function scriptHostToastV030(record,value){
 const scriptToastBeforeDetailsV030=scriptDetailsBodyV026;
 scriptDetailsBodyV026=function(body,role,options){
  const result=scriptToastBeforeDetailsV030(body,role,options);
- const mode=tavernSelectV025(body,'脚本提示',role.scriptToastModeV030==='popup'?'popup':'silent',[['silent','静默'],['popup','弹出']]);
+ const mode=tavernSelectV025(body,t('脚本提示'),role.scriptToastModeV030==='popup'?'popup':'silent',[['silent',t('静默')],['popup',t('弹出')]]);
  mode.onchange=()=>runUI(async()=>{
   const selected=mode.value==='popup'?'popup':'silent';
   await roleWriteV027(role.id,latest=>{latest.scriptToastModeV030=selected;});
@@ -41,15 +41,15 @@ messageNode=function(message){
   let advanced=actions.querySelector('.menu-more-v024');
   if(!advanced){
    advanced=wsEl(actions,'details',null,'menu-more-v024');
-   wsEl(advanced,'summary','更多 · 调试与高级');
+   wsEl(advanced,'summary',t('更多 · 调试与高级'));
   }
   const log=wsEl(advanced,'details',null,'script-toast-log-v030');
-  wsEl(log,'summary','脚本提示（'+notices.length+' 条）');
+  wsEl(log,'summary',t('脚本提示（{n} 条）',{n:fmtNumber(notices.length)}));
   const attention=advanced.querySelector('.mvu-report-v026');
   if(attention)advanced.insertBefore(log,attention.nextSibling);
-  const levels={info:'信息',success:'成功',warning:'警告',error:'错误'};
+  const levels={info:t('信息'),success:t('成功'),warning:t('警告'),error:t('错误')};
   for(const entry of notices){
-   const time=new Date(entry.at).toLocaleTimeString();
+   const time=slothLanguage==='en'?fmtTime(entry.at,true):new Date(entry.at).toLocaleTimeString();
    wsEl(log,'p',levels[entry.level]+' · '+time+' · '+entry.text,'help');
   }
  };

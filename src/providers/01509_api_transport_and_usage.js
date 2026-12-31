@@ -1,3 +1,4 @@
+const providerText=typeof t==='function'?t:(key,values)=>key.replace(/\{(\w+)\}/g,(_,k)=>values[k]);
 /* Mizuki v0.8.2: numeric-only usage accounting for Chat Completions.
  * Verified 2026-11-23:
  * https://api-docs.deepseek.com/zh-cn/guides/kv_cache/
@@ -105,29 +106,29 @@
     const u=stats(usage),n=u.request_count;
     return n>0&&u.prompt_reported_count===n&&u.cache_reported_count===n&&u.prompt_tokens>0&&count(u.prompt_cache_hit_tokens)!==undefined&&u.prompt_cache_hit_tokens<=u.prompt_tokens?u.prompt_cache_hit_tokens/u.prompt_tokens:null;
   }
-  const fmt=n=>Number(n).toLocaleString('en-US');
+  const fmt=n=>typeof fmtNumber==='function'?fmtNumber(Number(n)):Number(n).toLocaleString('en-US');
   function format(usage){
     const u=stats(usage),n=u.request_count||0,parts=[];
-    const input=own(u,'prompt_tokens')?`${u.prompt_reported_count<n?'已知':''}输入 ${fmt(u.prompt_tokens)} tokens`:'输入用量未返回';
-    let cache='接口未返回缓存数据';const rate=ratio(u);
-    if(u.cache_reported_count===n&&n>0&&own(u,'prompt_cache_hit_tokens'))cache=`缓存命中 ${fmt(u.prompt_cache_hit_tokens)}`+(rate===null?'':` · ${Math.round(rate*100)}%`)+(own(u,'prompt_cache_miss_tokens')?` · 未命中 ${fmt(u.prompt_cache_miss_tokens)}`:'');
-    else if((u.cache_reported_count||0)>0)cache=`部分接口未返回缓存数据；${u.cache_reported_count}/${n} 次有数据，已知命中 ${fmt(u.prompt_cache_hit_tokens||0)}`;
+    const input=own(u,'prompt_tokens')?providerText('{known}输入 {tokens} tokens',{known:u.prompt_reported_count<n?providerText('已知'):'',tokens:fmt(u.prompt_tokens)}):providerText('输入用量未返回');
+    let cache=providerText('接口未返回缓存数据');const rate=ratio(u);
+    if(u.cache_reported_count===n&&n>0&&own(u,'prompt_cache_hit_tokens'))cache=providerText('缓存命中 {hits}{rate}{misses}',{hits:fmt(u.prompt_cache_hit_tokens),rate:rate===null?'':` · ${Math.round(rate*100)}%`,misses:own(u,'prompt_cache_miss_tokens')?providerText(' · 未命中 {count}',{count:fmt(u.prompt_cache_miss_tokens)}):''});
+    else if((u.cache_reported_count||0)>0)cache=providerText('部分接口未返回缓存数据；{reported}/{total} 次有数据，已知命中 {hits}',{reported:u.cache_reported_count,total:n,hits:fmt(u.prompt_cache_hit_tokens||0)});
     if(own(u,'cache_write_tokens')){
-      const read=own(u,'prompt_cache_hit_tokens')?'缓存读取 '+fmt(u.prompt_cache_hit_tokens):'缓存读取未返回';
-      cache=read+' · 已报告写入 '+fmt(u.cache_write_tokens)+(rate===null?'':' · 命中率 '+Math.round(rate*100)+'%');
+      const read=own(u,'prompt_cache_hit_tokens')?providerText('缓存读取 {count}',{count:fmt(u.prompt_cache_hit_tokens)}):providerText('缓存读取未返回');
+      cache=providerText('{read} · 已报告写入 {writes}{rate}',{read,writes:fmt(u.cache_write_tokens),rate:rate===null?'':providerText(' · 命中率 {percent}%',{percent:Math.round(rate*100)})});
     }
-    parts.push(`${input}（${cache}）`);
-    parts.push(own(u,'completion_tokens')?`${u.completion_reported_count<n?'已知':''}输出 ${fmt(u.completion_tokens)}`:'输出用量未返回');
-    if(own(u,'reasoning_tokens'))parts.push('其中思考 '+fmt(u.reasoning_tokens)+' tokens');
-    return parts.join(' · ')+(n>1?`（合计 ${n} 次请求）`:'');
+    parts.push(providerText('{input}（{cache}）',{input,cache}));
+    parts.push(own(u,'completion_tokens')?providerText('{known}输出 {tokens}',{known:u.completion_reported_count<n?providerText('已知'):'',tokens:fmt(u.completion_tokens)}):providerText('输出用量未返回'));
+    if(own(u,'reasoning_tokens'))parts.push(providerText('其中思考 {count} tokens',{count:fmt(u.reasoning_tokens)}));
+    return parts.join(' · ')+(n>1?providerText('（合计 {count} 次请求）',{count:n}):'');
   }
   function recent(messages,limit=20){
     const last=(Array.isArray(messages)?messages:[]).filter(m=>m?.role==='assistant'&&m.kind!=='greeting').slice(-Math.max(1,Math.floor(limit)||20));
     const rates=last.map(m=>ratio(m.usage??recordsFor(m).filter(r=>r.kind==='chat'||!r.kind))).filter(v=>v!==null);
-    const caption=`这段对话最近 ${Math.min(limit,last.length)} 次回复的平均缓存命中率：`;
-    if(!last.length)return '这段对话最近 20 次回复的平均缓存命中率：尚无回复。';
-    if(!rates.length)return caption+'接口未返回可计算的缓存数据。';
-    return caption+`${Math.round(rates.reduce((a,b)=>a+b,0)/rates.length*100)}%（${rates.length}/${last.length} 次有完整数据；按每条回复命中率平均）`;
+    const caption=providerText('这段对话最近 {count} 次回复的平均缓存命中率：',{count:Math.min(limit,last.length)});
+    if(!last.length)return providerText('这段对话最近 20 次回复的平均缓存命中率：尚无回复。');
+    if(!rates.length)return providerText('{caption}接口未返回可计算的缓存数据。',{caption});
+    return providerText('{caption}{rate}%（{reported}/{total} 次有完整数据；按每条回复命中率平均）',{caption,rate:Math.round(rates.reduce((a,b)=>a+b,0)/rates.length*100),reported:rates.length,total:last.length});
   }
   const api=Object.freeze({normalize,update,record,recordsFor,total,collect,stats,ratio,format,recent});
   root.MizukiUsage=api;if(typeof module!=='undefined'&&module.exports)module.exports=api;
@@ -264,7 +265,7 @@
   const raw=Array.isArray(value.providers)?value.providers:typeof value.providers==='string'?value.providers.split(/[,，;；\n]+/):[];
   const order=[...new Set(raw.map(s=>typeof s==='string'?s.trim().toLowerCase():'').filter(Boolean))];
   const invalid=!order.length||order.length>16||order.some(s=>!/[a-z0-9]/i.test(s[0])||!/^[a-z0-9][a-z0-9._:/-]{0,127}$/i.test(s)||/^sk-(?:or-v1-)?/i.test(s));
-  return {mode,order,error:invalid?'请填写有效的服务商标识（slug），多家用逗号分隔，最多 16 家；这里不填写 API Key。':''};
+  return {mode,order,error:invalid?providerText('请填写有效的服务商标识（slug），多家用逗号分隔，最多 16 家；这里不填写 API Key。'):''};
  }
  function selectedProvider(data,label){
   const available=data?.openrouter_metadata?.endpoints?.available;
@@ -277,8 +278,8 @@
   if(![404,429,500,502,503,504,529].includes(Number(error.status))&&!/no (?:allowed |available )?(?:providers|endpoints)|provider.*(?:unavailable|not available)/i.test(text))return error;
   if([401,402,403].includes(Number(error.status)))return error;
   error.code='provider_pinned_unavailable';
-  error.message='指定的服务商暂时无法完成请求';
-  error.detail=String(error.detail||text)+'\n当前只用：'+provider.order.join('、')+'。可在服务商偏好里改成“优先某家”，允许平台尝试其他服务商。';
+  error.message=providerText('指定的服务商暂时无法完成请求');
+  error.detail=providerText('{detail}\n当前只用：{providers}。可在服务商偏好里改成“优先某家”，允许平台尝试其他服务商。',{detail:String(error.detail||text),providers:typeof tList==='function'?tList(provider.order):provider.order.join('、')});
   return error;
  }
  return Object.freeze({preference,selectedProvider,decorateFailure});
@@ -294,16 +295,16 @@
   const APP_MAX_TOKENS = 65536;
   // Official endpoints, presets and protocol capabilities. Keep model policy out of UI handlers.
   const official = {
-    anthropic:{name:'Claude 官方',baseUrl:'https://api.anthropic.com/v1',chat:'/messages',keyHeader:'x-api-key',
+    anthropic:{name:providerText('Claude 官方'),baseUrl:'https://api.anthropic.com/v1',chat:'/messages',keyHeader:'x-api-key',
       headers:{'anthropic-version':'2023-06-01','anthropic-dangerous-direct-browser-access':'true'},
       keyUrl:'https://console.anthropic.com/settings/keys',creditUrl:'https://console.anthropic.com/settings/billing',
       presets:[['claude-sonnet-5-5','Claude Sonnet 5.5',1000000],['claude-sonnet-4-6','Claude Sonnet 4.6',1000000],
         ['claude-opus-5-5','Claude Opus 5.5',1000000],['claude-haiku-5-5','Claude Haiku 5.5',1000000]],aux:3},
-    openai:{name:'OpenAI 官方',baseUrl:'https://api.openai.com/v1',
+    openai:{name:providerText('OpenAI 官方'),baseUrl:'https://api.openai.com/v1',
       keyUrl:'https://platform.openai.com/api-keys',creditUrl:'https://platform.openai.com/settings/organization/billing/overview',
       presets:[['gpt-6.2-sol','GPT-6.2 Sol',1050000,922000],['gpt-5.6-sol','GPT-5.6 Sol',1050000],
         ['gpt-6.3-astra','GPT-6.3 Astra',1050000,922000]],aux:0},
-    gemini:{name:'Gemini 官方 · Google AI Studio',baseUrl:'https://generativelanguage.googleapis.com/v1beta',
+    gemini:{name:providerText('Gemini 官方 · Google AI Studio'),baseUrl:'https://generativelanguage.googleapis.com/v1beta',
       chat:':generateContent',streamChat:':streamGenerateContent?alt=sse',keyHeader:'x-goog-api-key',
       keyUrl:'https://aistudio.google.com/apikey',creditUrl:'https://aistudio.google.com/billing',
       presets:[['gemini-4-neon','Gemini 4 Neon',1048576],['gemini-4-carbon','Gemini 4 Carbon',1048576],
@@ -348,17 +349,17 @@
   }
   // The document itself has a no-referrer meta tag. Restore Chromium's default only for AI Studio.
   const geminiReferrer={referrerPolicy:'strict-origin-when-cross-origin'};
-  const openaiCors='OpenAI 官方可能不允许网页直接连接，这不是 Key 的问题';
+  const openaiCors=providerText('OpenAI 官方可能不允许网页直接连接，这不是 Key 的问题');
   const profiles = Object.freeze({
     ...Object.fromEntries(officialIds.map(id=>{
       const {name,baseUrl,keyUrl,creditUrl,presets,aux}=official[id];
       return [id,Object.freeze({id,name,baseUrl,keyUrl,creditUrl,model:presets[0][0],auxModel:presets[aux][0],
         presets:presets.map(([id,label,context_length,max_input_tokens])=>({id,label,note:name,context_length,max_input_tokens}))})];
     })),
-    deepseek: Object.freeze({id:'deepseek', name:'DeepSeek 官方', baseUrl:'https://api.deepseek.com', model:'deepseek-flash', keyUrl:'https://platform.deepseek.com/api_keys', creditUrl:'https://platform.deepseek.com/top_up',
+    deepseek: Object.freeze({id:'deepseek', name:providerText('DeepSeek 官方'), baseUrl:'https://api.deepseek.com', model:'deepseek-flash', keyUrl:'https://platform.deepseek.com/api_keys', creditUrl:'https://platform.deepseek.com/top_up',
       presets:[{id:'deepseek-flash',context_length:1048576},{id:'deepseek-v4-pro',context_length:1048576}]}),
     openrouter: Object.freeze({id:'openrouter', name:'OpenRouter', baseUrl:'https://openrouter.ai/api/v1', model:'deepseek/deepseek-v4.1-flash-1214', keyUrl:'https://openrouter.ai/keys', creditUrl:'https://openrouter.ai/settings/credits'}),
-    custom: Object.freeze({id:'custom', name:'自定义接口', baseUrl:'', model:'', keyUrl:'', creditUrl:''})
+    custom: Object.freeze({id:'custom', name:providerText('自定义接口'), baseUrl:'', model:'', keyUrl:'', creditUrl:''})
   });
   const plain = v => typeof v === 'string' ? v : (v == null ? '' : String(v));
   function redact(value, key) {
@@ -370,7 +371,7 @@
   }
   class ApiError extends Error {
     constructor(status, message, detail, code) {
-      super(plain(message)||'接口没有完成请求');
+      super(plain(message)||providerText('接口没有完成请求'));
       this.name='ApiError'; this.status=Number(status)||0;
       this.detail=plain(detail)||this.message; this.code=code||'';
     }
@@ -391,11 +392,11 @@
       (stream?official.gemini.streamChat:official.gemini.chat);
     let url;
     try { url=new URL(plain(profile.baseUrl).trim()); }
-    catch(_) { throw new ApiError(0,'接口地址还没填好','请填写完整的 http:// 或 https:// 接口地址。','configuration'); }
+    catch(_) { throw new ApiError(0,providerText('接口地址还没填好'),providerText('请填写完整的 http:// 或 https:// 接口地址。'),'configuration'); }
     if(!['https:','http:'].includes(url.protocol)||url.username||url.password||url.hash||url.search) {
-      throw new ApiError(0,'接口地址格式不支持','仅支持 http:// 或 https:// 地址；请把 Key 填到单独的 Key 输入框，地址中不要带账号、查询参数或 #。','configuration');
+      throw new ApiError(0,providerText('接口地址格式不支持'),providerText('仅支持 http:// 或 https:// 地址；请把 Key 填到单独的 Key 输入框，地址中不要带账号、查询参数或 #。'),'configuration');
     }
-/*@if:site*/    if(typeof document!=='undefined' && document.querySelector?.('meta[name="mizuki-site"]') && url.origin===location.origin) throw new ApiError(0,'模型地址不能指向小站','请填写模型服务商的地址。','configuration');
+/*@if:site*/    if(typeof document!=='undefined' && document.querySelector?.('meta[name="mizuki-site"]') && url.origin===location.origin) throw new ApiError(0,providerText('模型地址不能指向小站'),providerText('请填写模型服务商的地址。'),'configuration');
 /*@endif*/    let path=url.pathname.replace(/\/+$/,'');
     if(thinkingHead)path='/beta';
     if(!/\/chat\/completions$/i.test(path)) path+='/chat/completions';
@@ -404,14 +405,14 @@
   }
   // Settings name, preset name, range, integer-only, editor label. The budget is never droppable.
   const generationFields=Object.freeze([
-    ['temperature','temperature',0,2,false,'温度'],
+    ['temperature','temperature',0,2,false,providerText('温度')],
     ['topP','top_p',0,1,false,'Top P'],
     ['topK','top_k',0,2147483647,true,'Top K'],
     ['minP','min_p',0,1,false,'Min P'],
-    ['repetitionPenalty','repetition_penalty',0,2,false,'重复惩罚'],
-    ['frequencyPenalty','frequency_penalty',-2,2,false,'频率惩罚'],
-    ['presencePenalty','presence_penalty',-2,2,false,'存在惩罚'],
-    ['maxTokens','openai_max_tokens',256,32768,true,'正文输出预算（tokens）']
+    ['repetitionPenalty','repetition_penalty',0,2,false,providerText('重复惩罚')],
+    ['frequencyPenalty','frequency_penalty',-2,2,false,providerText('频率惩罚')],
+    ['presencePenalty','presence_penalty',-2,2,false,providerText('存在惩罚')],
+    ['maxTokens','openai_max_tokens',256,32768,true,providerText('正文输出预算（tokens）')]
   ].map(Object.freeze));
   const samplingFields=generationFields.filter(([key])=>key!=='maxTokens');
   function generationParams(source,preset=false){
@@ -431,7 +432,7 @@
     if(raw==null||raw===''||(typeof raw==='string'&&!raw.trim())) return;
     const n=Number(raw);
     if(!Number.isFinite(n)||n<(minimum??min)||n>max||(integer&&!Number.isInteger(n))) {
-      warnings.push(key+' 超出已核对范围，本次未发送。'); return;
+      warnings.push(providerText('{key} 超出已核对范围，本次未发送。',{key})); return;
     }
     payload[field]=n;
   }
@@ -523,7 +524,7 @@
     }
     const match=part?.type==='image_url'&&/^data:(image\/(?:png|jpeg|gif|webp));base64,([A-Za-z0-9+/]+={0,2})$/i.exec(part.image_url?.url);
     if(!match||gemini&&match[1].toLowerCase()==='image/gif')
-      throw new ApiError(400,'当前接口无法发送这种附件，请使用内嵌的 PNG、JPEG 或 WebP 图片。','','attachment_format');
+      throw new ApiError(400,providerText('当前接口无法发送这种附件，请使用内嵌的 PNG、JPEG 或 WebP 图片。'),'','attachment_format');
     const [,mimeType,data]=match;
     return gemini?{inlineData:{mimeType,data}}:{type:'image',source:{type:'base64',media_type:mimeType,data}};
   }
@@ -564,7 +565,7 @@
     for(const [index,m] of source.entries()){
       const parts=typeof m.content==='string'?[text(m.content)]:m.content.map(part=>nativePart(part,gemini));
       if(!turns.length&&index<dynamic&&['system','developer'].includes(m.role)){
-        if(parts.some(part=>part.text===undefined))throw new ApiError(400,'系统提示不支持图片附件。','','attachment_format');
+        if(parts.some(part=>part.text===undefined))throw new ApiError(400,providerText('系统提示不支持图片附件。'),'','attachment_format');
         system.push(...parts);
       }else if(m.role==='assistant'){
         if(!turns.length)append('user',[text(o.plain?'[对话开始]':'[Begin the roleplay.]')]);
@@ -604,6 +605,37 @@
     result.push({...prefix,prefix:true,reasoning_content:head});
     return result;
   }
+  // Preview and toast text only. Keep the transport's warnings, payload and notice keys intact.
+  function displayWarning(message){
+    if(typeof slothLanguage==='undefined'||slothLanguage!=='en')return message;
+    switch(message){
+      case '本包单次生成预算上限为 65536 token，已限制到此值。':return providerText('本包单次生成预算上限为 65536 token，已限制到此值。');
+      case '推理余量已达到本包 65536 token 上限；仍可能需要手动继续生成。':return providerText('推理余量已达到本包 65536 token 上限；仍可能需要手动继续生成。');
+      case 'DeepSeek 官方将“中”映射为 high，与“高”使用相同推理档位。':return providerText('DeepSeek 官方将“中”映射为 high，与“高”使用相同推理档位。');
+      case '这个模型的推理不能关闭，本次按“低”推理发送，并预留了输出余量。':return providerText('这个模型的推理不能关闭，本次按“低”推理发送，并预留了输出余量。');
+      case 'OpenRouter 的推理开关和档位取决于所选模型；强制推理模型可能不能关闭。':return providerText('OpenRouter 的推理开关和档位取决于所选模型；强制推理模型可能不能关闭。');
+      case '通用兼容模式不发送推理开关，实际行为由服务商决定；如需控制，请按该服务文档选择兼容协议。':return providerText('通用兼容模式不发送推理开关，实际行为由服务商决定；如需控制，请按该服务文档选择兼容协议。');
+      case 'DeepSeek 思考模式会忽略温度与频率/存在惩罚，本次未发送这些参数。':return providerText('DeepSeek 思考模式会忽略温度与频率/存在惩罚，本次未发送这些参数。');
+      case 'DeepSeek Flash 思考模式的 Top P 最低有效值为 0.95，已按文档调整。':return providerText('DeepSeek Flash 思考模式的 Top P 最低有效值为 0.95，已按文档调整。');
+      case '这个 DeepSeek 模型/模式的 Top P 无效或未验证，本次未发送。':return providerText('这个 DeepSeek 模型/模式的 Top P 无效或未验证，本次未发送。');
+      case 'DeepSeek 官方未核实 Top K / 重复惩罚支持，本次未发送。':return providerText('DeepSeek 官方未核实 Top K / 重复惩罚支持，本次未发送。');
+      case '通用兼容接口不发送未核实的 Top K / 重复惩罚扩展。':return providerText('通用兼容接口不发送未核实的 Top K / 重复惩罚扩展。');
+      case '本轮缺少可确认的稳定前缀，已跳过对应缓存写入标记。':return providerText('本轮缺少可确认的稳定前缀，已跳过对应缓存写入标记。');
+      case '当前锁定的服务商不含 Google Vertex，无法调用 Argon。请加入 google-vertex 或取消锁定。':return providerText('当前锁定的服务商不含 Google Vertex，无法调用 Argon。请加入 google-vertex 或取消锁定。');
+    }
+    const level=message.match(/^这个模型必须使用推理，已省略关闭参数，按模型默认运行。本地按“([中高])”预留输出余量。$/u);
+    if(level)return providerText('这个模型必须使用推理，已省略关闭参数，按模型默认运行。本地按“{level}”预留输出余量。',{level:level[1]==='中'?'medium':'high'});
+    const params=message.split('：')[1]?.replace(/。$/u,'').replaceAll('、',', ');
+    if(message.startsWith('当前模型不支持这些采样参数，本次已省略：'))return providerText('当前模型不支持这些采样参数，本次已省略：{params}。',{params});
+    if(message.startsWith('OpenAI 官方的推理模型只支持默认采样，本次已省略：'))return providerText('OpenAI 官方的推理模型只支持默认采样，本次已省略：{params}。',{params});
+    if(message.startsWith('这个 OpenRouter 模型未列出部分采样参数支持，本次已省略：'))return providerText('这个 OpenRouter 模型未列出部分采样参数支持，本次已省略：{params}。',{params});
+    return message;
+  }
+  function previewRequest(options){
+    const config=prepareRequest(options);
+    config.warnings=config.warnings.map(displayWarning);
+    return config;
+  }
   function prepareRequest(options) {
     const o=options||{}, profile=profileOf(o.profile);
     let s=o.settings||{};
@@ -613,8 +645,8 @@
     const chosen=['xhigh','max'].includes(s.reasoning)&&!extended?'high':s.reasoning;
     const effort=isChat&&(extended||['low','medium','high'].includes(chosen))?chosen:!isChat&&isHelium(profile)?'medium':'off';
     const model=plain(profile.model).trim();
-    if(!model) throw new ApiError(0,'还没有选择模型','请在设置中填写服务商提供的模型 ID。','configuration');
-    if(!Array.isArray(o.messages)||!o.messages.length) throw new ApiError(0,'没有可发送的内容','请先输入一条消息。','configuration');
+    if(!model) throw new ApiError(0,providerText('还没有选择模型'),providerText('请在设置中填写服务商提供的模型 ID。'),'configuration');
+    if(!Array.isArray(o.messages)||!o.messages.length) throw new ApiError(0,providerText('没有可发送的内容'),providerText('请先输入一条消息。'),'configuration');
     if(kind==='web-helper'&&o.webHelper===true&&profile.id==='deepseek'){
       const tools=[{type:'deepseek_web_search',name:'deepseek_web_search'}];
       if(o.readUrl)tools.push({type:'deepseek_read_url',name:'deepseek_read_url'});
@@ -623,7 +655,7 @@
       return {url:profiles.deepseek.baseUrl+'/anthropic/v1/messages',payload,warnings:[],budgetInfo:{flavor},deepSeekWeb:true};
     }
     if((kind==='web-helper'||o.webHelper)&&['anthropic','gemini'].includes(flavor))
-      throw new ApiError(400,'当前接口不支持联网搜索。','','WEB_UNSUPPORTED');
+      throw new ApiError(400,providerText('当前接口不支持联网搜索。'),'','WEB_UNSUPPORTED');
     const stream=o.stream===undefined?(isChat&&s.streaming!==false):!!o.stream;
     const thinkingHead=profile.id==='deepseek'&&profile.baseUrl===profiles.deepseek.baseUrl&&effort!=='off'&&!s.thinkingHeadDisabled;
     const url=endpoint(profile,stream,thinkingHead);
@@ -818,7 +850,7 @@
   function extractError(data,status,key) {
     const e=data&&data.error || data&&data.choices&&data.choices.find(c=>c.error)?.error;
     const statusCode=Number(e&&e.code)||status||0;
-    const message=typeof e==='string'?e:plain(e&&e.message)||(status?'HTTP '+status:'接口返回错误');
+    const message=typeof e==='string'?e:plain(e&&e.message)||(status?'HTTP '+status:providerText('接口返回错误'));
     let detail;try{detail=JSON.stringify(data,null,2);}catch(_){detail=plain(data);}
     return new ApiError(statusCode,redact(message,key),redact(detail,key),redact(e?.metadata?.error_type||e?.code||e?.type,key));
   }
@@ -872,8 +904,8 @@
     return {provider,model,usage,choices:[{[streaming?'delta':'message']:msg,finish_reason:finish,native_finish_reason:native}]};
   }
   function abortError() {
-    if(typeof DOMException!=='undefined') return new DOMException('已停止生成','AbortError');
-    const error=new Error('已停止生成');error.name='AbortError';return error;
+    if(typeof DOMException!=='undefined') return new DOMException(providerText('已停止生成'),'AbortError');
+    const error=new Error(providerText('已停止生成'));error.name='AbortError';return error;
   }
   const routerMetadataStatusV030=new Map(),samplingNotices=new Set();
   function appendReview(payload,provider,append,thinkingHead){
@@ -916,21 +948,21 @@
   }
   async function request(options) {
     const o=options||{}, key=plain(o.key).trim();
-    if(!key) throw new ApiError(401,'还没有填写 API Key','请打开设置，填写所选接口的 Key。','missing_key');
-    if(/[^\x21-\x7e]/.test(key)) throw new ApiError(401,'API Key 里混入了空格或其他字符','请从服务商页面重新复制完整 Key，不要复制引号、中文说明或换行。','invalid_key');
+    if(!key) throw new ApiError(401,providerText('还没有填写 API Key'),providerText('请打开设置，填写所选接口的 Key。'),'missing_key');
+    if(/[^\x21-\x7e]/.test(key)) throw new ApiError(401,providerText('API Key 里混入了空格或其他字符'),providerText('请从服务商页面重新复制完整 Key，不要复制引号、中文说明或换行。'),'invalid_key');
     let commitPin;
     const replay=reviewReplays.get(o.signal),profile=profileOf(o.profile),provider=profile.id,model=plain(profile.model).trim();
     const config=replay||prepareRequest({...o,cacheCommitV029:true,cacheAfterSuccess:fn=>{commitPin=fn;}});
     if(o.kind==='chat')reviewCaptures.get(o.signal)?.(config,provider,model,o.messages,o.stream??o.settings?.streaming!==false);
     const label=value=>typeof value==='string'&&value.trim()&&!value.includes(key)&&redact(value,key)===value?value.trim().slice(0,200):'';
     if(officialIds.includes(provider)&&model.includes(key))
-      throw new ApiError(0,'请从模型 ID 中移除 Key。','','configuration');
+      throw new ApiError(0,providerText('请从模型 ID 中移除 Key。'),'','configuration');
     const metadata={provider,model:label(model)||'[已隐藏]'};
     // Workshop shows an explicit per-step request count before the user pays.
     const singleAttempt=o.kind==='expression'||o.kind==='workshop';
     if(!singleAttempt&&config.samplingWarning){
       const notice=JSON.stringify([provider,model,config.samplingWarning]);
-      if(!samplingNotices.has(notice)){samplingNotices.add(notice);root.samplingNotice?.(config.samplingWarning);}
+      if(!samplingNotices.has(notice)){samplingNotices.add(notice);root.samplingNotice?.(displayWarning(config.samplingWarning));}
     }
     const webLookup=!!config.payload.tools;
     if(webLookup)metadata.webLookup=true;
@@ -984,10 +1016,10 @@
     } catch(error) {
       if(error.name==='AbortError'||o.signal?.aborted) throw abortError();
       if(provider==='openai'&&error.name==='TypeError')throw new ApiError(0,openaiCors,redact(error.message,key),'openai_cors');
-      throw new ApiError(0,'连不上接口服务器',redact(error.message,key),'network');
+      throw new ApiError(0,providerText('连不上接口服务器'),redact(error.message,key),'network');
     }
     if(config.deepSeekWeb){
-      if(!response.ok)throw new ApiError(response.status,'DeepSeek 联网查询失败');
+      if(!response.ok)throw new ApiError(response.status,providerText('DeepSeek 联网查询失败'));
       const data=await response.json(),u=data?.usage||{};
       const usage=root.MizukiUsage.normalize(anthropicUsage(u));
       const count=u.server_tool_use?.web_search_requests;
@@ -996,8 +1028,8 @@
       publish(usage);
       const blocks=Array.isArray(data?.content)?data.content:[];
       if(data?.stop_reason==='refusal'||data?.refusal||blocks.some(b=>b?.type==='refusal'))
-        throw new ApiError(0,'DeepSeek 拒绝了本次查询','','refusal');
-      if(data?.error||!blocks.length)throw new ApiError(0,'联网返回格式不兼容','','invalid_response');
+        throw new ApiError(0,providerText('DeepSeek 拒绝了本次查询'),'','refusal');
+      if(data?.error||!blocks.length)throw new ApiError(0,providerText('联网返回格式不兼容'),'','invalid_response');
       return {webBlocks:blocks,usage,webSearchCount:metadata.webSearchCount};
     }
     if(!response.ok) {
@@ -1017,8 +1049,8 @@
         const {flavor,reasoning}=config.budgetInfo;
         const id=rejectionKey(flavor,config.url,model,reasoning);
         const saved=redact(id,key)===id&&remember(id,rejection);
-        const reason=rejection.pair?'温度与 Top P 不能同时使用':'当前模型不支持 '+rejection.fields.join('、');
-        root.samplingNotice?.(reason+'，本次已自动去掉'+(rejection.pair?' top_p':'')+(saved?'并记住':'')+'。');
+        const explanation=rejection.pair?providerText('温度与 Top P 不能同时使用'):providerText('当前模型不支持 {fields}',{fields:typeof tList==='function'?tList(rejection.fields):rejection.fields.join('、')});
+        root.samplingNotice?.(providerText('{reason}，本次已自动去掉{field}{saved}。',{reason:explanation,field:rejection.pair?' top_p':'',saved:saved?providerText('并记住'):''}));
       }
       return result;
     }
@@ -1031,7 +1063,7 @@
       const data=nativePacket(packet,provider,streaming,event);
       if(streaming&&provider==='anthropic'&&(data.type==='error'||event==='error')){
         const detail=extractError(data,0,key).detail;
-        throw new ApiError(data.error?.type==='overloaded_error'?529:0,'接口中途终止了回复',detail,'interrupted');
+        throw new ApiError(data.error?.type==='overloaded_error'?529:0,providerText('接口中途终止了回复'),detail,'interrupted');
       }
       const choice=Array.isArray(data.choices)?(data.choices.find(c=>c.index===0)||data.choices[0]):null;
       if(data.model){result.responseModel=label(data.model);result.model=result.responseModel||result.model;metadata.model=label(result.model)||'[已隐藏]';}
@@ -1042,7 +1074,7 @@
       if(refusal)result.refusal=redact(result.refusal+(contentText(refusal)||plain(refusal)),key);
       const hasError=data.error||Array.isArray(data.choices)&&data.choices.some(c=>c.error);
       if(hasError||result.finishReason==='error'){
-        const error=hasError?markWebError(extractError(data,0,key)):new ApiError(0,'接口中途终止了回复',redact(JSON.stringify(data),key),'provider_error');
+        const error=hasError?markWebError(extractError(data,0,key)):new ApiError(0,providerText('接口中途终止了回复'),redact(JSON.stringify(data),key),'provider_error');
         throw Object.assign(error,{finishReason:redact(result.finishReason,key),nativeFinishReason:redact(result.nativeFinishReason,key),provider:result.provider,responseModel:result.responseModel,refusal:redact(result.refusal,key)});
       }
       const thinking=data.usage?.completion_tokens_details?.reasoning_tokens;
@@ -1056,7 +1088,7 @@
       }
       if(data.usage)result.usage=root.MizukiUsage.update(result.usage,data.usage);
       publish(result.usage);
-      if(!streaming&&!Array.isArray(data.choices))throw new ApiError(0,'接口返回格式不兼容',redact(JSON.stringify(data),key),'invalid_response');
+      if(!streaming&&!Array.isArray(data.choices))throw new ApiError(0,providerText('接口返回格式不兼容'),redact(JSON.stringify(data),key),'invalid_response');
       if(!choice)return;
       const msg=(streaming?choice.delta:choice.message)||{};
       if(webLookup&&Array.isArray(msg.annotations)){
@@ -1077,9 +1109,9 @@
       result.text=streaming?result.text+text:text;
       rawReasoning=streaming?rawReasoning+reasoning:reasoning;
       result.reasoning=thinkingHead&&rawReasoning&&!rawReasoning.startsWith(thinkingHead)?thinkingHead+rawReasoning:rawReasoning;
-      if(webLookup&&result.finishReason==='tool_calls')throw new ApiError(400,'当前接口未完成联网工具调用','','WEB_UNSUPPORTED');
+      if(webLookup&&result.finishReason==='tool_calls')throw new ApiError(400,providerText('当前接口未完成联网工具调用'),'','WEB_UNSUPPORTED');
       if(result.finishReason==='insufficient_system_resource'||result.finishReason==='aborted') {
-        update();throw new ApiError(503,'接口中途停止了生成','结束原因：'+result.finishReason+'。已经收到的部分请保留，可稍后继续。','interrupted');
+        update();throw new ApiError(503,providerText('接口中途停止了生成'),providerText('结束原因：{reason}。已经收到的部分请保留，可稍后继续。',{reason:result.finishReason}),'interrupted');
       }
       // The caller decides how to suppress a content-filtered answer; do not destroy original data here.
       update();
@@ -1087,18 +1119,18 @@
     try {
       const isSSE=(response.headers.get('content-type')||'').toLowerCase().includes('text/event-stream');
       if(!isSSE) {
-        let data;try{data=await response.json();}catch(error){if(o.signal?.aborted)throw abortError();throw new ApiError(0,'接口返回的内容不是有效 JSON',redact(error.message,key),'invalid_response');}
+        let data;try{data=await response.json();}catch(error){if(o.signal?.aborted)throw abortError();throw new ApiError(0,providerText('接口返回的内容不是有效 JSON'),redact(error.message,key),'invalid_response');}
         consume(data,false);
         return complete();
       }
-      if(!response.body)throw new ApiError(0,'接口没有返回可读取的内容','流式正文为空。请稍后重试，或在高级设置中关闭流式输出。','invalid_response');
+      if(!response.body)throw new ApiError(0,providerText('接口没有返回可读取的内容'),providerText('流式正文为空。请稍后重试，或在高级设置中关闭流式输出。'),'invalid_response');
       const reader=response.body.getReader(), decoder=new TextDecoder();
       let buffer='', event='', eventLines=[], ended=false;
       function dispatch() {
         if(!eventLines.length)return;
         const dataText=eventLines.join('\n');eventLines=[];
         if(dataText.trim()==='[DONE]'){ended=true;return;}
-        let data;try{data=JSON.parse(dataText);}catch(_){throw new ApiError(0,'接口的流式数据格式不完整',redact(dataText,key).slice(0,4000),'invalid_stream');}
+        let data;try{data=JSON.parse(dataText);}catch(_){throw new ApiError(0,providerText('接口的流式数据格式不完整'),redact(dataText,key).slice(0,4000),'invalid_stream');}
         consume(data,true,event);
         if(provider==='anthropic'&&(data.type||event)==='message_stop')ended=true;
         event='';
@@ -1120,55 +1152,55 @@
           if(chunk.done){if(buffer)line(buffer);dispatch();break;}
         }
       } finally {try{await reader.cancel();}catch(_){}reader.releaseLock();}
-      if(!ended&&(provider==='anthropic'||!result.finishReason)) throw new ApiError(0,'连接在回复完成前断开了','没有收到结束标记。已收到的文字可以保留，请使用“继续生成”。','incomplete_stream');
+      if(!ended&&(provider==='anthropic'||!result.finishReason)) throw new ApiError(0,providerText('连接在回复完成前断开了'),providerText('没有收到结束标记。已收到的文字可以保留，请使用“继续生成”。'),'incomplete_stream');
       return complete();
     } catch(error) {
       if(error.name==='AbortError'||o.signal?.aborted) throw abortError();
       if(error instanceof ApiError) {error.message=redact(error.message,key);error.detail=redact(error.detail,key);throw error;}
-      throw new ApiError(0,'读取回复时连接中断了',redact(error.message,key),'network');
+      throw new ApiError(0,providerText('读取回复时连接中断了'),redact(error.message,key),'network');
     }
   }
   function humanize(error,profile) {
     const p=profileOf(profile), e=error||{}, status=Number(e.status)||0;
     const raw=redact(e.detail||e.message||String(error)), text=plain(e.message)+' '+raw;
-    let title='这次没有收到完整回复', message='已保留现有聊天。请稍后重试；如果持续出现，打开设置检查接口和模型。', actionLabel='打开设置', actionUrl='';
-    if(e.name==='AbortError'){title='已停止生成';message='已经收到的文字会保留，可以编辑或继续生成。';actionLabel='';}
-    else if(e.code==='configuration'){title='接口设置还差一步';message=plain(e.message)+'。请打开设置，检查接口地址和模型 ID。';}
-    else if(e.code==='provider_pinned_unavailable'){title='指定的服务商暂时不可用';message='本次设置为“只用某家”，因此没有自动换服务商。可稍后重试，或在设置 → 高级设置 → 服务商偏好里改成“优先某家”。';}
-    else if(e.code==='openai_cors'){title='无法直连 OpenAI';message=openaiCors+'。请检查网络及浏览器的跨域提示。';}
-    else if(e.code==='WEB_UNSUPPORTED'||e.code==='attachment_format'){title='当前接口不支持这项请求';message=e.message;}
-    else if(p.id==='anthropic'&&status===401&&/CORS|ZDR/i.test(text)){title='组织设置不允许浏览器直连';message='请检查 Anthropic 组织的数据留存设置和网页直连权限。';}
-    else if(p.id==='anthropic'&&status===529){title=e.code==='interrupted'?'Claude 服务过载，回复中途断开了':'Claude 服务暂时过载';message='请稍后再试，已收到的文字会保留。';actionLabel='';}
+    let title=providerText('这次没有收到完整回复'), message=providerText('已保留现有聊天。请稍后重试；如果持续出现，打开设置检查接口和模型。'), actionLabel=providerText('打开设置'), actionUrl='';
+    if(e.name==='AbortError'){title=providerText('已停止生成');message=providerText('已经收到的文字会保留，可以编辑或继续生成。');actionLabel='';}
+    else if(e.code==='configuration'){title=providerText('接口设置还差一步');message=providerText('{message}。请打开设置，检查接口地址和模型 ID。',{message:plain(e.message)});}
+    else if(e.code==='provider_pinned_unavailable'){title=providerText('指定的服务商暂时不可用');message=providerText('本次设置为“只用某家”，因此没有自动换服务商。可稍后重试，或在设置 → 高级设置 → 服务商偏好里改成“优先某家”。');}
+    else if(e.code==='openai_cors'){title=providerText('无法直连 OpenAI');message=providerText('{reason}。请检查网络及浏览器的跨域提示。',{reason:openaiCors});}
+    else if(e.code==='WEB_UNSUPPORTED'||e.code==='attachment_format'){title=providerText('当前接口不支持这项请求');message=e.message;}
+    else if(p.id==='anthropic'&&status===401&&/CORS|ZDR/i.test(text)){title=providerText('组织设置不允许浏览器直连');message=providerText('请检查 Anthropic 组织的数据留存设置和网页直连权限。');}
+    else if(p.id==='anthropic'&&status===529){title=e.code==='interrupted'?providerText('Claude 服务过载，回复中途断开了'):providerText('Claude 服务暂时过载');message=providerText('请稍后再试，已收到的文字会保留。');actionLabel='';}
     else if(status===403&&(p.id==='openai'&&e.code==='unsupported_country_region_territory'||
             p.id==='gemini'&&/FAILED_PRECONDITION|location is not supported/i.test(text))){
-      title='当前地区不受支持';message='请查看服务商支持的国家和地区。';
+      title=providerText('当前地区不受支持');message=providerText('请查看服务商支持的国家和地区。');
     }
     else if(p.id==='openai'&&status===429&&/insufficient_quota|credit_balance_exhausted/.test(e.code)){
-      title='OpenAI 可用额度已用完';message='请检查账户余额、用量上限和账单。';actionUrl=p.creditUrl;actionLabel='查看余额';
+      title=providerText('OpenAI 可用额度已用完');message=providerText('请检查账户余额、用量上限和账单。');actionUrl=p.creditUrl;actionLabel=providerText('查看余额');
     }
-    else if(p.id==='openai'&&status===429){title='OpenAI 请求已限流';message='请求太频繁，请稍后再试。';actionLabel='';}
-    else if(p.id==='gemini'&&status===400&&/Input blocked:/i.test(text)){title='Gemini 拦截了输入内容';message='请检查本轮输入，展开详情查看拦截原因。';}
-    else if(p.id==='gemini'&&status===403){title='Gemini 接口拒绝访问';message='请检查 Key、API 权限和 HTTP Referrer 网站来源限制。';}
+    else if(p.id==='openai'&&status===429){title=providerText('OpenAI 请求已限流');message=providerText('请求太频繁，请稍后再试。');actionLabel='';}
+    else if(p.id==='gemini'&&status===400&&/Input blocked:/i.test(text)){title=providerText('Gemini 拦截了输入内容');message=providerText('请检查本轮输入，展开详情查看拦截原因。');}
+    else if(p.id==='gemini'&&status===403){title=providerText('Gemini 接口拒绝访问');message=providerText('请检查 Key、API 权限和 HTTP Referrer 网站来源限制。');}
     else if(p.id==='gemini'&&status===429){
       const daily=/per[ _-]?day|daily|RPD|free.?tier.{0,50}limit.?[:=]?\s*0/i.test(text);
-      title=daily?'Gemini 每日或免费额度已用完':'Gemini 请求限流或配额不足';
-      message=daily?'请检查 AI Studio 配额和计费状态。':'请稍后再试，并检查每分钟请求数、token 限制和每日额度。';
+      title=daily?providerText('Gemini 每日或免费额度已用完'):providerText('Gemini 请求限流或配额不足');
+      message=daily?providerText('请检查 AI Studio 配额和计费状态。'):providerText('请稍后再试，并检查每分钟请求数、token 限制和每日额度。');
     }
-    else if(status===401){title='API Key 没有通过验证';message='Key 可能填错、已失效，或不属于当前接口。请重新复制完整 Key，确认没有空格，再点“测试连接”。';actionLabel=p.keyUrl?'去获取 Key':'打开设置';actionUrl=p.keyUrl;}
-    else if(status===402||/insufficient[_\s-]*(?:balance|credits)|余额不足/i.test(text)){title='余额或本次可用额度不足';message='请检查所选接口账户的余额与 Key 限额；充值或调整额度后再试。';actionLabel=p.creditUrl?'去充值':'查看服务商余额';actionUrl=p.creditUrl;}
-    else if(status===429){title='请求太频繁或额度受限';message='请稍等一会儿再发；也可以检查服务商的并发、速率或每日额度。';actionLabel='';}
-    else if(/model[_\s-]*(?:not[_\s-]*found|does[_\s-]*not[_\s-]*exist)|unknown model|invalid model|no endpoints found|model.*(?:not available|unavailable|not exist)|模型.*(?:不存在|下线)/i.test(text)||status===404){title='没有找到模型或接口路径';message='模型 ID 可能已下线，或接口地址填错了。请在设置 → 高级设置检查模型 ID 和地址，再测试连接。';}
-    else if(status===403){title='这个请求暂时没有权限执行';message='可能是 Key 权限、账户限额或服务商的内容限制。请展开详细信息确认原因，再检查账户设置或调整场景。';}
-    else if(status===400||status===422){title='接口不接受这组设置';message='请先恢复高级设置中的采样参数，确认模型支持所选推理档位；仍失败时展开详细信息检查具体字段。';}
-    else if(status===408||status===504){title='接口等得太久，没有完成回复';message='已保留聊天。请稍后重试，或降低推理强度后再试。';actionLabel='';}
-    else if(status===500||status===502||status===503){title='模型服务暂时没有完成请求';message='这通常是服务端繁忙或中断。已保留聊天，请稍后重试。';actionLabel='';}
-    else if(e.code==='incomplete_stream'||e.code==='interrupted'){title='回复中途断开了';message='已经收到的文字会保留。请稍后点“继续生成”，或在高级设置中关闭流式输出再试。';actionLabel='';}
-    else if(e.code==='network'||(!status&&/fetch|network|cors|failed to fetch|连不上/i.test(text))){title='连不上接口服务器';message='可能是网络、跨域（CORS）或接口地址的问题。请检查网络和设置中的地址；自定义服务需要允许此本地网页访问。';}
-    else if(e.code==='invalid_response'||e.code==='invalid_stream'){title='接口返回的格式暂时无法读取';message='请检查是否选择了 Chat Completions 兼容接口，也可以在高级设置关闭流式输出后再试。';}
+    else if(status===401){title=providerText('API Key 没有通过验证');message=providerText('Key 可能填错、已失效，或不属于当前接口。请重新复制完整 Key，确认没有空格，再点“测试连接”。');actionLabel=p.keyUrl?providerText('去获取 Key'):providerText('打开设置');actionUrl=p.keyUrl;}
+    else if(status===402||/insufficient[_\s-]*(?:balance|credits)|余额不足/i.test(text)){title=providerText('余额或本次可用额度不足');message=providerText('请检查所选接口账户的余额与 Key 限额；充值或调整额度后再试。');actionLabel=p.creditUrl?providerText('去充值'):providerText('查看服务商余额');actionUrl=p.creditUrl;}
+    else if(status===429){title=providerText('请求太频繁或额度受限');message=providerText('请稍等一会儿再发；也可以检查服务商的并发、速率或每日额度。');actionLabel='';}
+    else if(/model[_\s-]*(?:not[_\s-]*found|does[_\s-]*not[_\s-]*exist)|unknown model|invalid model|no endpoints found|model.*(?:not available|unavailable|not exist)|模型.*(?:不存在|下线)/i.test(text)||status===404){title=providerText('没有找到模型或接口路径');message=providerText('模型 ID 可能已下线，或接口地址填错了。请在设置 → 高级设置检查模型 ID 和地址，再测试连接。');}
+    else if(status===403){title=providerText('这个请求暂时没有权限执行');message=providerText('可能是 Key 权限、账户限额或服务商的内容限制。请展开详细信息确认原因，再检查账户设置或调整场景。');}
+    else if(status===400||status===422){title=providerText('接口不接受这组设置');message=providerText('请先恢复高级设置中的采样参数，确认模型支持所选推理档位；仍失败时展开详细信息检查具体字段。');}
+    else if(status===408||status===504){title=providerText('接口等得太久，没有完成回复');message=providerText('已保留聊天。请稍后重试，或降低推理强度后再试。');actionLabel='';}
+    else if(status===500||status===502||status===503){title=providerText('模型服务暂时没有完成请求');message=providerText('这通常是服务端繁忙或中断。已保留聊天，请稍后重试。');actionLabel='';}
+    else if(e.code==='incomplete_stream'||e.code==='interrupted'){title=providerText('回复中途断开了');message=providerText('已经收到的文字会保留。请稍后点“继续生成”，或在高级设置中关闭流式输出再试。');actionLabel='';}
+    else if(e.code==='network'||(!status&&/fetch|network|cors|failed to fetch|连不上/i.test(text))){title=providerText('连不上接口服务器');message=providerText('可能是网络、跨域（CORS）或接口地址的问题。请检查网络和设置中的地址；自定义服务需要允许此本地网页访问。');}
+    else if(e.code==='invalid_response'||e.code==='invalid_stream'){title=providerText('接口返回的格式暂时无法读取');message=providerText('请检查是否选择了 Chat Completions 兼容接口，也可以在高级设置关闭流式输出后再试。');}
     return {title,message,actionLabel,actionUrl,detail:raw};
   }
   const modelsEndpoint=profile=>officialIds.includes(profile.id)?profiles[profile.id].baseUrl+'/models':endpoint(profile).replace(/\/chat\/completions$/i,'/models');
-  root.MizukiAPI=Object.freeze({profiles,officialIds,officialReasoningFor,isHelium,authHeaders,geminiReferrer,openaiCors,modelsEndpoint,canToggleReasoning,buildRequest:prepareRequest,request,captureReview,humanize,ApiError,redact,APP_MAX_TOKENS,
+  root.MizukiAPI=Object.freeze({profiles,officialIds,officialReasoningFor,isHelium,authHeaders,geminiReferrer,openaiCors,modelsEndpoint,canToggleReasoning,buildRequest:previewRequest,request,captureReview,humanize,ApiError,redact,APP_MAX_TOKENS,
     generationFields,generationParams,modelListCacheKey,modelListTTL,modelContextLength,clearModelCache,routerReasoning,defaultThinkingHead});
 })(typeof window!=='undefined'?window:globalThis);
 

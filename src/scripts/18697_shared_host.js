@@ -2,7 +2,7 @@
 const scriptSharedLedgerKeyV028='mizuki:local-shared-realm:v028';
 let scriptSharedLedgerV028={},scriptSharedAnchorV028=null,scriptSharedLayoutQueuedV028=false;
 const scriptMirrorRevisionV028=new Map(),scriptWriteTailsV028=new Map();
-const scriptSharedWarningV028="开启后，这张卡的角色脚本和聊天里的卡片界面在同一个环境里运行，可以互相读取对方的数据和界面（不少带游戏界面的酒馆卡需要这样）。同一时间只运行最新的界面，旧消息里的界面显示为静态快照。发送、生成、修改聊天记录和联网仍然分别授权。";
+const scriptSharedWarningV028=t('开启后，这张卡的角色脚本和聊天里的卡片界面在同一个环境里运行，可以互相读取对方的数据和界面（不少带游戏界面的酒馆卡需要这样）。同一时间只运行最新的界面，旧消息里的界面显示为静态快照。发送、生成、修改聊天记录和联网仍然分别授权。');
 function scriptSharedDetectedV028(c){return MizukiPluginFormatV026.textFields(c).some(text=>/\b(?:initializeGlobal|waitGlobalInitialized)\s*\(/.test(text))||MizukiPluginFormatV026.scripts(c).some(s=>/\b(?:initializeGlobal|waitGlobalInitialized)\s*\(/.test(s.code));}
 async function scriptLoadSharedConsentV028(){scriptSharedLedgerV028=await db.getMeta(scriptSharedLedgerKeyV028)||{};}
 const scriptDefaultHashesV028={jquery:'f98eacdf812e8548fc0a6abe145bc605d21f49933e1c600a8288437f1200a9ea',lodash:'d7a5bd22e185d17d548d7a31757de59a702d3c780bdd3b9680e45f60a384f4e2','mizuki-tavern-helper':['99993f686860a367f1e36eb7ae8251d00865edf41245343e4551df16c38878e2','313ae40f0d12300d3f81f4907cb160443fbde33eeeb07c923e48f5b0da153e1d','be9100fc25e531a25a4c93c38df6325f1feb85dc8d5288502ee76ca2f8a21ee7']};
@@ -15,7 +15,7 @@ async function scriptSharedHashV028(c){
 async function scriptSharedAllowedV028(c=currentCharacter){return !!c&&c.mode!=='companion'&&c.tavern?.sharedRealmV028===true&&scriptSharedLedgerV028[c.id]?.fingerprint===await scriptSharedHashV028(c);}
 const scriptSharedAskedV0283=new Set();
 async function scriptSaveSharedV028(c,enabled,{ask=true}={}){
- if(enabled&&ask&&!await siteConfirm(scriptSharedWarningV028,'让界面与角色脚本互通','开启互通'))return false;
+ if(enabled&&ask&&!await siteConfirm(scriptSharedWarningV028,t('让界面与角色脚本互通'),t('开启互通')))return false;
  const latest=await roleWriteV027(c.id,stored=>{
   const role=Object.keys(stored).length===1?clone(c):stored;
   role.tavern={...role.tavern,sharedRealmV028:!!enabled};return role;
@@ -64,7 +64,7 @@ async function scriptCreateMessagesV028(record,rows,opts,ctx){
  if(loading||summarizing||(operationBusy&&!ctx.scriptWriteBusyV028))throw Error('当前仍有生成或保存任务，请稍后追加消息');
  scriptCheckContextV026(record,ctx);scriptCheckBindingV028(record,ctx);
  const old=currentChat,working=clone(old),added=[],priorGlobals=clone(state.settings.tavernGlobalVariables||{});
- if(!isDraft(old))await db.snapshotChat(old,'脚本追加消息前');scriptCheckContextV026(record,ctx);scriptCheckBindingV028(record,ctx);
+ if(!isDraft(old))await db.snapshotChat(old,SnapshotReason.scriptAppend);scriptCheckContextV026(record,ctx);scriptCheckBindingV028(record,ctx);
  try{
   for(const row of rows){const m={id:uid(),role:row.role,content:row.message,createdAt:iso()};await tavernArchiveMessageV025(working,m,{isEdit:true});working.messages.push(m);added.push(m);}
   scriptCheckContextV026(record,ctx);scriptCheckBindingV028(record,ctx);delete working.draft;working.updatedAt=iso();await persistChat(working);scriptCheckContextV026(record,ctx);
@@ -90,8 +90,8 @@ function scriptSharedLayoutV028(){
 function scriptSharedDockV028(){
  let dock=$('scriptSharedDockV028');if(dock)return dock;
  dock=document.createElement('section');dock.id='scriptSharedDockV028';dock.className='script-shared-dock-v028';dock.style.cssText='position:fixed;z-index:25;overflow:hidden;pointer-events:auto;background:transparent;';dock.hidden=true;document.body.appendChild(dock);
- const controls=wsEl(dock,'div',null,'actions');controls.id='scriptSharedControlsV028';wsEl(controls,'small','卡片交互','help');
- wsButton(controls,'停止',()=>{const record=[...scriptFramesV026.values()].find(r=>r.shared);if(record){scriptStoppedV026.add(record.key);scriptDestroyV026(record.key,'共享脚本已停止');}dock.remove();scriptSharedAnchorV028=null;});
+ const controls=wsEl(dock,'div',null,'actions');controls.id='scriptSharedControlsV028';wsEl(controls,'small',t('卡片交互'),'help');
+ wsButton(controls,t('停止'),()=>{const record=[...scriptFramesV026.values()].find(r=>r.shared);if(record){scriptStoppedV026.add(record.key);scriptDestroyV026(record.key,'共享脚本已停止');}dock.remove();scriptSharedAnchorV028=null;});
  const host=wsEl(dock,'div',null,'script-shared-host-v028');host.id='scriptSharedHostV028';
  return dock;
 }
@@ -100,7 +100,7 @@ async function scriptReconcileSharedNowV028(){
  const allowed=await scriptSharedAllowedV028(c);if(chat!==currentChat||c!==currentCharacter)return;
  if(!allowed){
   for(const [key,r] of [...scriptFramesV026])if(r.chatId===chat.id)scriptDestroyV026(key,'共享授权需重新确认');
-  if(!$('scriptSharedConfirmV028')){const note=wsEl($('chatContent'),'div',null,'script-banner-v026');note.id='scriptSharedConfirmV028';wsEl(note,'p','这张卡的共享运行域尚未确认，或卡片内容已改变。');wsButton(note,'确认共享运行域',()=>scriptSaveSharedV028(c,true));}
+  if(!$('scriptSharedConfirmV028')){const note=wsEl($('chatContent'),'div',null,'script-banner-v026');note.id='scriptSharedConfirmV028';wsEl(note,'p',t('这张卡的共享运行域尚未确认，或卡片内容已改变。'));wsButton(note,t('确认共享运行域'),()=>scriptSaveSharedV028(c,true));}
   return;
  }
  $('scriptSharedConfirmV028')?.remove();
@@ -112,9 +112,9 @@ async function scriptReconcileSharedNowV028(){
  if(!node&&!MizukiPluginFormatV026.scripts(c).some(s=>s.enabled))return;
  scriptSharedDockV028();const host=$('scriptSharedHostV028');
  const part=node?(node.dataset.scriptPart||node.dataset.messageId):'',html=node?.scriptHTMLV026||'';
- if(scriptSharedAnchorV028&&scriptSharedAnchorV028!==node&&scriptSharedAnchorV028.isConnected){const old=scriptSharedAnchorV028;scriptStaticV026(old,old.scriptHTMLV026,old.dataset.messageId,'历史界面已保存快照，点运行可切换');}
+ if(scriptSharedAnchorV028&&scriptSharedAnchorV028!==node&&scriptSharedAnchorV028.isConnected){const old=scriptSharedAnchorV028;scriptStaticV026(old,old.scriptHTMLV026,old.dataset.messageId,t('历史界面已保存快照，点运行可切换'));}
  scriptSharedAnchorV028=node||null;
- if(node){node.replaceChildren();node.classList.add('script-shared-anchor-v028');node.style.minHeight=(record?.height?record.height+40:120)+'px';node.setAttribute('aria-label','共享卡片交互区域');}
+ if(node){node.replaceChildren();node.classList.add('script-shared-anchor-v028');node.style.minHeight=(record?.height?record.height+40:120)+'px';node.setAttribute('aria-label',t('共享卡片交互区域'));}
  if(!record){
   const scripts=MizukiPluginFormatV026.scripts(c).filter(s=>s.enabled&&!c.scriptControlsV026?.disabledScripts?.includes(s.id));
   await scriptCreateV026(key,host,html,node?.dataset.messageId||null,scripts,{shared:true,part});record=scriptFramesV026.get(key);if(!record)return;
@@ -129,9 +129,9 @@ let scriptSharedReconcileTailV028=Promise.resolve();
 function scriptReconcileSharedV028(){scriptSharedReconcileTailV028=scriptSharedReconcileTailV028.catch(()=>{}).then(scriptReconcileSharedNowV028);return scriptSharedReconcileTailV028;}
 function scriptSharedRoleUIV028(parent,c){
  if(c.mode==='companion'||!tavernRoleVisibleV027(c))return;
- const group=wsEl(parent,'section',null,'section');wsEl(group,'h3','共享交互界面');
- const toggle=tavernCheckV025(group,'界面与角色脚本互通（有些带游戏界面的卡需要）',c.tavern?.sharedRealmV028===true);
- wsEl(group,'p',scriptSharedWarningV028,'help');if(scriptSharedDetectedV028(c))wsEl(group,'p','这张卡的界面需要和角色脚本互通，推荐开启。','help');
+ const group=wsEl(parent,'section',null,'section');wsEl(group,'h3',t('共享交互界面'));
+ const toggle=tavernCheckV025(group,t('界面与角色脚本互通（有些带游戏界面的卡需要）'),c.tavern?.sharedRealmV028===true);
+ wsEl(group,'p',scriptSharedWarningV028,'help');if(scriptSharedDetectedV028(c))wsEl(group,'p',t('这张卡的界面需要和角色脚本互通，推荐开启。'),'help');
  toggle.onchange=()=>runUI(async()=>{const desired=toggle.checked;toggle.disabled=true;try{if(!await scriptSaveSharedV028(c,desired))toggle.checked=!desired;}finally{toggle.disabled=false;}});
 }
 let scriptDefaultCheckV028=0,scriptDefaultUpgradeV028=null;

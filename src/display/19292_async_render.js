@@ -72,10 +72,10 @@ function tavernDisplayResultV028(el,m,raw,parts,depth,reasoning=false){
  tavernDisplayCacheV028.set(stableKey,entry);tavernDisplayCacheBytesV028+=entry.bytes;tavernDisplayCacheTrimV028();tavernDisplayStatsV028.runs++;
  // Restart the complete ordered chain on raw input. Running only rejected
  // rules after the sync result would violate dependent rule ordering.
- TavernRegexV025.applyAsync(raw,context).catch(()=>({text:raw,regions:[],applied:[],diagnostics:[{module:'regex',mode:'display',code:'worker_failed',message:'显示正则 Worker 执行失败，已保留原文。'}]})).then(result=>{
+ TavernRegexV025.applyAsync(raw,context).catch(()=>({text:raw,regions:[],applied:[],diagnostics:[{module:'regex',mode:'display',code:'worker_failed',message:t('显示正则 Worker 执行失败，已保留原文。')}]})).then(result=>{
   if(entry.cancelled)return;
   result.diagnostics=(result.diagnostics||[]).map(row=>['work_limit','unsafe_pattern','timeout'].includes(row.code)
-   ?{...row,message:row.message+'（Worker 执行结论）'}:row);
+   ?{...row,message:t('{message}（Worker 执行结论）',{message:row.message})}:row);
   entry.result=result;const extra=result.text.length*2;entry.bytes+=extra;tavernDisplayCacheBytesV028+=extra;tavernDisplayCacheTrimV028();
   const stale=currentChat!==chat||cacheKey()!==stableKey;
   const failed=result.diagnostics.some(d=>['timeout','worker_unavailable','worker_failed'].includes(d.code));
@@ -119,7 +119,7 @@ function tavernRenderDisplayV028(el,m,raw,parts,suppliedResult=null){
  if((!regex&&!canRun)||tavernPrefsV025().htmlPanels===false)return false;
  const at=currentChat?.messages.findIndex(x=>x.id===m.id)??-1,depth=at<0?0:Math.max(0,currentChat.messages.length-1-at);
  const result=regex?(suppliedResult||tavernDisplayResultV028(el,m,raw,parts,depth)):{text:raw,regions:[],diagnostics:[],applied:[]};
- if(result.pending){el.textContent='正在处理显示…';return true;}
+ if(result.pending){el.textContent=t('正在处理显示…');return true;}
  if(result.diagnostics.length)tavernDiagnosticsV025(currentChat,result.diagnostics);
  const display=tavernDisplayPartsV027(result.text,result.regions);
  if(!display.panels.length){
@@ -146,8 +146,8 @@ function tavernRenderDisplayV028(el,m,raw,parts,suppliedResult=null){
    if(typeof tavernMarkStatusPanelV028==='function')tavernMarkStatusPanelV028(host,panel,m);
    if(interactive++)host.dataset.scriptPart=m.id+'#panel-'+interactive;
    host.scriptHTMLV026=panel.html;
-   const block=typeof scriptStaticIntroV027==='string'?scriptStaticIntroV027:'这段是卡自带的交互界面，点运行后可以操作。';
-   scriptStaticV026(host,panel.html,m.id,scriptModeV026()==='allow'?'等待运行':block);
+   const block=typeof scriptStaticIntroV027==='string'?scriptStaticIntroV027:t('这段是卡自带的交互界面，点运行后可以操作。');
+   scriptStaticV026(host,panel.html,m.id,scriptModeV026()==='allow'?t('等待运行'):block);
    scriptScheduleV026();
   }else{
    const host=wsEl(el,'div',null,'tavern-panel-v027');
@@ -160,7 +160,7 @@ function tavernRenderDisplayV028(el,m,raw,parts,suppliedResult=null){
  plain(display.rest);
  if(hidden.length&&state.settings.hiddenFieldMode==='direct')renderHiddenFields(el,hidden);
  else if(hidden.length&&state.settings.hiddenFieldMode==='fold'){
-  const detail=wsEl(el,'details',null,'hidden-details');wsEl(detail,'summary','隐藏字段（'+hidden.length+'）');renderHiddenFields(detail,hidden);
+  const detail=wsEl(el,'details',null,'hidden-details');wsEl(detail,'summary',t('隐藏字段（{count}）',{count:fmtNumber(hidden.length,{useGrouping:false})}));renderHiddenFields(detail,hidden);
  }
  return true;
 }
@@ -172,7 +172,7 @@ tavernDiagnosticsV025=function(chat,items=[]){
  const scripts=tavernScriptsV025(),all=[...scripts.globalScripts,...scripts.characterScripts];
  const rows=items.map(row=>{
   if(row?.mode!=='prompt'||!['unsafe_pattern','work_limit'].includes(row.code))return row;
-  const rule=all.find(s=>s.id===row.id);return {...row,message:row.message+(rule?.markdownOnly?' 该正则仅在显示时生效，提示词路径仍跳过。':' 如需显示美化，可把这条正则改为“只改显示”。')};
+  const rule=all.find(s=>s.id===row.id);return {...row,message:rule?.markdownOnly?t('{message} 该正则仅在显示时生效，提示词路径仍跳过。',{message:row.message}):t('{message} 如需显示美化，可把这条正则改为“只改显示”。',{message:row.message})};
  });
  return tavernDisplayDiagnosticsLegacyV028(chat,rows);
 };

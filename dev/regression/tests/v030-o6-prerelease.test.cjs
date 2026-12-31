@@ -309,7 +309,7 @@ test('第 2 条：带附件的消息——未送达后移出，附件跟着保�
 test('第 1 条：内置卡可以移入回收站；记录仍在库里，所以启动时不会补建；「恢复内置示范卡」把它放回来',async()=>{
  assert.ok(HTML.includes("if(!(await db.getCharacter('mizuki')))await db.putCharacter(defaultCharacter());"),'start-up still creates the built-in only when no record exists');
  assert.ok(!HTML.includes("if(!c.builtIn)wsButton(menu,'删除角色'"),'the 更多 menu offers 删除角色 for the built-in role as well');
- assert.ok(HTML.includes("wsButton(menu,'删除角色',()=>archiveRoleV023(c),'danger');"));
+ assert.ok(HTML.includes("wsButton(wsActionGroup(menu),t('删除角色'),()=>archiveRoleV023(c),'danger');"));
  assert.ok(HTML.includes('这是内置示范卡，也可以在 设置 → 备份与恢复 里恢复内置示范卡。'));
  await withApp(async(env,o6)=>{
   const builtin=plain(o6.defaultCharacter());
@@ -469,8 +469,9 @@ test('第 8 条：拍照入口不再写死性别；静态文字是兜底的「�
  assert.ok(HTML.includes("button.setAttribute('aria-label',photoLabelText)"));assert.ok(HTML.includes("photoLabelSpan.textContent=photoLabelText"));
  assert.ok(HTML.includes("$('photoDialogTitle').textContent=photoActionLabelV030();"));
  // 14073 里按文字匹配的是消息菜单里的「拍照」按钮，不是这里改的入口。
- assert.ok(HTML.includes("wsButton(actions,'拍照',()=>{tools.open=false;openPhotoDialog(m);})"));
- assert.ok(HTML.includes("if(b.textContent.includes('拍照'))b.disabled="));
+ // I8 (#557) wraps the label in t() and checks the action id instead of the visible text.
+ assert.ok(HTML.includes("wsButton(actions,t('拍照'),()=>{tools.open=false;openPhotoDialog(m);})"));
+ assert.ok(HTML.includes("if(b.messageActionV024==='photo')b.disabled="));
 });
 
 test('第 8 条：按钮提示和对话框标题用当前角色的名字（不是显示名），切换角色跟着变；没有名字时退回「让角色拍张照」',async()=>{

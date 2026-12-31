@@ -9,7 +9,7 @@ function replyVisible(chat){
  return !homeVisible&&currentChat===chat&&(!wsReady||wsPage===wsConversationPath(chat));
 }
 function replyBusyText(){
- return '『'+activeReply.name+'』正在回复，等它写完或先停止。';
+ return t('『{name}』正在回复，等它写完或先停止。',{name:activeReply.name});
 }
 function checkReplyRole(id){
  if(activeReply&&activeReply.roleId===id)throw appError(replyBusyText(),'REPLY_BUSY');
@@ -45,9 +45,9 @@ function bindReplyBar(){
  const status=wsEl(bar,'span');status.id='replyStatus';status.setAttribute('role','status');
  wsEl(status,'span').id='replyName';
  wsEl(status,'span').id='replyState';
- const back=wsButton(bar,'回到对话',()=>wsGo(wsConversationPath(activeReply.chat)));
+ const back=wsButton(bar,t('回到对话'),()=>wsGo(wsConversationPath(activeReply.chat)));
  back.id='replyReturn';
- const stop=wsEl(bar,'button','停止');stop.type='button';stop.id='replyStop';
+ const stop=wsEl(bar,'button',t('停止'));stop.type='button';stop.id='replyStop';
  stop.onclick=()=>activeReply?.controller.abort();
  const reason=wsEl($('composerWrap'),'small');reason.id='replyBusyReason';reason.hidden=true;
 }
@@ -58,7 +58,7 @@ function updateReplyBar(){
  $('replyBar').hidden=!job;
  $('replyReturn').hidden=!away;
  $('replyName').textContent=job?'『'+job.name+'』':'';
- $('replyState').textContent=job?(job.waiters.size?'需要你确认':'正在回复…'):'';
+ $('replyState').textContent=job?(job.waiters.size?t('需要你确认'):t('正在回复…')):'';
  $('replyBusyReason').hidden=!away||homeVisible;
  if(away){
   $('replyBusyReason').textContent=replyBusyText();

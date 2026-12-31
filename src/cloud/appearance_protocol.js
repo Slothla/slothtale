@@ -14,12 +14,12 @@ function privateAppearanceBodyV027(role,remoteId){
 async function readPrivateAppearanceV027(appearanceId,remoteId){
  const row=await syncAdapterV030().get('cards',appearanceId).catch(error=>{if(error.status===404)return null;throw error;});
  if(row&&!row.deleted&&(row.visibility!=='private'||row.body?.kind!=='mizuki-private-appearance-v027'||row.body.cardId!==remoteId))
-  throw appError('云端私有外貌的对应关系无法验证。');
+  throw appError(t('云端私有外貌的对应关系无法验证。'));
  return row;
 }
 function mergePrivateAppearanceV027(role,body,includeEqual=false){
  if(!body?.photoReferenceStamp)return false;
- if(!Number.isFinite(RoleFieldsC1.stampTime(body.photoReferenceStamp)))throw appError('外貌时间标记无效，请核对来源版本。');
+ if(!Number.isFinite(RoleFieldsC1.stampTime(body.photoReferenceStamp)))throw appError(t('外貌时间标记无效，请核对来源版本。'));
  if(Number.isFinite(RoleFieldsC1.stampTime(role.photoReferenceStamp))&&body.photoReferenceStamp<role.photoReferenceStamp
   ||(!includeEqual&&body.photoReferenceStamp===role.photoReferenceStamp))return false;
  role.photoAppearance=restorePhotoRole({photoAppearance:clone(photoAppearance(body))},role).photoAppearance;
@@ -77,7 +77,7 @@ async function syncPrivateAppearanceV027(id,remoteId,cards){
    if(initial)await appearanceSyncLogV028(initial,'pull',row?.body?.photoReferenceStamp||'');
    if(!initial||initial.roleArchived||row?.deleted)return;
    const stamp=row?.body?.photoReferenceStamp;
-   if(stamp&&!Number.isFinite(RoleFieldsC1.stampTime(stamp)))throw appError('外貌版本时间无效，请先核对。');
+   if(stamp&&!Number.isFinite(RoleFieldsC1.stampTime(stamp)))throw appError(t('外貌版本时间无效，请先核对。'));
    if(cards&&stamp&&row.rev)appearanceVersionsV027.set(appearanceId,{rev:row.rev,stamp});
    if(stamp&&(!Number.isFinite(RoleFieldsC1.stampTime(initial.photoReferenceStamp))||stamp>initial.photoReferenceStamp)){
     await cardReceiveFieldsC1(id,row.body,link,{},account);
@@ -107,7 +107,7 @@ async function removePrivateAppearanceV027(remoteId){
  const check=async()=>{
   const entry=cloudDeletionRowsV028(await db.getMeta(cloudDeletionKeyV028(scope.account))).find(e=>e.id===remoteId);
   cardCheckScopeV035(scope);
-  if(!entry?.intent||entry.phase!=='cleanup'||!cardDeletionScopeMatchesV035(entry,scope))throw appError('删除意图尚待核对。');
+  if(!entry?.intent||entry.phase!=='cleanup'||!cardDeletionScopeMatchesV035(entry,scope))throw appError(t('删除意图尚待核对。'));
  };
  await check();
  const appearanceId=await privateAppearanceIdV027(remoteId);

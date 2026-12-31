@@ -33,12 +33,12 @@ function bindZipDrop(importTheme){
      return;
     }
     const dialog=wsEl(document.body,'dialog');
-    wsEl(dialog,'h2',role.name+' · 表情包');
+    wsEl(dialog,'h2',t('{name} · 表情包',{name:role.name}));
     dialog.onclose=()=>dialog.remove();
     dialog.showModal();
     try{await renderRoleAssetManager(dialog,role,file)}
     catch(error){dialog.close();throw error}
-    wsButton(dialog,'关闭',()=>dialog.close());
+    wsButton(dialog,t('关闭'),()=>dialog.close());
    }else{
     const theme=kind==='theme';
     const bytes=await zip.bytes(entry,theme?THEME_MAX_BYTES:500*1024*1024);
@@ -58,39 +58,39 @@ function chooseZipImport(filename,names){
  const themes=paths.filter(n=>/\.css$/i.test(n));
  const filesByMode={backup:backups.length?backups:json,theme:themes};
  const options=[
-  ['charx','酒馆角色卡（CHARX）',paths.includes('card.json')],
-  ['history','聊天记录（ChatGPT / Claude / DeepSeek）',leaves.some(n=>GPT_CONVERSATIONS.test(n))||isDeepSeekExport(paths)],
-  ['od','OD 角色卡',paths.includes('mizuki-card-info.json')||leaves.some(n=>
+  ['charx',t('酒馆角色卡（CHARX）'),paths.includes('card.json')],
+  ['history',t('聊天记录（ChatGPT / Claude / DeepSeek）'),leaves.some(n=>GPT_CONVERSATIONS.test(n))||isDeepSeekExport(paths)],
+  ['od',t('OD 角色卡'),paths.includes('mizuki-card-info.json')||leaves.some(n=>
    /\.(?:txt|md|text|json)$/i.test(n)&&(/^0[1-7][_\s.-]/.test(n)||ODImport.classify(n,'').type!=='unknown'))],
-  ['backup','树懒物语备份',backups.length],
-  ['theme','主题',themes.length],
-  ['emotion','表情包',paths.length&&paths.every(n=>/\.(?:png|jpe?g|gif|webp|avif)$/i.test(n))]
+  ['backup',t('树懒物语备份'),backups.length],
+  ['theme',t('主题'),themes.length],
+  ['emotion',t('表情包'),paths.length&&paths.every(n=>/\.(?:png|jpe?g|gif|webp|avif)$/i.test(n))]
  ];
  const matches=options.filter(([, ,hit])=>hit);
  const dialog=wsEl(document.body,'dialog',null,'zip-choice');
  const form=wsEl(dialog,'form');form.method='dialog';
- wsEl(form,'h2','导入 ZIP').id='zipTitle';
+ wsEl(form,'h2',t('导入 ZIP')).id='zipTitle';
  dialog.setAttribute('aria-labelledby','zipTitle');
  wsEl(form,'p',filename,'help');
  const field=title=>wsEl(wsEl(form,'label',title,'field'),'select');
- const mode=field('导入方式');
- if(!matches.length)mode.add(new Option('没认出来，请选一种',''));
+ const mode=field(t('导入方式'));
+ if(!matches.length)mode.add(new Option(t('没认出来，请选一种'),''));
  for(const [id,title] of matches.length?matches:options)mode.add(new Option(title,id));
- const entry=field('压缩包内的文件'),target=field('导入到角色');
- target.add(new Option('请选择角色',''));
+ const entry=field(t('压缩包内的文件')),target=field(t('导入到角色'));
+ target.add(new Option(t('请选择角色'),''));
  const roles=characters.filter(c=>!c.roleArchived&&(c.mode||'rp')==='rp');
  for(const role of roles)target.add(new Option(role.displayName||role.name,role.id));
  if(['character','chat'].includes($('app').dataset.wsPage)&&roles.some(c=>c.id===currentCharacter?.id))target.value=currentCharacter.id;
  const help=wsEl(form,'p','','help');
  const actions=wsEl(form,'footer');
- const cancel=wsEl(actions,'button','取消');cancel.type='button';cancel.onclick=()=>dialog.close();
- const ok=wsEl(actions,'button','确认导入','primary');ok.value='confirm';
+ const cancel=wsEl(actions,'button',t('取消'));cancel.type='button';cancel.onclick=()=>dialog.close();
+ const ok=wsEl(actions,'button',t('确认导入'),'primary');ok.value='confirm';
  function update(){
   const files=filesByMode[mode.value];
   entry.parentElement.hidden=!files?.length;
   target.parentElement.hidden=mode.value!=='emotion';
-  help.textContent=files&&!files.length?'压缩包内没有对应的 '+(mode.value==='theme'?'CSS':'JSON')+' 文件。':
-   mode.value==='emotion'&&!roles.length?'请先创建一个角色扮演角色，再拖入表情包。':'';
+  help.textContent=files&&!files.length?t('压缩包内没有对应的 {type} 文件。',{type:mode.value==='theme'?'CSS':'JSON'}):
+   mode.value==='emotion'&&!roles.length?t('请先创建一个角色扮演角色，再拖入表情包。'):'';
   help.hidden=!help.textContent;
   ok.disabled=!mode.value||!!help.textContent||(mode.value==='emotion'&&!target.value);
  }

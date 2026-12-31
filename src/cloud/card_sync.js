@@ -1,4 +1,11 @@
 const cardEqualV035=(a,b)=>RoleFieldsC1.stable(a)===RoleFieldsC1.stable(b);
+ const cardNotice=typeof t==='function'?t:(key,values)=>key.replace(/\{(\w+)\}/g,(_,k)=>values[k]);
+
+// 存储值与旧备份共用，只在显示时翻译。
+const CloudRoleSource=Object.freeze({
+ cloudUpdate:'云端更新',cloudImport:'云端导入',privateFields:'私人卡字段更新',
+ localSnapshot:'更新前本地快照',pendingReview:'本机保护，待核对'
+});
 async function cardHashV035(value){
  const bytes=new TextEncoder().encode(RoleFieldsC1.stable(value));
  return Array.from(new Uint8Array(await crypto.subtle.digest('SHA-256',bytes)),b=>b.toString(16).padStart(2,'0')).join('');
@@ -7,7 +14,7 @@ function cardScopeV035(remoteId){
  const account=cloudAccountV029();cloudAssertAccountV029(account);
  if(mzMe.github){
   const config=syncGithubConfigV030();
-  if(!config||account!=='github:'+config.repoId)throw appError('绑定身份已变化，请重新核对。');
+  if(!config||account!=='github:'+config.repoId)throw appError(cardNotice('绑定身份已变化，请重新核对。'));
   return {...syncGithubScope(config),remoteId};
  }
  return {backend:'cloudflare',account,remoteId};
@@ -42,15 +49,15 @@ function cardLifecycleCheckV035(id,scope,restoring=null,finish=false){
   if(restoring){
    if(!life||life.localId!==id||life.schema!==1||life.state!=='restore-check'||!restoring.token||
       life.token!==restoring.token||life.bindings.length!==1||!cardEqualV035(life.bindings[0],scope))
-    throw appError('恢复记录已改变，请重新核对。');
-  }else if(life)throw appError('本机角色已归档或正在恢复核对。');
-  if(scope?.remoteId&&journal?.entries?.some(e=>e.id===scope.remoteId))throw appError('云端删除结果待核对。');
+    throw appError(cardNotice('恢复记录已改变，请重新核对。'));
+  }else if(life)throw appError(cardNotice('本机角色已归档或正在恢复核对。'));
+  if(scope?.remoteId&&journal?.entries?.some(e=>e.id===scope.remoteId))throw appError(cardNotice('云端删除结果待核对。'));
  }};
 }
 // Serialize the final check and request dispatch with the archive transaction.
 async function cardDispatchV035(id,scope,channel,send){
  const submit=async()=>{
-  if(await cardChannelBlockedV035(id,scope.remoteId,channel))throw appError('角色已归档或等待核对。');
+  if(await cardChannelBlockedV035(id,scope.remoteId,channel))throw appError(cardNotice('角色已归档或等待核对。'));
   cardCheckScopeV035(scope);
   return {response:send()};
  };
@@ -89,7 +96,7 @@ async function cardRestoreFlightV035(id,scope,link,record){
   const update=flight.kind==='update'&&link.remoteId===scope.remoteId&&result.row;
   if(!first&&!update)return null;
   await cardLinkV035(id,scope,(_,fresh)=>{
-   if(!cardEqualV035(link,fresh))throw appError('发送记录已改变。');
+   if(!cardEqualV035(link,fresh))throw appError(cardNotice('发送记录已改变。'));
    if(!first)return {...fresh,cardSyncV035:{...fresh.cardSyncV035,inFlight:null}};
    const next={...fresh,pendingId:null,manualFirstV035:true};delete next.cardSyncV035;return next;
   },null,record,first);
@@ -108,7 +115,7 @@ async function cardResumeLifecycleV035(record){
   const verifiedUnlink=link?.deletedRemoteV035&&cardEqualV035(link.deletedRemoteV035,scope)&&!link.remoteId&&!link.pendingId;
   if(!link||link.localOnly||!verifiedUnlink&&(link.remoteId||link.pendingId||link.sourceId)!==remoteId)return false;
   await cardLinkV035(id,scope,(_,fresh)=>{
-   if(!cardEqualV035(fresh,link))throw appError('角色关联已改变。');
+   if(!cardEqualV035(fresh,link))throw appError(cardNotice('角色关联已改变。'));
   },null,record);
   const sourceOnly=!link.remoteId&&!link.pendingId&&link.sourceId===remoteId;
   let row;
@@ -117,7 +124,7 @@ async function cardResumeLifecycleV035(record){
    if(error.status!==404)throw error;
    if(verifiedUnlink){
     await cardLinkV035(id,scope,(_,fresh)=>{
-     if(!cardEqualV035(link,fresh))throw appError('角色关联已改变。');
+     if(!cardEqualV035(link,fresh))throw appError(cardNotice('角色关联已改变。'));
     },null,record,true);return true;
    }
    if(link.cardSyncV035?.inFlight?.kind!=='create')return false;
@@ -131,7 +138,7 @@ async function cardResumeLifecycleV035(record){
      row.rev<Math.max(link.rev||0,link.sourceRev||0,link.cardSyncV035?.basis?.rev||0))return false;
   if(row.deleted===true||row.deleted===1){
    await cardLinkV035(id,scope,(_,fresh)=>{
-    if(!cardEqualV035(link,fresh))throw appError('角色关联已改变。');
+    if(!cardEqualV035(link,fresh))throw appError(cardNotice('角色关联已改变。'));
     const next={...link,...(verifiedUnlink?{}:{localOnly:true}),remoteId:null,pendingId:null,rev:0,visibility:null};
     delete next.cardSyncV035;delete next.fieldRev;
     if(next.sourceId===remoteId){delete next.sourceId;delete next.sourceRev;}
@@ -155,10 +162,10 @@ async function cardResumeLifecycleV035(record){
    const agreed=cardBasisV035(row.rev,plan.fields,basis);
    next.cloudSource={...source,rev:row.rev,hashes:{...plan.hashes,scope,mirrors:agreed.mirrors||{}}};
    const saved=await cardReceiveC1({id,before,candidate:next,remoteId,patch:{sourceId:remoteId,sourceRev:row.rev},
-    scope,account:scope.account,expectedLink:link,source:'云端更新',originalRole:row.body,planned:true,restoring:record,
+    scope,account:scope.account,expectedLink:link,source:CloudRoleSource.cloudUpdate,originalRole:row.body,planned:true,restoring:record,
     verifyRemote:()=>cardVerifyRowV035(row,scope)});
    await cardLinkV035(id,scope,(role,fresh)=>{
-    if(!cardEqualV035(role,saved)||fresh.sourceId!==remoteId||fresh.sourceRev!==row.rev)throw appError('来源已改变。');
+    if(!cardEqualV035(role,saved)||fresh.sourceId!==remoteId||fresh.sourceRev!==row.rev)throw appError(cardNotice('来源已改变。'));
    },null,record,true);
    return true;
   }
@@ -190,19 +197,20 @@ async function cardResumeLifecycleV035(record){
   const related=archiveDeleted?{key:mzManifestKey,update(manifest){
    const entry=manifest?.companions?.[remoteId];
    if(!entry)return false;
-   if(entry.localId!==id||entry.rev>archiveRow.rev)throw appError('档案关联已改变，请重新核对。');
+   if(entry.localId!==id||entry.rev>archiveRow.rev)throw appError(cardNotice('档案关联已改变，请重新核对。'));
    if(!entry.deleting)return false;
    entry.deleting=false;return true;
   }}:null;
   await cardLinkV035(id,scope,(_,fresh)=>{
    if(fresh.remoteId!==remoteId||fresh.cardSyncV035?.basis?.rev!==row.rev||fresh.cardSyncV035.pending||fresh.cardSyncV035.inFlight)
-    throw appError('内容尚待核对。');
+    throw appError(cardNotice('内容尚待核对。'));
    return archiveDeleted?{...fresh,companionLocalOnlyV035:remoteId}:fresh;
   },null,record,true,related);
   if(related&&mzManifestKey===related.key){
    const entry=mzManifest?.companions?.[remoteId];
    if(entry?.localId===id&&entry.rev<=archiveRow.rev)entry.deleting=false;
-   if(mzCompanionBlocked.get(id)==='旧档案删除记录等待核对。')mzCompanionBlocked.delete(id);
+   const blocked=mzCompanionBlocked.get(id);
+   if(blocked?.code==='pendingDeletion'||blocked===legacyArchiveDeletionV035)mzCompanionBlocked.delete(id);
   }
   // The directory cursor may already have passed this row while the role was archived.
   if(archiveRow&&!archiveDeleted)await mzCompanionApplyRemote(archiveRow);
@@ -216,7 +224,7 @@ function cardValidStateV035(state,scope){
  return state?.schema===1&&state.projectionVersion===1&&cardEqualV035(state.scope,scope);
 }
 function cardCheckScopeV035(scope){
- if(!cardEqualV035(cardScopeV035(scope.remoteId),scope))throw appError('卡片所属身份已改变，请重新核对。');
+ if(!cardEqualV035(cardScopeV035(scope.remoteId),scope))throw appError(cardNotice('卡片所属身份已改变，请重新核对。'));
 }
 async function cardLinkV035(id,scope,change,updateSource=null,restoring=null,finish=false,related=null){
  cardCheckScopeV035(scope);
@@ -230,7 +238,7 @@ async function cardLinkV035(id,scope,change,updateSource=null,restoring=null,fin
   cardCheckScopeV035(scope);
   if(barrier&&scope.backend==='github')syncGithubValidRecord(barrier,scope);
   if(!role||role.roleArchived||old.localOnly||barrier&&barrier.phase!=='ready')
-   throw appError('角色已归档、仅本机或处于只读状态。');
+   throw appError(cardNotice('角色已归档、仅本机或处于只读状态。'));
   return change(role,old);
  },barrierKey,updateSource,{...cardLifecycleCheckV035(id,scope,restoring,finish),related});
  cardCheckScopeV035(scope);mzCards.set(id,link);
@@ -248,7 +256,7 @@ function cardCellsV035(role){
    if(cells.has(k))continue;
    const node=F.read(role,parent);
    const present=node.present&&node.value!==null&&typeof node.value==='object'&&!Array.isArray(node.value);
-   cells.set(k,{key:k,path:parent,label:field.label+'分组',container:true,cell:present?{present:true,value:true}:{present:false}});
+   cells.set(k,{key:k,path:parent,labelId:field.labelId,label:cardNotice('{field}分组',{field:field.label}),container:true,cell:present?{present:true,value:true}:{present:false}});
   }
  }
  return cells;
@@ -324,11 +332,11 @@ async function cardPlanV035(local,remote,basis,visibility,groupMirrors=true){
   const lm=side('l'),rm=side('r');
   if(!lm||!rm){for(const m of members)decide([m]);return;}
   if(cardEqualV035(lm.l,rm.r)&&members.every(m=>cardEqualV035(m.l,m.r)))return;
-  const item={key:f.key,path:f.path,label:f.label,local:lm.L.value,remote:rm.R.value,
+  const item={key:f.key,path:f.path,labelId:f.labelId,label:f.label,local:lm.L.value,remote:rm.R.value,
    members:members.map(m=>({...m,L:lm.L,R:rm.R}))};
-  if(members.some(m=>m.id==='F02'))item.label='简介';
-  if(f.path.join('.')==='cardV2.data.creator_notes'&&!local?.od&&!remote?.od)item.label='作者备注';
-  if(f.path.join('.')==='displayName')item.label='显示名';
+  if(members.some(m=>m.id==='F02')){item.labelId='intro';item.label=cardNotice('简介');}
+  if(f.path.join('.')==='cardV2.data.creator_notes'&&!local?.od&&!remote?.od){item.labelId='creatorNotes';item.label=cardNotice('作者备注');}
+  if(f.path.join('.')==='displayName'){item.labelId='displayName';item.label=cardNotice('显示名');}
   const reviewed=f.unknown&&basis?.reviewed&&Object.hasOwn(basis.reviewed,f.key)&&cardEqualV035(basis.reviewed[f.key],lm.l)&&cardEqualV035(rm.r,b);
   if(b&&cardEqualV035(lm.l,b)&&!f.unknown)changes.push(item);
   else if(b&&cardEqualV035(rm.r,b)&&(!f.unknown||reviewed))uploads.push(item);
@@ -336,11 +344,12 @@ async function cardPlanV035(local,remote,basis,visibility,groupMirrors=true){
   else conflicts.push(item);
  }
  for(const members of groups.values())decide(members);
- if(conflicts.filter(c=>c.label==='简介').length>1){
-  for(const item of conflicts.filter(c=>c.label==='简介')){
+ const introductions=conflicts.filter(c=>c.labelId==='intro'&&!c.members[0].container);
+ if(introductions.length>1){
+  for(const item of introductions){
    const p=item.path.join('.');
-   item.label=p==='intro'||p.endsWith('v06.intro')?'列表简介':p.endsWith('creator_notes')?'作者备注':
-    p.startsWith('od.')?'角色简介':'扩展中的简介';
+   [item.labelId,item.label]=p==='intro'||p.endsWith('v06.intro')?['listIntro',cardNotice('列表简介')]:p.endsWith('creator_notes')?['creatorNotes',cardNotice('作者备注')]:
+    p.startsWith('od.')?['roleIntro',cardNotice('角色简介')]:['extensionIntro',cardNotice('扩展中的简介')];
   }
  }
  return {changes,conflicts,uploads,hashes:{version:1,complete:true,fields:right},fields:right};
@@ -380,7 +389,7 @@ function cardBasisV035(rev,fields,previous){
 }
 function cardOwnedRowV035(row,scope){
  if(!row||row.id!==scope.remoteId||row.owner&&row.owner!==scope.account||row.deleted||!row.body||
-    !['private','public'].includes(row.visibility)||!Number.isSafeInteger(row.rev)||row.rev<1)throw appError('云端角色不可用或身份已变化。');
+    !['private','public'].includes(row.visibility)||!Number.isSafeInteger(row.rev)||row.rev<1)throw appError(cardNotice('云端角色不可用或身份已变化。'));
 }
 async function cardWireHashV035(row){
  return cardHashV035({body:row.body,title:String(row.title??row.body?.name??'').slice(0,180),visibility:row.visibility});
@@ -389,7 +398,7 @@ async function cardVerifyRowV035(row,scope){
  cardCheckScopeV035(scope);
  const fresh=await syncAdapterV030().get('cards',scope.remoteId);
  if(!fresh||fresh.id!==row.id||fresh.deleted||fresh.rev!==row.rev||fresh.owner!==row.owner||
-    await cardWireHashV035(fresh)!==await cardWireHashV035(row))throw appError('云端角色已改变，请重新打开核对。');
+    await cardWireHashV035(fresh)!==await cardWireHashV035(row))throw appError(cardNotice('云端角色已改变，请重新打开核对。'));
  cardCheckScopeV035(scope);
 }
 async function cardReserveV035(id,scope,before,expected,draft){
@@ -398,11 +407,11 @@ async function cardReserveV035(id,scope,before,expected,draft){
   const remoteId=old.remoteId||old.pendingId||scope.remoteId;
   const actualScope={...scope,remoteId};
   const state=old.cardSyncV035||cardStateV035(actualScope);
-  if(!cardValidStateV035(state,actualScope))throw appError('旧关联属于其他身份或版本，请先核对。');
+  if(!cardValidStateV035(state,actualScope))throw appError(cardNotice('旧关联属于其他身份或版本，请先核对。'));
   if(state.inFlight||!expected.remoteId&&old.remoteId&&state.basis?.receipt)return;
   if(!cardEqualV035(role,before)||!cardEqualV035(old,expected)||remoteId!==scope.remoteId)
-   throw appError('角色或关联已改变，请重新发布。');
-  if(state.pending)throw appError('请先处理这张卡的待核对内容。');
+   throw appError(cardNotice('角色或关联已改变，请重新发布。'));
+  if(state.pending)throw appError(cardNotice('请先处理这张卡的待核对内容。'));
   mine=true;
   return {...old,...(!old.remoteId?{pendingId:remoteId}:{}),cardSyncV035:{...state,inFlight:draft}};
  });
@@ -420,7 +429,7 @@ async function cardRetryV035(id,scope,before,expected,draft){
   if(!active||active.intentId!==expected.cardSyncV035.inFlight.intentId||
      !cardEqualV035(role,before)||!cardValidStateV035(old.cardSyncV035,scope)||
      (old.remoteId||old.pendingId)!==scope.remoteId||draft.baseRev!==active.baseRev)
-   throw appError('发送证据已改变，请重新核对。');
+   throw appError(cardNotice('发送证据已改变，请重新核对。'));
   attempt=cardAttemptsV035(active).find(item=>item.digest===draft.digest);
   if(attempt)return;
   attempt=draft;
@@ -430,13 +439,13 @@ async function cardRetryV035(id,scope,before,expected,draft){
 }
 async function cardFinishV035(id,scope,intent,row,restoring=null){
  if(!row||row.id!==scope.remoteId||row.deleted||!Number.isSafeInteger(row.rev)||row.rev<=intent.baseRev)
-  throw appError('服务端确认不完整，请稍后核实。');
+  throw appError(cardNotice('服务端确认不完整，请稍后核实。'));
  return cardLinkV035(id,scope,(_,link)=>{
   const state=link.cardSyncV035;
-  if(!cardValidStateV035(state,scope)||(link.remoteId||link.pendingId)!==scope.remoteId)throw appError('卡片绑定已改变。');
+  if(!cardValidStateV035(state,scope)||(link.remoteId||link.pendingId)!==scope.remoteId)throw appError(cardNotice('卡片绑定已改变。'));
   if(!cardAttemptsV035(state.inFlight).some(item=>item.intentId===intent.intentId)){
    if(!state.inFlight&&state.basis?.receipt===intent.intentId)return;
-   throw appError('发送记录已改变，请重新核对。');
+   throw appError(cardNotice('发送记录已改变，请重新核对。'));
   }
   return {...link,remoteId:scope.remoteId,pendingId:null,rev:row.rev,visibility:intent.visibility,updatedAt:row.updatedAt,
    cardSyncV035:{...state,basis:{...cardBasisV035(row.rev,intent.fields,state.basis),receipt:intent.intentId,digest:intent.digest,transport:intent.transport},inFlight:null,pending:null}};
@@ -450,9 +459,9 @@ async function cardFinishV035(id,scope,intent,row,restoring=null){
 async function cardPendingV035(id,scope,expected,row,reason,restoring=null){
  const digest=await cardWireHashV035(row);
  return cardLinkV035(id,scope,(_,link)=>{
-  if(!cardEqualV035(link,expected))throw appError('关联已改变，请重新核对。');
+  if(!cardEqualV035(link,expected))throw appError(cardNotice('关联已改变，请重新核对。'));
   const state=link.cardSyncV035||cardStateV035(scope);
-  if(!cardValidStateV035(state,scope))throw appError('卡片绑定已改变。');
+  if(!cardValidStateV035(state,scope))throw appError(cardNotice('卡片绑定已改变。'));
   return {...link,cardSyncV035:{...state,inFlight:null,pending:{rev:row.rev,digest,reason}}};
  },null,restoring);
 }
@@ -467,9 +476,9 @@ async function cardReadIntentV035(id,scope,link,restoring=null){
  const fresh=await db.getMeta(mzCardKey(id)),state=fresh?.cardSyncV035;
  cardCheckScopeV035(scope);
  if(!cardValidStateV035(state,scope)||(fresh.remoteId||fresh.pendingId)!==scope.remoteId||fresh.localOnly)
-  throw appError('卡片绑定已改变。');
+  throw appError(cardNotice('卡片绑定已改变。'));
  if(!state.inFlight&&state.basis?.rev===row.rev&&state.basis.digest===digest)return {confirmed:true,row};
- if(state.inFlight?.intentId!==intent.intentId)throw appError('发送记录已改变，请重新核对。');
+ if(state.inFlight?.intentId!==intent.intentId)throw appError(cardNotice('发送记录已改变，请重新核对。'));
  const winner=cardAttemptsV035(state.inFlight).find(item=>row.rev>item.baseRev&&item.digest===digest);
  if(winner){await cardFinishV035(id,scope,winner,row,restoring);return {confirmed:true,row};}
  if(intent.kind==='update'&&row.rev===intent.baseRev&&digest===intent.baseDigest)return {missing:true,row};
@@ -486,9 +495,9 @@ function cardAdoptCompanionStampsV035(next,items,remote){
 }
 async function cardPrepareOwnedV035(id,scope,before,link,row,restoring=null){
  cardOwnedRowV035(row,scope);
- if(before?.roleArchived||link.localOnly)throw appError('角色已归档或转为仅本机。');
+ if(before?.roleArchived||link.localOnly)throw appError(cardNotice('角色已归档或转为仅本机。'));
  const state=link.cardSyncV035;
- if(state&&!cardValidStateV035(state,scope))throw appError('卡片所属绑定已变化。');
+ if(state&&!cardValidStateV035(state,scope))throw appError(cardNotice('卡片所属绑定已变化。'));
  const plan=await cardPlanV035(before,row.body,state?.basis,row.visibility);
  if(plan.conflicts.length){
   await cardPendingV035(id,scope,link,row,state?.basis?'字段冲突':'首次核对',restoring);
@@ -510,18 +519,18 @@ async function cardPrepareOwnedV035(id,scope,before,link,row,restoring=null){
  if(!cardEqualV035(previous,RoleFieldsC1.originals(row.body))||localPlan.pending.length||
     RoleFieldsC1.losses(before,next).length){
   await cardPendingV035(id,scope,link,row,'内容需本机确认',restoring);
-  throw appError('内容需本机确认，请在云端卡列表核对。');
+  throw appError(cardNotice('内容需本机确认，请在云端卡列表核对。'));
  }
  const changed=!cardEqualV035(before,next);
  if(changed&&(plan.changes.length||companionChanged)){
   await cardReceiveC1({id,before,candidate:next,originalRole:row.body,remoteId:row.id,patch:{rev:row.rev,visibility:row.visibility},
-   source:'云端更新',account:scope.account,expectedLink:link,scope,agreedBasis:basis,planned:true,restoring});
+   source:CloudRoleSource.cloudUpdate,account:scope.account,expectedLink:link,scope,agreedBasis:basis,planned:true,restoring});
  }else if(changed||!state?.basis||state.basis.rev!==row.rev||!cardEqualV035(state.basis.fields,basis.fields)||state.pending){
   // Only local aliases need alignment. Commit that housekeeping with the link, without a remote version.
   const localMirror=changed?localPlan.role:null;
   if(localMirror){RoleFieldsC1.assertSafe(before,localMirror);assertReferenceRoleSize(localMirror);}
   await cardLinkV035(id,scope,(role,old)=>{
-   if(!cardEqualV035(role,before)||!cardEqualV035(old,link))throw appError('角色已改变，请重新核对。');
+   if(!cardEqualV035(role,before)||!cardEqualV035(old,link))throw appError(cardNotice('角色已改变，请重新核对。'));
    return {...old,rev:row.rev,visibility:row.visibility,cardSyncV035:{...(state||cardStateV035(scope)),pending:null,basis}};
   },localMirror?role=>{
    for(const key of Object.keys(role))if(!Object.hasOwn(localMirror,key))delete role[key];
@@ -548,7 +557,10 @@ async function cardRefreshDirtyV035(id,scope,visibility,sharePhotos,shareAppeara
 }
 async function cardOutgoingV035(id,remoteId,payload){
  const serialized=JSON.parse(await syncSerializeV030(mzCardURL(remoteId),payload));
- if(cardPhotoBytesV024(serialized.body)>16*1024*1024)throw appError('角色卡超过云端单条上限（16 MiB），本次未上传，本机数据已保留。','CARD_TOO_LARGE');
+ if(cardPhotoBytesV024(serialized.body)>16*1024*1024){
+  const cardNotice=typeof t==='function'?t:key=>key;
+  throw appError(cardNotice('角色卡超过云端单条上限（16 MiB），本次未上传，本机数据已保留。'),'CARD_TOO_LARGE');
+ }
  return {transport:await cardTransportV035(serialized.body),fields:await cardFactsV035(cardCellsV035(serialized.body)),digest:await cardWireHashV035(serialized)};
 }
 /* One local transaction confirms the accepted content and its account-scoped association. */
@@ -570,16 +582,16 @@ async function cardReceiveC1({id,before,candidate,remoteId,patch,source,account,
  if(receiveScope)cardCheckScopeV035(receiveScope);
  const incomingBasis=agreedBasis??(owned&&originalRole?cardBasisV035(patch.rev,await cardFactsV035(cardCellsV035(originalRole))):null);
  const state=expected?.cardSyncV035;
- if(receiveScope&&state&&expected?.remoteId===remoteId&&!same(state.scope,receiveScope))throw appError('卡片所属绑定已变化。');
- if(owned&&state&&!cardValidStateV035(state,receiveScope)&&!(explicit&&agreedBasis&&same(state.scope,receiveScope)))throw appError('卡片绑定已变化，请重新核对。');
- if(expected?.localOnly)throw appError('这张卡已转为仅本机。');
- if(owned&&state?.inFlight)throw appError('上次上传尚待核实。');
+ if(receiveScope&&state&&expected?.remoteId===remoteId&&!same(state.scope,receiveScope))throw appError(t('卡片所属绑定已变化。'));
+ if(owned&&state&&!cardValidStateV035(state,receiveScope)&&!(explicit&&agreedBasis&&same(state.scope,receiveScope)))throw appError(t('卡片绑定已变化，请重新核对。'));
+ if(expected?.localOnly)throw appError(t('这张卡已转为仅本机。'));
+ if(owned&&state?.inFlight)throw appError(t('上次上传尚待核实。'));
  if(incomingBasis&&originalRole)incomingBasis.transport=await cardTransportV035(originalRole);
  if(!agreedBasis&&before&&incomingBasis&&state?.basis?.rev===incomingBasis.rev&&!state.pending&&
     same(state.basis.transport,incomingBasis.transport)&&
     same(state.basis.fields,incomingBasis.fields)&&same(RoleFieldsC1.originals(originalRole),(await db.getMeta('role-originals:'+id))??{})){
   const current=await db.getCharacter(id);
-  if(!same(current,before)||!same(await db.getMeta(key),expected))throw appError('角色或绑定已改变。');
+  if(!same(current,before)||!same(await db.getMeta(key),expected))throw appError(t('角色或绑定已改变。'));
   cardCheckScopeV035(receiveScope);return before;
  }
  let plan=RoleFieldsC1.plan(before,candidate,{planned});
@@ -594,7 +606,7 @@ async function cardReceiveC1({id,before,candidate,remoteId,patch,source,account,
   const key=JSON.stringify(f.parts);
   review.push(...RoleFieldsC1.originalChanges({[key]:RoleFieldsC1.read(before,f.parts).value},{[key]:RoleFieldsC1.read(candidate,f.parts).value}));
  }
- if(review.length&&(!explicit||!await siteConfirm(review.join('\n')+'\n采用以上内容？')))throw appError('以下内容待核对：'+review.join('、'));
+ if(review.length&&(!explicit||!await siteConfirm(t('{review}\n采用以上内容？',{review:review.join('\n')}))))throw appError(t('以下内容待核对：{review}',{review:tList(review)}));
  if(plan.pending.length)plan=RoleFieldsC1.plan(before,candidate,{confirmReads:true,planned});
  const role=plan.role;
  // C1 retains a known format when an incoming card omits its version marker.
@@ -614,7 +626,7 @@ async function cardReceiveC1({id,before,candidate,remoteId,patch,source,account,
  let heldByStamp=false;
  const priorStamps=stamps(before);
  const incoming=[...stamps(originalRole),...stamps(candidate).filter((value,i)=>value!==priorStamps[i])];
- for(const value of incoming)if(value!=null&&value!==''&&!valid(value))throw appError('接收时间标记无效，请核对来源版本。');
+ for(const value of incoming)if(value!=null&&value!==''&&!valid(value))throw appError(t('接收时间标记无效，请核对来源版本。'));
  if(!before||valid(candidate.photoReferenceStamp)&&(!valid(before.photoReferenceStamp)||candidate.photoReferenceStamp>=before.photoReferenceStamp)){
   if(valid(candidate.photoReferenceStamp))role.photoReferenceStamp=candidate.photoReferenceStamp;
  }else if(before.photoReferenceStamp){
@@ -635,7 +647,7 @@ async function cardReceiveC1({id,before,candidate,remoteId,patch,source,account,
  }
  const appearanceFields=[];
  if(explicit)for(const [field,message] of RoleFieldsC1.losses(before,role)){
-  if(!await siteConfirm(message+'，确认采用？'))throw appError('已取消接收。');
+  if(!await siteConfirm(t('{message}，确认采用？',{message}),undefined,undefined,{danger:field!=='references'}))throw appError(t('已取消接收。'));
   appearanceFields.push(field);
  }
  RoleFieldsC1.cleanMirror(role);
@@ -646,7 +658,7 @@ async function cardReceiveC1({id,before,candidate,remoteId,patch,source,account,
   if(incomingBasis){
    const previous=cardValidStateV035(state,receiveScope)?state:cardStateV035(receiveScope);
    const held=blocked?.length||heldByStamp||heldFields||formatHeld;
-   confirmed.cardSyncV035=held?{...previous,pending:{rev:incomingBasis.rev,reason:'本机保护，待核对'}}:
+   confirmed.cardSyncV035=held?{...previous,pending:{rev:incomingBasis.rev,reason:CloudRoleSource.pendingReview}}:
     {...previous,basis:incomingBasis,pending:null};
   }
   return confirmed;
@@ -664,7 +676,7 @@ async function cardReceiveC1({id,before,candidate,remoteId,patch,source,account,
   const append=(card,raw,label)=>rows.push({number:rows.at(-1).number+1,source:label,at:iso(),note:'',card,originals:raw});
   const tail=rows.at(-1);
   if(!same(tail.card?.fieldSchema===1?roleSnapshot(tail.card):tail.card,beforeCard)||!Object.hasOwn(tail,'originals')||!same(tail.originals,previous))
-   append(beforeCard,previous,'更新前本地快照');
+   append(beforeCard,previous,CloudRoleSource.localSnapshot);
   append(snapshot,originals,source);rows.at(-1).observedStamps=highWater;next.cardVersion=rows.at(-1).number;next.updatedAt=rows.at(-1).at;
   return [rows[0],...rows.slice(1).slice(-30)];
  }};
@@ -682,11 +694,11 @@ async function cardReceiveC1({id,before,candidate,remoteId,patch,source,account,
   if(!same(current,before)||!same(link??null,expected??null)||current?.roleArchived||link?.localOnly||
      (patch.remoteId&&link?.remoteId&&link.remoteId!==remoteId)||
      ['rev','fieldRev','sourceRev'].some(k=>patch[k]!=null&&patch[k]<(link?.[k]||0)))
-   throw appError('下载期间角色或关联已改变，请重新核对后接收。');
+   throw appError(t('下载期间角色或关联已改变，请重新核对后接收。'));
   return role;
  },roleHistoryKey(id),before?'cloud-update':'cloud-import',{receipt,appearanceFields,validate:RoleFieldsC1.assertSafe});
  mzCards.set(id,confirmed);if(currentCharacter?.id===id)currentCharacter=saved;
- if(manualReview)showToast('已接收，下一次同步将继续核对恢复状态。');
+ if(manualReview)showToast(t('已接收，下一次同步将继续核对恢复状态。'));
  return saved;
 }
 async function cardReceiveFieldsC1(id,body,link,patch,account,scope=cardScopeV035(link.remoteId)){
@@ -694,5 +706,5 @@ async function cardReceiveFieldsC1(id,body,link,patch,account,scope=cardScopeV03
  const candidate=clone(before);
  if(candidate.mode==='companion')mergeCloudRoleFields(candidate,body);
  mergePrivateAppearanceV027(candidate,body);
- return cardReceiveC1({id,before,candidate,remoteId:link.remoteId,patch,expectedLink:link,account,scope,source:'私人卡字段更新'});
+ return cardReceiveC1({id,before,candidate,remoteId:link.remoteId,patch,expectedLink:link,account,scope,source:CloudRoleSource.privateFields});
 }

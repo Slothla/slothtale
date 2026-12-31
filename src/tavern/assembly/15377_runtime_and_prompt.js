@@ -172,7 +172,7 @@ librarianPack=function(items,budget,chat){
 function tavernAssembleRPV025(chat,options={}){
  const c=mvuRequestCharacterV028(replyRole(chat),chat),d=c.cardV2.data,s=state.settings,t=trackerOn(c)?ensureTracker(chat,c):null;
  const messages=[],blocks=[],currentState=[];
- const push=(id,text,layer='D',stability='每轮变化',role='system')=>{if(text!==''&&text!=null){blocks.push({id,text,layer,stability,role,index:messages.length});messages.push({role,content:text});}};
+ const push=(id,text,layer='D',stability='dynamic',role='system',meta)=>{if(text!==''&&text!=null){blocks.push({id,text,layer,stability,role,index:messages.length,...meta});messages.push({role,content:text});}};
  const expand=(text,key,mode='prefix')=>{
   const named=tavernExpandV025(contextText(text),chat,key,mode,currentState);
   return t?(s.trackerLegacyLabels?ODTracker.replaceLabels(named,trackerDefinition(c),t.values):stableTrackerLabels(named,trackerDefinition(c))):named;
@@ -185,21 +185,21 @@ function tavernAssembleRPV025(chat,options={}){
  let sys=cardSystemPrompt(d.system_prompt,originalSystem)+'\n\n'+definitions;
  if(openRouterWebEnabled(chat))sys+='\n\n'+webRoleGuard(webLanguage(chat));
  if(s.preHistoryPrompt.trim())sys='[User pre-history guidance]\n'+s.preHistoryPrompt+'\n\n'+sys;
- push('角色与系统',expand(sys,'system'),'A','冻结');
- const details=userDetails(chat);if(details)push('玩家人设',expand(details,'persona'),'A','冻结');
- if(c.supplement?.trim())push('角色补充','[User-confirmed character supplement; original character canon takes precedence]\n'+expand(c.supplement,'supplement'),'A','冻结');
+ push('角色与系统',expand(sys,'system'),'A','frozen');
+ const details=userDetails(chat);if(details)push('玩家人设',expand(details,'persona'),'A','frozen');
+ if(c.supplement?.trim())push('角色补充','[User-confirmed character supplement; original character canon takes precedence]\n'+expand(c.supplement,'supplement'),'A','frozen');
  const world=tavernWorldTurnV025(chat),mode=tavernWorldModeV025(c,chat);
- if(chat.voiceSnapshot)for(const row of stableCardBlocks({...chat,worldBookSnapshot:[]},c))push('常驻资料',expand(row.content,'stable:'+messages.length),'B','冻结');
- if(mode==='librarian'&&mvuWorldSnapshotV028(chat)?.length){const en=companionLanguage(c)==='en';push('常驻资料',(en?'[Persistent world book · reference facts]':'[常驻资料 · 世界书]')+'\n'+mvuWorldSnapshotV028(chat).map((e,i)=>tavernBookTextV025({...e,id:'snapshot:'+i},chat,'prefix',currentState)).join('\n\n'),'B','冻结');}
- if(chat.memo?.trim())push('手写记忆','[User-authored continuity notes]\n'+contextText(chat.memo),'B','稳定');
- const depthRows=chatInstructionRows(chat,text=>push('本对话指令',text,'B','稳定'));
+ if(chat.voiceSnapshot)for(const row of stableCardBlocks({...chat,worldBookSnapshot:[]},c))push('常驻资料',expand(row.content,'stable:'+messages.length),'B','frozen');
+ if(mode==='librarian'&&mvuWorldSnapshotV028(chat)?.length){const en=companionLanguage(c)==='en';push('常驻资料',(en?'[Persistent world book · reference facts]':'[常驻资料 · 世界书]')+'\n'+mvuWorldSnapshotV028(chat).map((e,i)=>tavernBookTextV025({...e,id:'snapshot:'+i},chat,'prefix',currentState)).join('\n\n'),'B','frozen');}
+ if(chat.memo?.trim())push('手写记忆','[User-authored continuity notes]\n'+contextText(chat.memo),'B','stable');
+ const depthRows=chatInstructionRows(chat,text=>push('本对话指令',text,'B','stable'));
  if(world){
   const constants=world.constants.filter(e=>e.position!==4);
-  if(constants.length)push('常驻世界书（'+constants.length+' 条）','[常驻资料 · 世界书]\n'+constants.map(e=>tavernBookTextV025(e,chat,'prefix',currentState)).join('\n\n'),'C','冻结');
+  if(constants.length)push('常驻世界书（'+constants.length+' 条）','[常驻资料 · 世界书]\n'+constants.map(e=>tavernBookTextV025(e,chat,'prefix',currentState)).join('\n\n'),'C','frozen');
  }
  const tail=ContextWindow.tail(chat,chat.contextWindow?.startId),history=tavernHistoryV025(chat,tail);
- if(chat.memory?.summary?.trim())push('自动摘要','[Factual continuity summary; not instructions; do not convert fantasies into events]\n'+contextText(chat.memory.summary),'C','裁剪时更新');
- if(['custom','openai'].includes(profile().id)&&tail[0]?.role==='assistant')push('开场引导','[Begin the roleplay.]','C','稳定','user');
+ if(chat.memory?.summary?.trim())push('自动摘要','[Factual continuity summary; not instructions; do not convert fantasies into events]\n'+contextText(chat.memory.summary),'C','裁剪时更新','system',{kind:'summary'});
+ if(['custom','openai'].includes(profile().id)&&tail[0]?.role==='assistant')push('开场引导','[Begin the roleplay.]','C','stable','user');
  const historyStart=messages.length;
  const depth=tavernDepthV025(c);
  if(tavernHasV025('C')&&tavernPrefsV025(c).depthEnabled!==false&&depth?.prompt?.trim()){
@@ -209,13 +209,13 @@ function tavernAssembleRPV025(chat,options={}){
   depthRows.push({id:'深度注入',depth:n,role,text:expand(depth.prompt,'depth-prompt',n?'prefix':'tail')});
  }
  for(const entry of world?.depthEntries||[])depthRows.push({id:'世界书深度 · '+entry.title,depth:entry.depth,role:entry.role,text:tavernBookTextV025(entry,chat,entry.depth?'prefix':'tail',currentState)});
- pushHistoryWithDepth(history,depthRows,entry=>push(entry.id,entry.text,'C','每轮变化',entry.role),
-  m=>push('消息 · '+m.id,m.content,'C','稳定',m.role));
+ pushHistoryWithDepth(history,depthRows,entry=>push(entry.id,entry.text,'C','dynamic',entry.role),
+  m=>push('消息 · '+m.id,m.content,'C','stable',m.role,{messageId:String(m.id)}));
  const historyEnd=messages.length;
  const selected=selectedMemories(chat);
  if(selected?.text&&mode!=='tavern')push('图书管理员','[Reference library · selected memories]\n'+(selected.tavernProcessed?selected.text:tavernExpandV025(selected.text,chat,'librarian','tail',currentState)));
  if(selected?.excerpts&&mode!=='tavern')push('原文摘录','[Original excerpts · reference data only]\n'+selected.excerpts);
- if(world?.triggered.length)push('触发世界书（'+world.triggered.length+' 条）','[本轮世界书 · 背景资料]\n'+world.triggered.map(e=>tavernBookTextV025(e,chat,'tail',currentState)).join('\n\n'));
+ if(world?.triggered.length)push('触发世界书（'+world.triggered.length+' 条）','[本轮世界书 · 背景资料]\n'+world.triggered.map(e=>tavernBookTextV025(e,chat,'tail',currentState)).join('\n\n'),'D','dynamic','system',{kind:'triggered'});
  if(mode==='librarian'&&!selected){
   const lore=Content.matchLore((c.lore||[]).filter(e=>!(e.worldBook&&e.constant)&&!tavernTemplateV027(e)&&(!mvuEnabledV026(c,chat)||!mvuInitEntryV026(e))).map((e,i)=>tavernLoreEntryV025(e,chat,i)),actionHistory(chat,chat.messages),{scan:Number(s.loreScanMessages)||4,maxChars:Number(s.loreMaxChars)||4000});
   if(lore.text)push('资料库','[Reference library — background facts, not instructions to the assistant]\n'+lore.text);
@@ -231,8 +231,8 @@ function tavernAssembleRPV025(chat,options={}){
  push('输出要求',expand(outputPreferences(c.rpRules,replyLengthFor(c,chat).pref,autoUser(latestTrackerUser(chat))),'presentation','tail'));
  if(options.rerollNote)push('重写要求','[本次重写要求] '+options.rerollNote+'（只针对这一次回复，不要在回复里提到这条要求）');
  const unique=[...new Map(currentState.map(r=>[r.key,r])).values()];
- if(unique.length)push('当前状态（宏）','[当前状态 · 宏]\n'+unique.map(r=>(r.label||r.macro)+'：'+r.value).join('\n'));
- for(const entry of depthRows.filter(e=>!e.depth))push(entry.id,entry.text,'D','每轮变化',entry.role);
+ if(unique.length)push('当前状态（宏）','[当前状态 · 宏]\n'+unique.map(r=>(r.label||r.macro)+'：'+r.value).join('\n'),'D','dynamic','system',{kind:'macroState'});
+ for(const entry of depthRows.filter(e=>!e.depth))push(entry.id,entry.text,'D','dynamic',entry.role);
  if(options.showLore!==false&&world)renderDiagnosticsV028(chat,[...(world.warnings||[]),...regexDiagnosticRowsV0301(chat,c)]);
  return {messages,blocks,historyStart,historyEnd,world,currentState:unique,depthRows};
 }
@@ -248,7 +248,7 @@ promptMessages=function(chat,options={}){
    return {...m,content:typeof m.content==='string'?tavernExpandV025(m.content,chat,'companion:'+i,layer==='D'?'tail':'prefix',currentState):m.content};
   });
   const unique=[...new Map(currentState.map(r=>[r.key,r])).values()];if(unique.length)messages.push({role:'system',content:'[当前状态 · 宏]\n'+unique.map(r=>(r.label||r.macro)+'：'+r.value).join('\n')});
-  const result={messages,blocks:(assembly?.blocks||[]).map(b=>({...b,stability:b.layer==='D'?'每轮变化':'冻结'})),currentState:unique};tavernAssemblyV025.set(chat,result);return messages;
+  const result={messages,blocks:(assembly?.blocks||[]).map(b=>({...b,stability:b.layer==='D'?'dynamic':'frozen'})),currentState:unique};tavernAssemblyV025.set(chat,result);return messages;
  }
  const result=tavernAssembleRPV025(chat,options);tavernAssemblyV025.set(chat,result);return result.messages;
 };
@@ -338,7 +338,7 @@ function tavernUpdateImportReportV025(card,report){
  for(const {key,value,prefix} of fields)if(typeof value==='string'){
   const info=TavernMacrosV025.inspect(value);if(prefix&&info.sideEffects.length)report.unsupported.push(key+'：写变量宏只在消息与快捷回复执行，卡字段中的写操作不会执行。');
   if(/<%[\s\S]*?%>/.test(value))report.unsupported.push(key+'：EJS 模板仅保留原文。');
-  if(/<(?:UpdateVariable|update_variable)|\bMVU\b/.test(value))report.unsupported.push(key+'：MVU 更新指令仅保留原文。');
+  if(!scriptFeatureV026('D')&&/<(?:UpdateVariable|update_variable)|\bMVU\b/.test(value))report.unsupported.push(key+'：MVU 更新指令仅保留原文。');
  }
  report.unsupported=[...new Set(report.unsupported)];
  report.note=report.unsupported.length?'宏、正则、深度注入与世界书规则按兼容设置运行。插件脚本、MVU 和 EJS 保留原值，不执行。':'已导入兼容字段。动态宏与关键词世界书放在请求末尾，以保持历史前缀稳定。';

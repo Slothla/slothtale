@@ -1,0 +1,23 @@
+<style>
+html[lang="en"] #wsNavItems button>span:last-child{max-width:100%;line-height:1.2;white-space:normal}
+html[lang="en"] #wsNavItems button{justify-content:flex-start}
+html[lang="en"] #themeGrid button{grid-template-columns:minmax(0,1fr)}
+html[lang="en"] #appearanceSettings select{max-width:100%}
+html[lang="en"] .creation-purpose-card[aria-pressed=true] strong::after{content:"✓ Selected"}
+html[lang="en"] #wsChatOptions[open]{display:flex;flex-direction:column}
+html[lang="en"] #wsChatOptions .dialog-body{overflow-y:auto}
+@media(max-width:760px){
+ html[lang="en"] #cacheBreakdownDialog table{width:100%;font-size:.8rem;overflow-wrap:anywhere}
+ html[lang="en"] #cacheBreakdownDialog :is(td,th){vertical-align:top}
+ html[lang="en"] .ws-role-header .ws-role-more{flex:none}
+ html[lang="en"] .creation-purpose-card[aria-pressed=true] strong::after{content:"✓"}
+ html[lang="en"] .tracker-hud[open]>summary span.hud-line::before{content:"Tap to collapse"}
+ html[lang="en"] .tracker-hud[open]{position:relative;max-height:36dvh}
+ html[lang="en"] .bubble-row.user .message-tools{left:-44px}
+ html[lang="en"] .message-tools>summary{min-width:40px}
+ html[lang="en"] #wsPage .ws-identity .group-badge{white-space:normal;overflow-wrap:anywhere}
+ html[lang="en"] #wsNavItems button{padding-inline:1px}
+ html[lang="en"] #wsNavItems button>span:last-child{font-size:clamp(10px,2.7vw,12px)}
+ html[lang="en"] #appearanceSettings .grid{grid-template-columns:minmax(0,1fr)}
+}
+</style>

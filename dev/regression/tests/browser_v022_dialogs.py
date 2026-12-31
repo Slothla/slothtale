@@ -10,7 +10,7 @@ window.v022DE={
  role:()=>currentCharacter,chat:()=>currentChat,go:wsGo,
  messages:()=>JSON.stringify(promptMessages(currentChat)),
  rename:()=>renameChat(currentChat.id),clear:clearMemory,
- confirm:(text)=>siteConfirm(text),input:(text,value)=>sitePrompt(text,value),
+ confirm:(text,options)=>siteConfirm(text,undefined,undefined,options),input:(text,value)=>sitePrompt(text,value),
  snapshot:()=>db.getChat(currentChat.id),
  seedSummary:async()=>{currentChat.memory.summary='Lina 的合成摘要';await persistChat()},
  noOD:()=>{const c=clone(currentCharacter);delete c.od;return odGreetingDisplay('[05 Greeting | Lina | T1]\\n正文',c)},
@@ -81,7 +81,7 @@ async def main():
                     await page.locator('#mzChoiceActions button[value="'+('yes' if accepted else 'cancel')+'"]').click()
                     assert await result(page) is accepted
             checks.append('E: 19 confirmation contexts each exercised with actual Confirm and Cancel buttons (38 results)')
-            await begin(page,"v022DE.confirm('删除 Lina 的合成记录？')")
+            await begin(page,"v022DE.confirm('删除 Lina 的合成记录？',{danger:true})")
             await expect(page.locator('#mzChoiceActions button[value="yes"]')).to_have_class('danger')
             boxes=await page.locator('#mzChoiceActions button').evaluate_all('(xs)=>xs.map(x=>{const r=x.getBoundingClientRect();return {x:r.x,y:r.y,right:r.right}})')
             assert abs(boxes[0]['y']-boxes[1]['y'])<2 and max(x['right'] for x in boxes)<=390
@@ -90,7 +90,7 @@ async def main():
             await page.set_viewport_size({'width':1366,'height':900})
             await page.screenshot(path=str(REPORTS/'v022_desktop_confirm_Lina.png'))
             await page.keyboard.press('Escape');assert await result(page) is False
-            await begin(page,"v022DE.confirm('清空 Lina 的合成记录？')")
+            await begin(page,"v022DE.confirm('清空 Lina 的合成记录？',{danger:true})")
             await page.locator('#mzChoice button[aria-label="关闭"]').click();assert await result(page) is False
             checks.append('E: destructive styling, cancel focus, Escape/close=false; 390px buttons side by side without overflow; mobile and desktop screenshots')
             original=await page.evaluate('v022DE.chat().title')
@@ -103,7 +103,9 @@ async def main():
             await page.locator('#mzChoiceActions button[value="yes"]').click();await result(page)
             assert await page.evaluate('v022DE.chat().title')=='Lina 的新标题'
             await page.evaluate('v022DE.seedSummary()')
-            await begin(page,'v022DE.clear()');await page.locator('#mzChoiceActions button[value="cancel"]').click();await result(page)
+            await begin(page,'v022DE.clear()')
+            await expect(page.locator('#mzChoiceActions button[value="yes"]')).to_have_class('danger')
+            await page.locator('#mzChoiceActions button[value="cancel"]').click();await result(page)
             assert await page.evaluate('v022DE.chat().memory.summary')=='Lina 的合成摘要'
             await begin(page,'v022DE.clear()');await page.locator('#mzChoiceActions button[value="yes"]').click();await result(page)
             assert await page.evaluate('v022DE.chat().memory.summary')==''

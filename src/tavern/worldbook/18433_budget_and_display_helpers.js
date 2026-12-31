@@ -4,11 +4,11 @@ function tavernWorldBudgetV027(c=currentCharacter){
 }
 function renderWorldBudgetAdjustmentV030(parent,item,role=currentCharacter){
  if(!item||!Number.isFinite(item.demand))return;
- if(item.demand>2000000){wsEl(parent,'p','常驻条目超过世界书预算上限，需要精简条目。','help');return;}
+ if(item.demand>2000000){wsEl(parent,'p',t('常驻条目超过世界书预算上限，需要精简条目。'),'help');return;}
  if(!role||!Number.isSafeInteger(item.suggested)||item.suggested<=item.budget)return;
- const target=item.suggested,label=target.toLocaleString('en-US')+' 字';
- wsEl(parent,'p','建议把预算调到 '+label+'。','help');
- const adjust=wsButton(parent,'一键调整到 '+label,async()=>{
+ const target=item.suggested,label=t('{n} 字',{n:fmtNumber(target)});
+ wsEl(parent,'p',t("建议把预算调到 {label}。",{label}),'help');
+ const adjust=wsButton(parent,t("一键调整到 {label}",{label}),async()=>{
   if(!idle())return;
   const chat=currentChat;
   await tavernSaveRoleV025(role,latest=>{
@@ -18,7 +18,7 @@ function renderWorldBudgetAdjustmentV030(parent,item,role=currentCharacter){
    const world=tavernWorldTurnV025(chat);
    renderDiagnosticsV028(chat,[...(world?.warnings||[]),...regexDiagnosticRowsV0301(chat,currentCharacter)]);
   }
-  adjust.disabled=true;adjust.textContent='已调整到 '+label;
+  adjust.disabled=true;adjust.textContent=t("已调整到 {label}",{label});
  });
 }
 function importedWorldBudgetWarningV031(role){
@@ -31,7 +31,7 @@ function importWorldBudgetNoticeV030(role){
  const warning=importedWorldBudgetWarningV031(role);
  if(!warning)return;
  const host=document.createElement('section');host.className='banner warning';host.setAttribute('role','status');
- wsEl(host,'p','导入完成：常驻世界书超过当前预算。');
+ wsEl(host,'p',t('导入完成：常驻世界书超过当前预算。'));
  renderWorldBudgetAdjustmentV030(host,warning,role);
  $('wsPage').prepend(host);
 }
@@ -41,9 +41,9 @@ function tavernShowWorldBudgetV027(body,world){
  }
  if(!world?.budgetDropped?.length&&!world?.templateSkipped?.length)return;
  const detail=wsEl(body,'details',null,'advanced');
- wsEl(detail,'summary','世界书未发送条目');
- for(const item of world.budgetDropped||[])wsEl(detail,'p',item.title+' · '+item.chars+' 字 · 超过预算','help');
- for(const item of world.templateSkipped||[])wsEl(detail,'p',item.title+' · 包含未支持的 EJS 模板','help');
+ wsEl(detail,'summary',t('世界书未发送条目'));
+ for(const item of world.budgetDropped||[])wsEl(detail,'p',t('{title} · {n} 字 · 超过预算',{title:item.title,n:fmtNumber(item.chars,{useGrouping:false})}),'help');
+ for(const item of world.templateSkipped||[])wsEl(detail,'p',t('{title} · 包含未支持的 EJS 模板',{title:item.title}),'help');
 }
 
 

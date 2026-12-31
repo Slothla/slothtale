@@ -1,8 +1,8 @@
 function modelRegionHintV0291(profile,model=profile?.model){
  const id=String(model||'').trim().toLowerCase();
- const recommendation='大陆用户推荐 DeepSeek、GLM、MiMo。';
- if(/^anthropic\/|^claude(?:[-_]|$)/.test(id))return 'Anthropic 官方不支持在中国大陆使用（包括通过 OpenRouter 等第三方渠道），在大陆使用可能导致账号被封。'+recommendation;
- if(/^(?:openai|google)\/|^(?:gpt(?:[-_.]|\d)|chatgpt|o[134](?:[-_]|$)|gemini(?:[-_.]|$)|gemma(?:[-_.]|$))/.test(id))return '官方不支持中国大陆地区。'+recommendation;
+ const recommendation=t('大陆用户推荐 DeepSeek、GLM、MiMo。');
+ if(/^anthropic\/|^claude(?:[-_]|$)/.test(id))return t('Anthropic 官方不支持在中国大陆使用（包括通过 OpenRouter 等第三方渠道），在大陆使用可能导致账号被封。{recommendation}',{recommendation});
+ if(/^(?:openai|google)\/|^(?:gpt(?:[-_.]|\d)|chatgpt|o[134](?:[-_]|$)|gemini(?:[-_.]|$)|gemma(?:[-_.]|$))/.test(id))return t('官方不支持中国大陆地区。{recommendation}',{recommendation});
  return '';
 }
 function showModelRegionV0291(parent,model,profile){
@@ -32,10 +32,10 @@ function showModelRegionV0291(parent,model,profile){
  let setupTypedKeyV030='';
  document.addEventListener('input',event=>{if(event.target?.id==='setupKey')setupTypedKeyV030=event.target.value});
  const setupAddressProblemV030=value=>{
-  if(!value)return '请填写接口地址，例如 https://你的接口/v1 。';
-  let url;try{url=new URL(value)}catch{return '接口地址要以 http:// 或 https:// 开头，例如 https://你的接口/v1 。'}
-  if(!['https:','http:'].includes(url.protocol))return '接口地址要以 http:// 或 https:// 开头，例如 https://你的接口/v1 。';
-  if(url.username||url.password||url.hash||url.search)return '地址里不要带账号、查询参数或 #；Key 填在下面的 Key 输入框里。';
+  if(!value)return t('请填写接口地址，例如 https://你的接口/v1 。');
+  let url;try{url=new URL(value)}catch{return t('接口地址要以 http:// 或 https:// 开头，例如 https://你的接口/v1 。')}
+  if(!['https:','http:'].includes(url.protocol))return t('接口地址要以 http:// 或 https:// 开头，例如 https://你的接口/v1 。');
+  if(url.username||url.password||url.hash||url.search)return t('地址里不要带账号、查询参数或 #；Key 填在下面的 Key 输入框里。');
   return '';
  };
  const setupNextV030=setupNext;
@@ -51,11 +51,11 @@ function showModelRegionV0291(parent,model,profile){
   if(custom){
    const base=$('setupBase'),model=$('setupModel'),address=base.value.trim(),problem=setupAddressProblemV030(address);
    if(problem)throw fieldError(problem,base);
-   if(!model.value.trim())throw fieldError('请填写模型 ID。服务商的文档或后台里能查到。',model);
+   if(!model.value.trim())throw fieldError(t('请填写模型 ID。服务商的文档或后台里能查到。'),model);
    // 地址变了，而输入框里是用户刚在引导里填的那个 Key：先把新地址记上，原函数就不会把它当成“别的服务的旧 Key”清掉。
    if(key.value.trim()&&key.value===setupTypedKeyV030&&'custom:'+address.replace(/\/+$/,'')!==secretId())profile().baseUrl=address;
   }
-  if(!key.value.trim())throw fieldError(custom?'请先粘贴 API Key。Key 要到你的接口服务商后台获取。':'请先粘贴 API Key。没有 Key 时，可以点下面的“去获取 API Key”。',key);
+  if(!key.value.trim())throw fieldError(custom?t('请先粘贴 API Key。Key 要到你的接口服务商后台获取。'):t('请先粘贴 API Key。没有 Key 时，可以点下面的“去获取 API Key”。'),key);
   try{return await setupNextV030.apply(this,args)}
   catch(error){if(error?.code==='FIELD'||error?.name==='AbortError')throw error;appendError($('setupError'),error)}
  };

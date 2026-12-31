@@ -196,15 +196,15 @@ const SafeHTML = (() => {
     const holder = document.createElement('span'), button = document.createElement('button');
     const url = safeURL(attrs.src), alt = string(attrs.alt);
     holder.className = 'od-image-placeholder';
-    button.type = 'button'; button.textContent = '点击加载图片';
-    button.title = url ? '仅点击后访问图片地址：' + url : '图片地址不受支持（只允许完整的 http / https 地址）';
+    button.type = 'button'; button.textContent = t('点击加载图片');
+    button.title = url ? t('仅点击后访问图片地址：{url}',{url}) : t('图片地址不受支持（只允许完整的 http / https 地址）');
     button.disabled = !url;
     if (url) button.addEventListener('click', () => {
       const img = document.createElement('img');
       img.alt = alt; img.referrerPolicy = 'no-referrer'; img.decoding = 'async';
       img.style.maxWidth = '100%'; img.style.height = 'auto';
       img.addEventListener('error', () => {
-        button.textContent = '图片加载失败，点击重试'; holder.replaceChildren(button);
+        button.textContent = t('图片加载失败，点击重试'); holder.replaceChildren(button);
       }, {once:true});
       holder.replaceChildren(img);
       img.src = url;

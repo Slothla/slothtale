@@ -42,7 +42,7 @@ async function prepareWorldbookKeywordsV030(chat,options){
  }
  if(!resolved.size)return;
  if(signal?.aborted)throw signal.reason;
- if(replyRole(chat)!==character||JSON.stringify(chat.messages)!==sourceMessages)throw appError('处理世界书关键词时对话已改变，请重新发送。','PROMPT_CHANGED');
+ if(replyRole(chat)!==character||JSON.stringify(chat.messages)!==sourceMessages)throw appError(t('处理世界书关键词时对话已改变，请重新发送。'),'PROMPT_CHANGED');
  worldbookKeywordRunsV030.set(chat,(pattern,text)=>find(pattern,text)??
   (calls===limit&&text.length<=maxLength?{error:'worker_budget'}:undefined));
  tavernWorldTurnsV025.delete(chat);

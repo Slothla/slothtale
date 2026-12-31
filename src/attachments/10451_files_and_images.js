@@ -1,3 +1,4 @@
+const attachmentLabelText=typeof t==='function'?t:(key,values)=>key.replace(/\{(\w+)\}/g,(_,k)=>values[k]);
 /* Attachments in composer drafts, prompts, and device-local image storage. */
 const attachmentDrafts=new Map();
 const attachmentVisionCache='mizuki_attachment_vision_v1';
@@ -47,9 +48,9 @@ function refreshAttachmentVision(p=profile()) {
    const response=await fetch('https://openrouter.ai/api/v1/models',{
     credentials:'omit',redirect:'error',signal:AbortSignal.timeout(7000)
    });
-   if(!response.ok)throw appError('未能读取公开模型能力。');
+   if(!response.ok)throw appError(attachmentLabelText('未能读取公开模型能力。'));
    const {data}=await response.json();
-   if(!Array.isArray(data))throw appError('未找到模型列表。');
+   if(!Array.isArray(data))throw appError(attachmentLabelText('未找到模型列表。'));
    const entries=data.filter(item=>typeof item?.id==='string'&&Array.isArray(item.architecture?.input_modalities))
     .map(item=>[item.id,item.architecture.input_modalities.includes('image')]);
    const prices=data.filter(item=>typeof item?.id==='string').map(item=>[item.id,openRouterPriceRowV031(item)]).filter(([,row])=>row);
@@ -67,7 +68,7 @@ function useAttachmentVisionSetting() {
  if(asked!==p.imageInput)attachmentVisionRejected.delete(imageVisionKey(p));
  p.imageInput=asked;
 }
-const attachmentVisionHint='当前模型不能看图片，请换一个能看图的模型，或者去掉图片再发。';
+const attachmentVisionHint=attachmentLabelText('当前模型不能看图片，请换一个能看图的模型，或者去掉图片再发。');
 function attachmentBlocked() {
  return attachmentItems().some(imageAttachment)&&attachmentVision(currentChat?.plain?chatProfile():profile())===false;
 }
@@ -139,8 +140,8 @@ function attachmentTextChars(items) {
  return items.reduce((n,a)=>n+(a.kind==='text'?a.chars:0),0);
 }
 function attachmentCharLabel(a) {
- if(plainRemote(a))return 'DeepSeek · '+(a.purpose==='user_data'?'文本':a.purpose==='text_recognition'?'只要文字':'带图');
- return (a.truncated?'已截断，保留前 ':'')+a.chars.toLocaleString('en-US')+' 字';
+ if(plainRemote(a))return 'DeepSeek · '+(a.purpose==='user_data'?attachmentLabelText('文本'):a.purpose==='text_recognition'?attachmentLabelText('只要文字'):attachmentLabelText('带图'));
+ return attachmentLabelText('{prefix}{count} 字',{prefix:a.truncated?attachmentLabelText('已截断，保留前 '):'',count:typeof fmtNumber==='function'?fmtNumber(a.chars):a.chars.toLocaleString('en-US')});
 }
 // Drafts are rendered on every keystroke. Keep estimates off the saved attachment.
 const attachmentTokenEstimates=new WeakMap();
@@ -164,7 +165,7 @@ function renderAttachmentDraft() {
  estimate.hidden=chars<=30000;
  if(!estimate.hidden){
   const tokens=items.reduce((n,a)=>n+(a.kind==='text'?attachmentTextTokens(a):0),0);
-  estimate.textContent='附件约 '+Number((chars/10000).toFixed(1))+' 万字，约 '+Math.ceil(tokens).toLocaleString('en-US')+' token，每轮都会随对话重发';
+  estimate.textContent=t('附件约 {chars} 万字，约 {tokens} token，每轮都会随对话重发',{chars:Number((chars/10000).toFixed(1)),tokens:fmtNumber(Math.ceil(tokens))});
  }
  for(const a of items){
   const item=wsEl(body,'div',null,'attachment-chip');
@@ -177,10 +178,10 @@ function renderAttachmentDraft() {
   if(plainRemote(a))wsEl(title,'small',attachmentCharLabel(a),'help');
   if(a.truncated)wsEl(title,'small',attachmentCharLabel(a),'help');
   const remove=wsEl(item,'button','×');
-  remove.type='button';remove.disabled=locked;remove.setAttribute('aria-label','移除 '+a.name);
+  remove.type='button';remove.disabled=locked;remove.setAttribute('aria-label',t('移除 {name}',{name:a.name}));
   remove.onclick=()=>setAttachmentItems(currentChat,attachmentItems().filter(x=>x.id!==a.id));
   if(plainRemote(a))remove.onclick=()=>runUI(async()=>{
-   const chat=currentChat,ids=await plainRemoval(chat,[{attachments:[a]}],'移除此附件？','移除附件','移除');
+   const chat=currentChat,ids=await plainRemoval(chat,[{attachments:[a]}],t('移除此附件？'),t('移除附件'),t('移除'));
    if(!ids)return;
    setAttachmentItems(chat,attachmentItems(chat).filter(x=>x.id!==a.id));
    if(ids.length)await deletePlainFiles(ids);
@@ -197,11 +198,11 @@ async function addChatAttachments(files) {
  let added=0,textLeft=attachmentMaxChars-attachmentTextChars(items);
  const errors=[];
  for(const file of files) {
-  if(items.length>=6){errors.push('一条消息最多添加 6 个附件。');break;}
+  if(items.length>=6){errors.push(attachmentLabelText('一条消息最多添加 6 个附件。'));break;}
   try{
    const a=await readChatAttachment(file,textLeft);
    items.push(a);added++;if(a.kind==='text')textLeft-=a.chars;
-  }catch(error){errors.push(attachmentFileName(file,attachmentExtension(file))+'：'+(error.code==='APP_ERROR'?error.message:'读取失败，请检查文件后重试。'));}
+  }catch(error){errors.push(attachmentLabelText('{file}：{message}',{file:attachmentFileName(file,attachmentExtension(file)),message:error.code==='APP_ERROR'?error.message:attachmentLabelText('读取失败，请检查文件后重试。')}));}
  }
  if(added)setAttachmentItems(chat,items);
  if(items.some(imageAttachment))refreshAttachmentVision();
@@ -210,7 +211,7 @@ async function addChatAttachments(files) {
 }
 function addSelectedAttachments(files) {
  if(!files.length)return;
- if(loading||operationBusy){showToast('请等当前操作完成，再添加附件。');return;}
+ if(loading||operationBusy){showToast(t('请等当前操作完成，再添加附件。'));return;}
  runUI(()=>addChatAttachments(files));
 }
 function showAttachmentPreview(a,message) {
@@ -221,15 +222,15 @@ function showAttachmentPreview(a,message) {
   if(original||thumb){
    const img=wsEl(body,'img');img.src=original||thumb;img.alt=a.caption||a.name;
   }
- if(!original)wsEl(body,'p','原图只保存在发送它的设备上。部分生图服务会在自己网站的后台保留一段时间的生成记录，需要原图时可以去那里找找看。','help');
+ if(!original)wsEl(body,'p',t('原图只保存在发送它的设备上。部分生图服务会在自己网站的后台保留一段时间的生成记录，需要原图时可以去那里找找看。'),'help');
  }else if(plainRemote(a)){
-  wsEl(body,'p',attachmentCharLabel(a)+'。原文件和解析结果不能下载。引用失效时，请移除后重新添加。');
+  wsEl(body,'p',t('{format}。原文件和解析结果不能下载。引用失效时，请移除后重新添加。',{format:attachmentCharLabel(a)}));
   const chat=currentChat;
-  if(chat?.plain)wsButton(body,'移除引用',async()=>{
+  if(chat?.plain)wsButton(body,t('移除引用'),async()=>{
    if(!idle()||currentChat!==chat)return;
-   const ids=await plainRemoval(chat,[{attachments:[a]}],'从这条消息移除文件引用？','移除引用','移除');
+   const ids=await plainRemoval(chat,[{attachments:[a]}],t('从这条消息移除文件引用？'),t('移除引用'),t('移除'));
    if(!ids)return;
-   await db.snapshotChat(chat,'移除文件引用前');
+   await db.snapshotChat(chat,SnapshotReason.removeFile);
    message.attachments=message.attachments.filter(x=>x.id!==a.id);
    if(!message.content&&!message.attachments.length)message.content='[已移除文件引用]';
    chat.updatedAt=iso();await persistChat(chat);dialog.close();renderAll();
@@ -244,12 +245,12 @@ function renderMessageAttachments(bubble,message) {
  for(const a of message.attachments){
   if(imageAttachment(a)&&!safeAttachmentData(a.data)&&!safeAttachmentThumb(a.thumb)){
    const item=wsEl(list,'div',null,'sent-attachment');
-   wsEl(item,'b',a.name);wsEl(item,'small','图片只保存在发送它的设备上','help');
+   wsEl(item,'b',a.name);wsEl(item,'small',t('图片只保存在发送它的设备上'),'help');
    if(a.source==='generated')renderGeneratedPhotoControls(list,message,a);
    continue;
   }
   const button=wsEl(list,'button',null,'sent-attachment');
-  button.type='button';button.setAttribute('aria-label','查看附件 '+a.name);
+  button.type='button';button.setAttribute('aria-label',t('查看附件 {name}',{name:a.name}));
   button.onclick=()=>showAttachmentPreview(a,message);
   if(imageAttachment(a)){
    const src=safeAttachmentData(a.data)||safeAttachmentThumb(a.thumb);

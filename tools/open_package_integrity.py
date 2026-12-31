@@ -28,11 +28,11 @@ def structure(root,archives):
             if len(names)!=len(set(names)):raise ValueError(f'Duplicate archive member ({kind})')
             check_required(root,kind,names,spec)
 
-def check(root,archives,denylist=None,generic=False):
+def check(root,archives,denylist=None,generic=False,default_lang='au'):
     structure(root,archives)
     with tempfile.TemporaryDirectory() as work:
         base=Path(work)
-        build(root,base/'build')
+        build(root,base/'build',default_lang)
         launcher=json.loads((root/'packaging/launcher/launcher-files.json').read_text())
         for kind in KINDS:
             title=f'SlothTale-{version(root)}-{kind}'
@@ -60,4 +60,5 @@ if __name__=='__main__':
     ap=argparse.ArgumentParser(description=__doc__)
     ap.add_argument('root',type=Path);ap.add_argument('archives',type=Path)
     mode=ap.add_mutually_exclusive_group();mode.add_argument('--denylist',type=Path);mode.add_argument('--generic-only',action='store_true')
-    a=ap.parse_args();check(a.root.resolve(),a.archives.resolve(),a.denylist,a.generic_only)
+    ap.add_argument('--default-lang',choices=('zh','en','au'),default='au')
+    a=ap.parse_args();check(a.root.resolve(),a.archives.resolve(),a.denylist,a.generic_only,a.default_lang)

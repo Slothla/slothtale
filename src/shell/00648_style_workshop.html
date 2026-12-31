@@ -1,0 +1,55 @@
+<style>
+#cardWorkshop{box-sizing:border-box;position:fixed;inset:auto 0;margin:0 auto;top:calc(var(--wk-top,0px) + var(--wk-height,100dvh)/2);transform:translateY(-50%);
+ width:min(40rem,calc(100vw - 24px));max-width:100%;max-height:calc(var(--wk-height,100dvh) - 24px);padding:0;overflow:hidden;
+ color:var(--text);background:var(--surface);border:1px solid var(--line);border-radius:18px;box-shadow:var(--shadow);overflow-wrap:anywhere;line-height:1.55}
+#cardWorkshop[open]{display:flex;flex-direction:column}
+#cardWorkshop::backdrop{background:rgb(8 14 25 / 58%)}
+#cardWorkshop :is(h2,h3,p,label,blockquote){margin:0}
+#cardWorkshop :is(header,.wk-identity,.wk-bar,.wk-line){display:flex;align-items:center;gap:.65rem;flex-wrap:wrap}
+#cardWorkshop :is(header,.wk-identity){justify-content:space-between}
+#cardWorkshop header{padding:1rem 1.4rem;border-bottom:1px solid var(--line)}
+#cardWorkshop h2{font-size:1.25rem}
+#cardWorkshop h3{font-size:1.05rem}
+#cardWorkshop :is(h2,.wk-status):focus{outline:none}
+#cardWorkshop section{overflow:auto;overscroll-behavior:contain;min-height:0;padding:1.25rem 1.4rem max(1.25rem,env(safe-area-inset-bottom))}
+#cardWorkshop :is(section,.wk-stack){display:grid;grid-template-columns:minmax(0,1fr);gap:1rem}
+#cardWorkshop section{grid-auto-rows:max-content}
+#cardWorkshop :is(.wk-status:empty,small:empty){display:none}
+#cardWorkshop :is(small,.wk-identity span){font-size:.875rem;color:var(--muted)}
+#cardWorkshop .wk-identity strong{font-size:1.15rem}
+#cardWorkshop :is(article,details,.wk-banner){background:var(--field);border:1px solid var(--line);border-radius:12px;padding:1rem}
+#cardWorkshop article,#cardWorkshop label{gap:.65rem}
+#cardWorkshop :is(.wk-status,.wk-advice,h3,.wk-resume){color:var(--accent)}
+#cardWorkshop :is([data-level=severe] h3,.wk-warning){color:var(--danger)}
+#cardWorkshop [data-level=severe] article{border-inline-start:3px solid var(--danger)}
+#cardWorkshop summary{cursor:pointer;font-weight:600}
+#cardWorkshop details>:not(summary){margin-top:.65rem}
+#cardWorkshop article details{padding:.45rem 0;border:none;font-size:.925rem}
+#cardWorkshop .wk-text{white-space:pre-wrap}
+#cardWorkshop blockquote{border-inline-start:3px solid var(--line);padding-left:.8rem}
+#cardWorkshop .wk-bar{justify-content:flex-end}
+#cardWorkshop .wk-bar small{margin-right:auto}
+#cardWorkshop button{min-height:44px;white-space:normal;overflow-wrap:anywhere}
+#cardWorkshop button[aria-pressed=true]{color:var(--on-accent);background:var(--accent)}
+#cardWorkshop :is(button,input,textarea,summary):focus-visible{outline:2px solid var(--focus);outline-offset:2px}
+#cardWorkshop :is(textarea,input[type=file]){min-width:0;width:100%;font-size:1rem}
+#cardWorkshop textarea{resize:vertical;line-height:1.55;scroll-margin-block:1rem}
+#cardWorkshop .wk-line input{width:1.2rem;height:1.2rem;accent-color:var(--accent)}
+@media(max-width:480px){
+ #cardWorkshop :is(header,section){padding:.9rem}
+ #cardWorkshop section{padding-bottom:max(1rem,env(safe-area-inset-bottom))}
+ #cardWorkshop :is(article,details){padding:.8rem}
+ #cardWorkshop .wk-bar button{flex-grow:1}
+}
+#cardWorkshop #mzDownloadPanel{position:static!important;max-width:100%!important;box-shadow:none!important}
+#cardWorkshop :is(input,select,textarea){box-sizing:border-box;min-width:0;max-width:100%}
+#cardWorkshop select{min-height:44px;font-size:1rem}
+#cardWorkshop .wk-stack[hidden]{display:none}
+#cardWorkshop .wk-bar label{flex:1 1 12rem;min-width:0}
+#cardWorkshop .wk-timeline{border-inline-start:2px solid var(--line);padding-inline-start:.85rem}
+#cardWorkshop .wk-timeline article{position:relative;scroll-margin-block:1rem}
+#cardWorkshop .wk-timeline article::before{content:"";position:absolute;inset-inline-start:calc(-.85rem - 6px);top:1.55rem;width:9px;height:9px;border-radius:50%;background:var(--accent)}
+#cardWorkshop .wk-timeline .wk-bar{justify-content:flex-start;gap:.45rem}
+#cardWorkshop .wk-timeline button{font-size:.9rem}
+#cardWorkshop :is(select,article):focus-visible{outline:2px solid var(--focus);outline-offset:2px}
+</style>

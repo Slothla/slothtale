@@ -83,7 +83,7 @@ function statusSandboxMetricsV029(record,metrics){
 }
 function statusSummaryV029(shell){
  const summary=shell.querySelector(':scope > summary');if(!summary)return;
- summary.textContent=(shell.dataset.statusKindV029==='game'?'角色界面':'角色状态')+(shell.open?' ▾':' ▸');
+ summary.textContent=(shell.dataset.statusKindV029==='game'?t('角色界面'):t('角色状态'))+(shell.open?' ▾':' ▸');
 }
 function statusLayoutV029(){
  if(!UI_FEATURES_V028.G)return;
@@ -96,7 +96,7 @@ function statusLayoutV029(){
   const metrics=statusMeasureV029(host),mode=statusLayoutDecisionV029({desktop,preference,height:metrics.height,viewportHeight:innerHeight,form:metrics.form,tall:metrics.tall});
   let shell=host.closest('.status-shell-v028');
   if(!shell){
-   shell=document.createElement('details');shell.className='status-shell-v028';wsEl(shell,'summary','角色状态 ▸');host.before(shell);shell.append(host);
+   shell=document.createElement('details');shell.className='status-shell-v028';wsEl(shell,'summary',t('角色状态 ▸'));host.before(shell);shell.append(host);
    shell.addEventListener('toggle',event=>{
     if(event.target!==shell)return;statusSummaryV029(shell);
     if(shell.dataset.viewportV028==='desktop'&&!shell.dataset.settingOpenV028&&currentCharacter){
@@ -129,19 +129,19 @@ function statusLayoutV029(){
 function statusRoleControlsV029(parent,c){
  if(c.mode==='companion'||parent.querySelector('[data-status-settings-v029]'))return;
  const body=parent.querySelector('.tavern-role > .advanced-body')||parent;
- const section=wsEl(body,'section',null,'section status-settings-v029');section.dataset.statusSettingsV029='';wsEl(section,'h3','状态栏位置');
- const select=tavernSelectV025(section,'状态栏放在',statusPlacementV029(c),[['auto','自动'],['sidebar','侧栏'],['chat','对话里']]);select.dataset.statusPlacementV029='';
- wsEl(section,'p','自动：普通状态面板放在电脑侧栏；大块界面或带表单的界面留在对话里。手机仍在消息里折叠显示。','help');
- wsButton(section,'保存状态栏位置',async()=>{
-  if(!['auto','sidebar','chat'].includes(select.value))throw appError('请选择状态栏位置。');
+ const section=wsEl(body,'section',null,'section status-settings-v029');section.dataset.statusSettingsV029='';wsEl(section,'h3',t('状态栏位置'));
+ const select=tavernSelectV025(section,t('状态栏放在'),statusPlacementV029(c),[['auto',t('自动')],['sidebar',t('侧栏')],['chat',t('对话里')]]);select.dataset.statusPlacementV029='';
+ wsEl(section,'p',t('自动：普通状态面板放在电脑侧栏；大块界面或带表单的界面留在对话里。手机仍在消息里折叠显示。'),'help');
+ wsButton(section,t('保存状态栏位置'),async()=>{
+  if(!['auto','sidebar','chat'].includes(select.value))throw appError(t('请选择状态栏位置。'));
   await roleWriteV027(c.id,role=>{role.tavern={...role.tavern,statusPlacementV029:select.value};},'status-placement');
-  await reloadCharacters();layoutStatusPanelsV028();showToast('状态栏位置已保存。');
+  await reloadCharacters();layoutStatusPanelsV028();showToast(t('状态栏位置已保存。'));
  });
 }
 function photoReferencePreviewV029(entry,source,index=0){
  const src=safePhotoReference(entry?.data)||safePhotoReference(source)||safeAttachmentThumb(entry?.thumb);
  if(!src)return false;
- const name=String(entry?.label||entry?.name||'参考照 '+(index+1));
+ const name=String(entry?.label||entry?.name||t('参考照 {n}',{n:index+1}));
  const dialog=$('attachmentPreview'),body=$('attachmentPreviewBody');
  $('attachmentPreviewTitle').textContent=name;body.replaceChildren();
  const img=wsEl(body,'img');img.src=src;img.alt=name;img.className='photo-reference-full-v029';
@@ -149,7 +149,7 @@ function photoReferencePreviewV029(entry,source,index=0){
 }
 function photoReferencePreviewButtonV029(row,entry,source,index){
  const button=document.createElement('button');button.type='button';button.className='photo-reference-preview-v029';
- const name=String(entry.label||entry.name||'参考照 '+(index+1));button.setAttribute('aria-label','预览参考照：'+name);
+ const name=String(entry.label||entry.name||t('参考照 {n}',{n:index+1}));button.setAttribute('aria-label',t('预览参考照：{name}',{name}));
  const thumb=wsEl(button,'img',null,'photo-ref-thumb-v0283');thumb.alt='';thumb.loading='lazy';thumb.src=safeAttachmentThumb(entry.thumb)||source;
  button.onclick=event=>{event?.preventDefault();event?.stopPropagation();photoReferencePreviewV029(entry,source,index);};
  // The preview is a sibling of the label, so both mouse and keyboard preview

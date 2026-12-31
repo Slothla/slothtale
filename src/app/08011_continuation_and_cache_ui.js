@@ -1,6 +1,6 @@
 const AUTO_PLAYER_TEXT='（玩家没有发言）';
 function autoPlayerPrompt(chat){return '（玩家这一轮没有发言。请让场景自然地往下发展一小步：角色可以继续当前的动作、说话、观察或推进事件，但'+agencyClause(chat,'不要替玩家说话、行动或做决定，也')+'不要跳过大段时间。）';}
-const AUTO_SEND_HELP='玩家不发言，让剧情继续';
+const AUTO_SEND_HELP=t('玩家不发言，让剧情继续');
 
 function autoUser(message){return message?.role==='user'&&message.auto===true}
 function autoCount(messages){
@@ -17,12 +17,12 @@ function updateComposer(){
  const canContinue=!currentChat?.plain&&(!currentChat?.companion||currentChat.messages.at(-1)?.role==='user')&&state.settings.emptyInput==='continue'&&!attachmentItems().length;
  const continueScene=canContinue&&!box.value.trim();
  button.classList.toggle('continue-scene',continueScene);
- box.placeholder=currentChat?.plain?'输入消息…':canContinue?'写下你的话，或一个动作……；不输入直接发送 = 让剧情继续':'写下你的话，或一个动作……';
- const label=button.querySelector('.composer-label')||button;label.textContent=continueScene?'继续 ▸':'发送';
- button.title=continueScene?AUTO_SEND_HELP:'发送';button.setAttribute('aria-label',continueScene?'继续 ▸':'发送');
+ box.placeholder=currentChat?.plain?t('输入消息…'):canContinue?t('写下你的话，或一个动作……；不输入直接发送 = 让剧情继续'):t('写下你的话，或一个动作……');
+ const label=button.querySelector('.composer-label')||button;label.textContent=continueScene?t('继续 ▸'):t('发送');
+ button.title=continueScene?AUTO_SEND_HELP:t('发送');button.setAttribute('aria-label',continueScene?t('继续 ▸'):t('发送'));
  const hint=$('autoSendStreak'),count=autoCount(currentChat?.messages||[]);
  hint.hidden=count<3;
- hint.textContent=hint.hidden?'':'已经连续让剧情继续 '+count+' 次了';
+ hint.textContent=hint.hidden?'':t('已经连续让剧情继续 {n} 次了',{n:count});
  $('app').classList.toggle('mobile-role-bubbles',state.settings.mobileRoleBubbles!==false);
 }
 function bindContinuationHelp(){
@@ -46,11 +46,11 @@ function openAutoTurnEditor(replyId){
 }
 async function convertAutoTurn(replyId,text){
  if(!idle()||!currentChat)return;
- if(!keyFor(chatProfile())){showError(appError('请先填写 API Key，再重写这轮发言。','CONNECTION'));return}
+ if(!keyFor(chatProfile())){showError(appError(t('请先填写 API Key，再重写这轮发言。'),'CONNECTION'));return}
  const index=currentChat.messages.findIndex(m=>m.id===replyId);
  if(index<=0||!autoUser(currentChat.messages[index-1])||currentChat.messages[index].role!=='assistant')return;
  if(index<currentChat.messages.length-1){
-  if(!(await siteConfirm('这一轮之后还有剧情。改成发言时会创建分支，原对话保留。继续吗？')))return;
+  if(!(await siteConfirm(t('这一轮之后还有剧情。改成发言时会创建分支，原对话保留。继续吗？'))))return;
   if(!await forkAt(replyId,{silent:true}))return;
  }
  await reroll('',false,text);
@@ -60,15 +60,15 @@ function renderHiddenFields(host,fields){
  for(const [index,field] of fields.entries()){
   const section=wsEl(host,'section',null,'hidden-field-section');
   const inner=(t=>{t=String(t).trim();let m=t.match(/^<!--([\s\S]*?)-->$/);if(m)return m[1].trim();m=t.match(/^<([a-zA-Z][\w-]*)\b[^>]*>([\s\S]*)<\/\1>$/);return m?m[2].trim():t})(field.text);
-  wsEl(section,'h4','隐藏字段 '+(index+1));
+  wsEl(section,'h4',t('隐藏字段 {n}',{n:index+1}));
   const raw=wsEl(section,'pre',inner,'hidden-field');
-  if(inner!==String(field.text).trim()){const d=wsEl(section,'details');wsEl(d,'summary','原始写法');wsEl(d,'pre',field.text,'hidden-field')}
-  const button=wsEl(section,'button','复制','quiet');
+  if(inner!==String(field.text).trim()){const d=wsEl(section,'details');wsEl(d,'summary',t('原始写法'));wsEl(d,'pre',field.text,'hidden-field')}
+  const button=wsEl(section,'button',t('复制'),'quiet');
   button.onclick=async()=>{
-   try{await navigator.clipboard.writeText(raw.textContent);showToast('已复制隐藏字段。')}
+   try{await navigator.clipboard.writeText(raw.textContent);showToast(t('已复制隐藏字段。'))}
    catch{
     const selection=getSelection(),range=document.createRange();range.selectNodeContents(raw);
-    selection.removeAllRanges();selection.addRange(range);showToast('已选中原文，可以复制。');
+    selection.removeAllRanges();selection.addRange(range);showToast(t('已选中原文，可以复制。'));
    }
   };
  }
@@ -84,18 +84,18 @@ function renderText(el,raw,parts=Content.splitHidden(raw)){
  if(!fields.length||mode==='menu')return;
  if(mode==='direct'){renderHiddenFields(el,fields);return}
  const details=wsEl(el,'details',null,'hidden-details');
- wsEl(details,'summary','隐藏字段（'+fields.length+'）');
+ wsEl(details,'summary',t('隐藏字段（{n}）',{n:fields.length}));
  renderHiddenFields(details,fields);
 }
 
 const REQUEST_LABELS={
- 'photo-prompt':'拍照提示词','image':'生图','web-helper':'联网助手','mvu-update':'变量辅助更新',
- chat:'聊天','tracker-user':'追踪器 · 用户侧','tracker-character':'追踪器 · 角色侧',
- world:'世界模型',summary:'摘要',unknown:'未分类'
+ 'photo-prompt':t('拍照提示词'),'image':t('生图'),'web-helper':t('联网助手'),'mvu-update':t('变量辅助更新'),
+ chat:t('聊天@@请求'),'tracker-user':t('追踪器 · 用户侧'),'tracker-character':t('追踪器 · 角色侧'),
+ world:t('世界模型'),summary:t('摘要'),unknown:t('未分类')
 };
 const M1_REQUEST_LABELS={
- 'day-draft':'暂记',librarian:'图书管理员',archive:'每日整理','cross-chat':'跨对话检索',
- review:'回复复核','review-fix':'复核后改写',expression:'表情识别'
+ 'day-draft':t('暂记'),librarian:t('图书管理员'),archive:t('每日整理'),'cross-chat':t('跨对话检索'),
+ review:t('回复复核'),'review-fix':t('复核后改写'),expression:t('表情识别')
 };
 
 function addUsageRecords(message,records){
@@ -110,12 +110,12 @@ function recordTrackerUsage(message,round){
   ...records
  ];
 }
-function providerName(provider){return provider==='wavespeed'?'WaveSpeed':API.profiles[provider]?.name||'服务商未知'}
+function providerName(provider){return provider==='wavespeed'?'WaveSpeed':API.profiles[provider]?.name||t('服务商未知')}
 function usageCost(records){
  const reported=records.filter(r=>Number.isFinite(r.cost)&&r.cost>=0);
- if(!reported.length)return records.some(r=>API.officialIds.includes(r.provider))?'费用未知':'';
+ if(!reported.length)return records.some(r=>API.officialIds.includes(r.provider))?t('费用未知'):'';
  const total=reported.reduce((sum,r)=>sum+r.cost,0);
- return Number.isFinite(total)?(reported.length<records.length?'已知费用 ':'费用 ')+'US$'+total.toFixed(6):'';
+ return Number.isFinite(total)?(reported.length<records.length?t('已知费用 '):t('费用 '))+'US$'+total.toFixed(6):'';
 }
 function renderReplyUsage(parent,message,label=''){
  const records=Usage.recordsFor(message),detail=wsEl(parent,'details',null,'usage-details');
@@ -135,13 +135,13 @@ function renderReplyUsage(parent,message,label=''){
   if(!list.length&&(['unknown','photo-prompt','image','web-helper','mvu-update'].includes(kind)||Object.hasOwn(M1_REQUEST_LABELS,kind)))continue;
   const section=wsEl(body,'section',null,'usage-section');section.dataset.kind=kind;
   wsEl(section,'h4',label);
-  if(!list.length){wsEl(section,'p','这一轮无此类请求','help');continue}
-  if(kind==='web-helper'&&message.webHelperReused)wsEl(section,'p','已复用本轮资料，本次没有额外联网费用。','help');
+  if(!list.length){wsEl(section,'p',t('这一轮无此类请求'),'help');continue}
+  if(kind==='web-helper'&&message.webHelperReused)wsEl(section,'p',t('已复用本轮资料，本次没有额外联网费用。'),'help');
   for(const record of list){
    const entry=wsEl(section,'div',null,'usage-entry');
-   wsEl(entry,'p',[providerName(record.provider),record.model||'模型未知',record.upstreamProvider?'上游 '+record.upstreamProvider:''].filter(Boolean).join(' · '));
-   wsEl(entry,'p',[record.kind==='image'?'生图 '+(record.imageCount||1)+' 张':Usage.format(record),
-     usageCost([record])||(Number.isFinite(record.estimatedImageCost)?'约 $'+record.estimatedImageCost+'（参考价）':''),webLookupUsage(record)].filter(Boolean).join(' · '),'help');
+   wsEl(entry,'p',[providerName(record.provider),record.model||t('模型未知'),record.upstreamProvider?t('上游 {provider}',{provider:record.upstreamProvider}):''].filter(Boolean).join(' · '));
+   wsEl(entry,'p',[record.kind==='image'?t('生图 {n} 张',{n:record.imageCount||1}):Usage.format(record),
+     usageCost([record])||(Number.isFinite(record.estimatedImageCost)?t('约 ${cost}（参考价）',{cost:record.estimatedImageCost}):''),webLookupUsage(record)].filter(Boolean).join(' · '),'help');
   }
  }
  return detail;
@@ -175,13 +175,13 @@ function cacheGroups(messages){
 }
 function usageRollup(perTurn=new Map()){
  const rounds=[...perTurn.values()],rates=rounds.map(Usage.ratio).filter(rate=>rate!==null);
- const average=rates.length?Math.round(rates.reduce((a,b)=>a+b,0)/rates.length*100)+'%':'暂无命中率';
- return [average+' · '+rates.length+'/'+rounds.length+' 轮有完整数据',usageCost(rounds.flat())].filter(Boolean).join(' · ');
+ const average=rates.length?Math.round(rates.reduce((a,b)=>a+b,0)/rates.length*100)+'%':t('暂无命中率');
+ return [t('{average} · {n}/{total} 轮有完整数据',{average,n:rates.length,total:rounds.length}),usageCost(rounds.flat())].filter(Boolean).join(' · ');
 }
 function showCacheBreakdown(){
  const {groups,count}=cacheGroups(currentChat?.messages||[]),host=$('cacheBreakdownBody');
  host.replaceChildren();
- wsEl(host,'p','最近 '+count+' 轮回复 · 按每轮命中率求平均','help');
+ wsEl(host,'p',t('最近 {count} 轮回复 · 按每轮命中率求平均',{count}),'help');
  const grid=wsEl(host,'div',null,'usage-groups');
  for(const [kind,label] of Object.entries({...REQUEST_LABELS,...M1_REQUEST_LABELS})){
   const groupsByProvider=groups.get(kind);

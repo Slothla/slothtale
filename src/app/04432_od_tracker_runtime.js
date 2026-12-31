@@ -159,8 +159,8 @@ async function retryTrackerState(){
  if(!keyFor(trackerProfile()))throw appError(trackerFailure({code:'missing_key'},trackerProfile()),'CONNECTION');
  const chat=currentChat,user=latestTrackerUser(chat);if(!user)return;
  const index=chat.messages.indexOf(user),message=chat.messages.slice(index+1).filter(m=>m.role==='assistant').at(-1);
- if(!message)throw appError('这条玩家消息还没有角色回复。请点“生成回复”。');
- await db.snapshotChat(chat,'重试状态前');loading=true;activeRequest=new AbortController();updateButtons();
+ if(!message)throw appError(t('这条玩家消息还没有角色回复。请点“生成回复”。'));
+ await db.snapshotChat(chat,SnapshotReason.retryTracker);loading=true;activeRequest=new AbortController();updateButtons();
  try{
   if(!user.trackerRound)restoreTrackerAt(chat,index-1);
   const actorCheckpoint=actorPrepareRetry(chat,message);
@@ -168,7 +168,7 @@ async function retryTrackerState(){
   const reuseItems=actorFinishRetry(chat,message,actorCheckpoint,round?.character?.status==='success');
   if(reuseItems!==null)await diceStage(chat,currentCharacter,message,{reuseItems});
   else if(actorCheckpoint)await persistChat(chat);
-  showToast(chat.tracker?.status==='failed'?'本轮状态仍未完整更新，角色回复已保留。':'本轮状态已重新结算。');
+  showToast(chat.tracker?.status==='failed'?t('本轮状态仍未完整更新，角色回复已保留。'):t('本轮状态已重新结算。'));
  }finally{loading=false;activeRequest=null;updateButtons();renderTrackerHUD()}
 }
 function invalidateTrackerEdit(chat,index){
@@ -184,19 +184,21 @@ function trackerDisplay(value){return ODTracker.formatValue?ODTracker.formatValu
 function trackerHUDControl(field,value,enabled){
  let control;
  if(field.type==='boolean'){
-  control=document.createElement('button');control.className='tracker-switch'+(value?' on':'');control.setAttribute('role','switch');control.setAttribute('aria-checked',String(!!value));control.textContent=value?'是':'否';control.disabled=!enabled;control.onclick=()=>runUI(()=>editTrackerValue(field.key,!value));
+  control=document.createElement('button');control.className='tracker-switch'+(value?' on':'');control.setAttribute('role','switch');control.setAttribute('aria-checked',String(!!value));control.textContent=value?t('是'):t('否');control.disabled=!enabled;control.onclick=()=>runUI(()=>editTrackerValue(field.key,!value));
  }else if(field.type==='multi_enum'){
   control=document.createElement('div');control.className='tracker-tags';for(const option of enabled?field.options||[]:value||[]){const chip=document.createElement(enabled?'button':'span');const selected=(value||[]).includes(option);chip.className='tracker-tag'+(selected?' selected':'');chip.textContent=option;if(enabled){chip.setAttribute('aria-pressed',String(selected));chip.onclick=()=>runUI(()=>editTrackerValue(field.key,selected?value.filter(v=>v!==option):[...(value||[]),option]))}control.append(chip)}if(!control.childNodes.length)control.textContent='—';
  }else if(enabled){
   if(field.type==='enum'){control=document.createElement('select');for(const option of field.options||[]){const o=document.createElement('option');o.value=option;o.textContent=option;control.append(o)}control.value=value}
   else if(field.type==='text'){control=document.createElement('textarea');control.rows=1;control.value=safe(value)}
   else{control=document.createElement('input');control.type=field.type==='time'?'time':'number';control.value=safe(value);if(field.type==='counter')control.step='1';else if(field.type==='meter')control.step='any';if(field.min!==undefined)control.min=field.min;if(field.max!==undefined)control.max=field.max}
-  control.setAttribute('aria-label',field.label||field.key);control.onchange=()=>runUI(()=>{if(['meter','counter'].includes(field.type)&&!control.value.trim()){renderTrackerHUD();throw fieldError('请填写数字；空白不会自动变成 0。')}return editTrackerValue(field.key,['meter','counter'].includes(field.type)?Number(control.value):control.value)});
+  control.setAttribute('aria-label',field.label||field.key);control.onchange=()=>runUI(()=>{if(['meter','counter'].includes(field.type)&&!control.value.trim()){renderTrackerHUD();throw fieldError(t('请填写数字；空白不会自动变成 0。'))}return editTrackerValue(field.key,['meter','counter'].includes(field.type)?Number(control.value):control.value)});
  }else{control=document.createElement('span');control.className='tracker-value';control.textContent=trackerDisplay(value)}
  return control;
 }
 const TRACKER_FORMAT_MESSAGE_V030='追踪器模型这次没有返回可用格式，可以重试或换模型。';
-function trackerLineText(def,t,budget=24,count=4){const vis=def.fields.filter(f=>f.visible===true);const show=v=>typeof v==='boolean'?(v?'是':'否'):trackerDisplay(v).replace(/\s+/g,' ').trim();const sl=vis.find(f=>/status[\s_-]*line|状态栏|状态行/i.test(safe(f.key)+' '+safe(f.label)));if(sl&&show(t.values[sl.key]))return show(t.values[sl.key]);return vis.slice(0,count).map(f=>(f.label||f.key)+' '+(trackerTrimV030(show(t.values[f.key]),budget)||'—')).join(' · ')+(count<Math.min(4,vis.length)?' · …':'')||'点开查看'}
+function trackerLineValue(value){return typeof value==='boolean'?(value?t('是'):t('否')):trackerDisplay(value).replace(/\s+/g,' ').trim()}
+function trackerLineEmpty(){return t('点开查看')}
+function trackerLineText(def,t,budget=24,count=4){const vis=def.fields.filter(f=>f.visible===true);const show=trackerLineValue;const sl=vis.find(f=>/status[\s_-]*line|状态栏|状态行/i.test(safe(f.key)+' '+safe(f.label)));if(sl&&show(t.values[sl.key]))return show(t.values[sl.key]);return vis.slice(0,count).map(f=>(f.label||f.key)+' '+(trackerTrimV030(show(t.values[f.key]),budget)||'—')).join(' · ')+(count<Math.min(4,vis.length)?' · …':'')||trackerLineEmpty()}
 // P9-B7：折叠的状态栏不再把每个字段固定截到 24 个字。放得下就整段显示；放不下时逐级缩短，缩短时留住末尾（比如时间字段最后的时分）。
 function trackerTrimV030(text,budget){
  const all=Array.from(text);if(all.length<=budget)return text;
@@ -231,13 +233,13 @@ function watchTrackerLayoutV030(){
 function renderTrackerHUD(){
  worldRenderHud();
  const panel=$('trackerHUD');if(!panel)return;panel.hidden=homeVisible||!currentChat||!trackerOn();if(panel.hidden){if(typeof syncScrim==='function')syncScrim();return}
- const t=ensureTracker(),def=trackerDefinition(),status=t.status||'idle';
- $('trackerStatus').textContent=status==='settling'?'正在结算':status==='failed'?'本轮状态未更新':status==='success'?'结算成功':'初始状态';
- $('trackerStatus').dataset.status=status;trackerLineSourceV030={def,t};fitTrackerLineV030();watchTrackerLayoutV030();$('trackerHUDFields').replaceChildren();
+ const tracker=ensureTracker(),def=trackerDefinition(),status=tracker.status||'idle';
+ $('trackerStatus').textContent=status==='settling'?t('正在结算'):status==='failed'?t('本轮状态未更新'):status==='success'?t('结算成功'):t('初始状态');
+ $('trackerStatus').dataset.status=status;trackerLineSourceV030={def,t:tracker};fitTrackerLineV030();watchTrackerLayoutV030();$('trackerHUDFields').replaceChildren();
  for(const field of def.fields.filter(f=>f.visible===true)){
   const row=document.createElement('div');row.className='tracker-field';row.dataset.key=field.key;
   const label=document.createElement('span');label.className='tracker-label';label.textContent=field.label||field.key;
-  const value=t.values[field.key],enabled=def.userEditable===true&&!field.derived&&!loading&&!operationBusy;
+  const value=tracker.values[field.key],enabled=def.userEditable===true&&!field.derived&&!loading&&!operationBusy;
   const controls=trackerHUDControl(field,value,enabled);row.append(label,controls);
   if(field.type==='meter'){
    const bar=document.createElement('div');bar.className='tracker-meter';bar.setAttribute('role','meter');bar.setAttribute('aria-label',field.label||field.key);
@@ -246,22 +248,25 @@ function renderTrackerHUD(){
   }
   $('trackerHUDFields').append(row);
  }
- if(!$('trackerHUDFields').childNodes.length){const p=document.createElement('p');p.className='help';p.textContent='这张卡的追踪器字段全部隐藏；值仍会发给聊天模型。';$('trackerHUDFields').append(p)}
+ if(!$('trackerHUDFields').childNodes.length){const p=document.createElement('p');p.className='help';p.textContent=t('这张卡的追踪器字段全部隐藏；值仍会发给聊天模型。');$('trackerHUDFields').append(p)}
  trackerAutosizeV030();
- const user=currentChat.messages.find(m=>m.id===t.lastUserId),round=user?.trackerRound,attempts=[...(round?.user?.attempts||[]),...(round?.character?.attempts||[])];
+ const user=currentChat.messages.find(m=>m.id===tracker.lastUserId),round=user?.trackerRound,attempts=[...(round?.user?.attempts||[]),...(round?.character?.attempts||[])];
  const rejected=[...(round?.user?.rejected||[]),...(round?.character?.rejected||[])];
- const lines=[];if(t.lastError)lines.push(t.lastError);if(round)lines.push('结算：'+(round.bothOnce?'both 每轮一次（与 OD 不同）':'both 玩家、角色两侧各一次'));
- for(const [,a] of attempts.entries()){const u=a.usage;lines.push(`${a.side==='user'?'玩家侧':'角色侧'} · ${a.model||'同聊天模型'} · ${a.status==='success'?'成功':'失败'} · `+window.MizukiUsage.format(u)+(a.error?' · '+a.error:''))}
- if(rejected.length)lines.push('已保留旧值的字段：'+rejected.map(r=>r.key+'（'+r.reason+'）').join('；'));
- if(round?.localWarnings?.length)lines.push('本地计算提示：'+round.localWarnings.map(safe).join('；'));
- $('trackerDetailsText').textContent=lines.join('\n')||'尚未发送状态请求。计算字段在本机计算。';
+ const lines=[];if(tracker.lastError)lines.push(tracker.lastError);if(round)lines.push(t('结算：{policy}',{policy:round.bothOnce?t('both 每轮一次（与 OD 不同）'):t('both 玩家、角色两侧各一次')}));
+ for(const [,a] of attempts.entries()){const u=a.usage;lines.push(`${a.side==='user'?t('玩家侧'):t('角色侧')} · ${a.model||t('同聊天模型')} · ${a.status==='success'?t('成功'):t('失败')} · `+window.MizukiUsage.format(u)+(a.error?' · '+a.error:''))}
+ if(rejected.length)lines.push(t('已保留旧值的字段：{fields}',{fields:rejected.map(r=>t('{key}（{reason}）',{key:r.key,reason:r.reason})).join(slothLanguage==='en'?'; ':'；')}));
+ if(round?.localWarnings?.length)lines.push(t('本地计算提示：{warnings}',{warnings:round.localWarnings.map(safe).join(slothLanguage==='en'?'; ':'；')}));
+ $('trackerDetailsText').textContent=lines.join('\n')||t('尚未发送状态请求。计算字段在本机计算。');
  $('retryTracker').hidden=status!=='failed';$('retryTracker').disabled=loading||operationBusy;
 }
 async function editTrackerValue(key,value){
  if(!idle()||!trackerOn()||!currentChat)return;const def=trackerDefinition(),field=def.fields.find(f=>f.key===key);
- if(!def.userEditable||!field||field.derived)throw appError('这个字段由计算规则管理，不能在状态栏直接改。');
- const checked=ODTracker.validateValue(field,value);if(!checked.valid){renderTrackerHUD();throw fieldError(checked.reason||'值不符合字段类型。')}
- if(!isDraft(currentChat))await db.snapshotChat(currentChat,'手动修改状态前');const t=ensureTracker();t.values[key]=clone(checked.value);t.values=ODTracker.recalculate(def,t.values);
+ if(!def.userEditable||!field||field.derived)throw appError(t('这个字段由计算规则管理，不能在状态栏直接改。'));
+ const checked=ODTracker.validateValue(field,value);if(!checked.valid){renderTrackerHUD();
+  if(!checked.reason&&slothLanguage==='en')throw fieldError(t('值不符合字段类型。'));
+  throw fieldError(checked.reason||'值不符合字段类型。')
+ }
+ if(!isDraft(currentChat))await db.snapshotChat(currentChat,SnapshotReason.editTracker);const tracker=ensureTracker();tracker.values[key]=clone(checked.value);tracker.values=ODTracker.recalculate(def,tracker.values);
  const last=currentChat.messages.at(-1),user=latestTrackerUser(),round=user?.trackerRound;
  if(round&&last?.role==='assistant'&&round.assistantId===last.id){round.manualOverrides||={};round.manualOverrides[key]=clone(checked.value);round.manualEdits||=[];round.manualEdits.push({key,value:clone(checked.value),at:iso()})}
  else if(last?.role==='user'){
@@ -272,9 +277,9 @@ async function editTrackerValue(key,value){
 }
 function renderGreetingChoices(){
  const select=$('greetingChoice'),chosen=state.settings.greetingChoice||'zh';select.replaceChildren();
- const options=currentCharacter?.od?[['zh','中文开场（无中文则用原始开场）'],['default','角色原始开场'],...currentCharacter.od.greetings.filter(g=>!['zh','default'].includes(g.language)).map(g=>[g.language,g.language==='en'?'English 开场':g.language+' 开场'])]:[['zh',currentCharacter?.builtIn?'中文开场（默认）':'第一个备用开场（若无则用原始开场）'],['en','角色原始开场']];
+ const options=currentCharacter?.od?[['zh',t('中文开场（无中文则用原始开场）')],['default',t('角色原始开场')],...currentCharacter.od.greetings.filter(g=>!['zh','default'].includes(g.language)).map(g=>[g.language,g.language==='en'?t('English 开场'):t('{language} 开场',{language:g.language})])]:[['zh',currentCharacter?.builtIn?t('中文开场（默认）'):t('第一个备用开场（若无则用原始开场）')],['en',t('角色原始开场')]];
  const seen=new Set();for(const [value,label] of options){if(seen.has(value))continue;seen.add(value);const option=document.createElement('option');option.value=value;option.textContent=label;select.append(option)}
- if(!seen.has(chosen)){const option=document.createElement('option');option.value=chosen;option.textContent=chosen+'（此卡无该语言，使用原始开场）';select.append(option)}select.value=chosen;
+ if(!seen.has(chosen)){const option=document.createElement('option');option.value=chosen;option.textContent=t('{language}（此卡无该语言，使用原始开场）',{language:chosen});select.append(option)}select.value=chosen;
 }
 const odHeaderKeys=['name','personality','age','occupation','relationship','hobby','fetish'];
 let odImportDraft=null;
@@ -294,9 +299,9 @@ async function loadODFiles(files){
  const rows=$('odFileRows');rows.replaceChildren();
  for(const entry of entries){
   const row=document.createElement('div');row.className='od-file-row';const name=document.createElement('span');name.textContent=entry.name;name.title=entry.name;
-  const select=document.createElement('select');select.setAttribute('aria-label','文件类型：'+entry.name);select.dataset.sourceId=entry.id;
-  for(const [value,label] of [['unknown','未识别 · 请选择'],['apd','01 · APD'],['ed','02 · ED'],['scenario','03 · Scenario'],['intro','04 · Intro'],['greeting','05 · Greeting'],['notes','06 · Notes（只保存）'],['tracker','07 · 状态追踪器'],['ignore','忽略（保留原件）']]){const o=document.createElement('option');o.value=value;o.textContent=label;select.append(o)}select.value=entry.type;
-  const lang=document.createElement('input');lang.value=entry.language||'default';lang.placeholder='语言：zh / en / default';lang.setAttribute('aria-label','开场白语言：'+entry.name);lang.hidden=select.value!=='greeting';
+  const select=document.createElement('select');select.setAttribute('aria-label',t('文件类型：{file}',{file:entry.name}));select.dataset.sourceId=entry.id;
+  for(const [value,label] of [['unknown',t('未识别 · 请选择')],['apd','01 · APD'],['ed','02 · ED'],['scenario','03 · Scenario'],['intro','04 · Intro'],['greeting','05 · Greeting'],['notes',t('06 · Notes（只保存）')],['tracker',t('07 · 状态追踪器')],['ignore',t('忽略（保留原件）')]]){const o=document.createElement('option');o.value=value;o.textContent=label;select.append(o)}select.value=entry.type;
+  const lang=document.createElement('input');lang.value=entry.language||'default';lang.placeholder=t('语言：zh / en / default');lang.setAttribute('aria-label',t('开场白语言：{file}',{file:entry.name}));lang.hidden=select.value!=='greeting';
   const save=()=>{odImportDraft.mapping[entry.id]={type:select.value,language:lang.value.trim()||'default'};lang.hidden=select.value!=='greeting';refreshODImportPreview()};select.onchange=save;lang.onchange=save;
   row.append(name,select,lang);rows.append(row);
  }
@@ -306,7 +311,7 @@ function refreshODImportPreview(){
  if(!odImportDraft)return;
  const draft=ODImport.prepare(odImportDraft.entries,odImportDraft.mapping,readODHeader('odi_'));odImportDraft.prepared=draft;
  const unknown=odImportDraft.entries.filter(e=>(odImportDraft.mapping[e.id]?.type||e.type)==='unknown');
- const notes=[...(draft.warnings||[]),...(draft.conflicts||[]).map(x=>typeof x==='string'?x:x.message||JSON.stringify(x))];if(unknown.length)notes.push(`还有 ${unknown.length} 个文件未指定类型，可选择“忽略（保留原件）”。`);
+ const notes=[...(draft.warnings||[]),...(draft.conflicts||[]).map(x=>typeof x==='string'?x:x.message||JSON.stringify(x))];if(unknown.length)notes.push(t('还有 {n} 个文件未指定类型，可选择“忽略（保留原件）”。',{n:unknown.length}));
  $('odImportNotice').textContent=notes.join('\n');$('odApply').disabled=!!unknown.length||!!draft.conflicts?.length;
  $('odTrackerPreview').hidden=!draft.trackerText;
  if(odImportDraft.trackerSourceText!==draft.trackerText){$('odTrackerText').value=draft.trackerText||'';$('odUseTracker').checked=!!draft.trackerText;odImportDraft.trackerSourceText=draft.trackerText}
@@ -316,19 +321,25 @@ function characterFromOD(draft,tracker){
 }
 async function applyODImport(){
  if(!idle()||!odImportDraft)return;const draft=ODImport.prepare(odImportDraft.entries,odImportDraft.mapping,readODHeader('odi_'));
- if(!safe(draft.name).trim())throw fieldError('请填写角色名字。','odi_name');
- if(draft.conflicts?.length)throw appError('请先解决同一类型的重复文件。');
- if(odImportDraft.entries.some(e=>(odImportDraft.mapping[e.id]?.type||e.type)==='unknown'))throw appError('请给未识别文件指定类型，或选择忽略。');
+ if(!safe(draft.name).trim()){
+  if(slothLanguage==='en')throw fieldError(t('请填写角色名字。'),'odi_name');
+  throw fieldError('请填写角色名字。','odi_name');
+ }
+ if(draft.conflicts?.length)throw appError(t('请先解决同一类型的重复文件。'));
+ if(odImportDraft.entries.some(e=>(odImportDraft.mapping[e.id]?.type||e.type)==='unknown'))throw appError(t('请给未识别文件指定类型，或选择忽略。'));
  let tracker=null,trackerNote='';
  if($('odUseTracker').checked&&$('odTrackerText').value.trim()){
-  const parsed=ODTracker.parse($('odTrackerText').value);tracker={definition:parsed.definition,enabled:true,revision:uid()};trackerNote=(parsed.ignoredText?' 已忽略追踪器 JSON 以外的文字。':'')+(parsed.warnings?.length?' '+parsed.warnings.join('；'):'');
+  const parsed=ODTracker.parse($('odTrackerText').value);tracker={definition:parsed.definition,enabled:true,revision:uid()};trackerNote=(parsed.ignoredText?t(' 已忽略追踪器 JSON 以外的文字。'):'')+(parsed.warnings?.length?' '+parsed.warnings.join('；'):'');
  }
  const character=characterFromOD(draft,tracker);
  const metadata=odImportDraft.metadata;character.sourceId=metadata?.sourceId;
  if(typeof metadata?.version==='string'&&metadata.version)character.cardV2.data.character_version=metadata.version;
  if(typeof metadata?.mes_example==='string')character.cardV2.data.mes_example=metadata.mes_example;
  $('odImportDialog').close();odImportDraft=null;
- if(await roleImport(character))showToast('导入完成'+trackerNote);
+ if(await roleImport(character)){
+  if(slothLanguage==='zh')showToast('导入完成'+trackerNote);
+  else showToast(t('导入完成{trackerNote}',{trackerNote}));
+ }
 }
 function renderODSettings(){
  if(!$('odCharacterFields')||!currentCharacter)return;const c=currentCharacter;$('odCharacterFields').hidden=!c.od;
@@ -340,13 +351,16 @@ function renderODSettings(){
  $('trackerEnabled').checked=!!config&&config.enabled!==false;$('trackerEnabled').disabled=!config||loading;
  $('trackerEditor').value=draft?.trackerInput??staged?.text??(config?JSON.stringify(config.definition,null,2):'');
  if(draft)$('trackerImportMode').value=draft.trackerMode||staged?.mode||'replace';
- $('trackerEditorStatus').textContent=config?`${config.definition.fields.length} 个字段 · 每段对话分别保存当前值与快照`:'未配置追踪器。粘贴 OD 的 07 JSON 文本，或导入 TXT / JSON 文件。';
+ $('trackerEditorStatus').textContent=config?t('{n} 个字段 · 每段对话分别保存当前值与快照',{n:config.definition.fields.length}):t('未配置追踪器。粘贴 OD 的 07 JSON 文本，或导入 TXT / JSON 文件。');
  $('exportTracker').disabled=!trackerConfig(c)||loading;renderPersona();
 }
 async function saveODHeader(){
  const draft=RoleEditorsC6.active($('saveODHeader'));if(draft){RoleEditorsC6.header(draft);return;}
- if(!idle()||!currentCharacter?.od)return;const header=readODHeader('odc_');if(!header.name.trim())throw fieldError('角色名字不能为空。','odc_name');
- await roleWriteV027(currentCharacter.id,role=>{if(!role.od)return false;role.od.header=header;role.name=header.name.trim();role.displayName=role.name;role.cardV2=ODImport.toV2(role.od,role.tracker?.definition||null,role.cardV2);});await reloadCharacters();renderAll();showToast('角色头部字段已保存。');
+ if(!idle()||!currentCharacter?.od)return;const header=readODHeader('odc_');if(!header.name.trim()){
+  if(slothLanguage==='en')throw fieldError(t('角色名字不能为空。'),'odc_name');
+  throw fieldError('角色名字不能为空。','odc_name');
+ }
+ await roleWriteV027(currentCharacter.id,role=>{if(!role.od)return false;role.od.header=header;role.name=header.name.trim();role.displayName=role.name;role.cardV2=ODImport.toV2(role.od,role.tracker?.definition||null,role.cardV2);});await reloadCharacters();renderAll();showToast(t('角色头部字段已保存。'));
 }
 async function applyTrackerImport(){
  if(!idle()||!currentCharacter)return;
@@ -359,30 +373,30 @@ async function applyTrackerImport(){
   if(!previous&&!draft.edits.has('tracker.enabled')&&draft.base.tracker?.enabled===false)RoleDraftC6.set(draft,'tracker.enabled',true);
   RoleDraftC6.stage(draft,'tracker',changed||draft.busy?candidate:null);
   draft.trackerInput=text;draft.trackerMode=mode;draft.trackerInputAt=++draft.generation;renderODSettings();
-  const status=changed?'已暂存'+(mode==='append'?'追加':'替换'):'定义与底本一致';
-  $('trackerEditorStatus').textContent=[status+' · '+candidate.definition.fields.length+' 个字段',
-   candidate.skipped.length?'跳过重复 key：'+candidate.skipped.join('、'):'',...candidate.warnings].filter(Boolean).join(' · ');
+  const status=changed?mode==='append'?t('已暂存追加'):t('已暂存替换'):t('定义与底本一致');
+  $('trackerEditorStatus').textContent=[t('{status} · {n} 个字段',{status,n:candidate.definition.fields.length}),
+   candidate.skipped.length?t('跳过重复 key：{keys}',{keys:tList(candidate.skipped)}):'',...candidate.warnings].filter(Boolean).join(' · ');
   return;
  }
  if(RoleEditorsC6.active())return;
  const parsed=ODTracker.parse($('trackerEditor').value),mode=$('trackerImportMode').value,old=trackerDefinition();
  const merged=ODTracker.merge(old||{ourdreamTracker:1,fields:[],instructions:'',userEditable:false},parsed.definition,mode);
  await flushEdits();const data=await fullBackup();await db.setMeta('beforeTrackerDefinitionChange',{at:iso(),characterId:currentCharacter.id,backup:data});
- if(currentChat)await db.snapshotChat(currentChat,'修改追踪器定义前');
+ if(currentChat)await db.snapshotChat(currentChat,MizukiStore.trackerSnapshotReason);
  const next={...clone(currentCharacter),tracker:{definition:merged.definition,enabled:true,revision:uid()}};
  if(next.od)next.cardV2=ODImport.toV2(next.od,merged.definition,next.cardV2);
- await roleSave(currentCharacter,next,'追踪器修改');ensureTracker();
+ await roleSave(currentCharacter,next,RoleSource.tracker);ensureTracker();
  if(currentChat){snapshotTracker(currentChat,currentChat.messages.at(-1));await persistChat()}
  renderODSettings();renderTrackerHUD();
- const details=[parsed.ignoredText?'已忽略了 JSON 以外的文字。':'',merged.skipped?.length?'已跳过重复 key：'+merged.skipped.join('、'):'',...(parsed.warnings||[]),...(merged.warnings||[])].filter(Boolean).join('\n');
- $('trackerEditorStatus').textContent=`${mode==='append'?'追加':'替换'}完成 · ${merged.definition.fields.length} 个字段。`+(details?'\n'+details:'');showToast('状态追踪器已保存。'+(merged.skipped?.length?'跳过的 key 已列在编辑框下方。':''));
+ const details=[parsed.ignoredText?t('已忽略了 JSON 以外的文字。'):'',merged.skipped?.length?t('已跳过重复 key：{keys}',{keys:tList(merged.skipped)}):'',...(parsed.warnings||[]),...(merged.warnings||[])].filter(Boolean).join('\n');
+ $('trackerEditorStatus').textContent=t('{action}完成 · {n} 个字段。{details}',{action:mode==='append'?t('追加'):t('替换'),n:merged.definition.fields.length,details:details?'\n'+details:''});showToast(t('状态追踪器已保存。{note}',{note:merged.skipped?.length?t('跳过的 key 已列在编辑框下方。'):''}));
 }
 function exportTracker(){
- const def=trackerDefinition();if(!def)throw appError('当前角色还没有状态追踪器。');downloadBlob(new Blob([JSON.stringify(def,null,2)],{type:'text/plain;charset=utf-8'}),'07_State_Tracker.txt');showToast('已导出 07_State_Tracker.txt；在 OD 中复制内容到 Import Tracker。');
+ const def=trackerDefinition();if(!def)throw appError(t('当前角色还没有状态追踪器。'));downloadBlob(new Blob([JSON.stringify(def,null,2)],{type:'text/plain;charset=utf-8'}),'07_State_Tracker.txt');showToast(t('已导出 07_State_Tracker.txt；在 OD 中复制内容到 Import Tracker。'));
 }
 function exportOD(original=false){
- if(!currentCharacter?.od)throw appError('当前角色没有 OD 原始文件。');const data=original?ODImport.exportOriginal(currentCharacter.od):roleCurrentOD(currentCharacter);
- downloadBlob(new Blob([data],{type:'application/zip'}),cleanFilename(currentCharacter.name)+(original?'_OD_原始文件':'_OD_当前追踪器')+'_'+APP_VERSION+'.zip');
+ if(!currentCharacter?.od)throw appError(t('当前角色没有 OD 原始文件。'));const data=original?ODImport.exportOriginal(currentCharacter.od):roleCurrentOD(currentCharacter);
+ downloadBlob(new Blob([data],{type:'application/zip'}),cleanFilename(currentCharacter.name)+(original?t('_OD_原始文件'):t('_OD_当前追踪器'))+'_'+APP_VERSION+'.zip');
 }
 async function migrateV08(){
  if(await db.getMeta('migration:v0.8'))return;
@@ -391,7 +405,7 @@ async function migrateV08(){
   data.appVersion='v0.7-or-earlier';data.migrationTarget='v0.8';data.backupStatus=await db.getMeta('backupStatus')||null;data.appearance=appearance();
   // This internal durable backup must succeed BEFORE defaults or records are touched.
   await db.setMeta('migrationBackup:v0.8',data);lastBackupObject=data;
-  downloadJSON(data,`SlothTale_升级到_v0.8_前备份_${day()}_${Date.now()}.json`);
+  downloadJSON(data,`SlothTale_${t('升级到_v0.8_前备份@@文件名')}_${day()}_${Date.now()}.json`);
  }
  await db.setMeta('migration:v0.8',{status:'backup-complete',at:iso(),hadData:!!hasOld});
 }
@@ -412,8 +426,8 @@ async function downloadV08Migration(){
  const keys=await migrationBackupKeysV030();
  const key=keys.includes('migrationBackup:v0.8')?'migrationBackup:v0.8':keys[0];
  const data=key&&await db.getMeta(key);
- if(!data)throw appError('这个浏览器没有 v0.8 升级前的旧数据。');
- downloadJSON(data,`SlothTale_升级到_v0.8_前备份_${day()}.json`);
+ if(!data)throw appError(t('这个浏览器没有 v0.8 升级前的旧数据。'));
+ downloadJSON(data,`SlothTale_${t('升级到_v0.8_前备份@@文件名')}_${day()}.json`);
 }
 function bindV08(){
  $('homeODImport').onclick=openODImport;$('settingsODImport').onclick=openODImport;
@@ -429,18 +443,18 @@ function bindV08(){
   fileTarget={role:currentCharacter?.id,draft:RoleEditorsC6.active(editor),value:editor.value};
   $('trackerFile').click();
  };
- $('trackerFile').onchange=e=>{const file=e.target.files[0];e.target.value='';runUI(async()=>{if(!file)return;if(file.size>5*1024*1024)throw appError('追踪器文件超过 5 MB。');const control=$('trackerEditor'),target=fileTarget;fileTarget=null;
+ $('trackerFile').onchange=e=>{const file=e.target.files[0];e.target.value='';runUI(async()=>{if(!file)return;if(file.size>5*1024*1024)throw appError(t('追踪器文件超过 5 MB。'));const control=$('trackerEditor'),target=fileTarget;fileTarget=null;
   if(!target||target.role!==currentCharacter?.id||target.draft!==RoleEditorsC6.active(control)||target.value!==control.value)return;
   const draft=target.draft,id=target.role;
   if(draft){const old=control.value;let accepted=false;await RoleDraftC6.file(draft,'tracker:file',()=>file.text(),text=>{
    if(RoleEditorsC6.active(control)===draft&&control.value===old){draft.trackerInput=text;draft.trackerInputAt=++draft.generation;control.value=text;accepted=true;}
   });if(!accepted||RoleEditorsC6.active(control)!==draft)return;}else{const text=await file.text();if(currentCharacter?.id!==id||RoleEditorsC6.active()||control.value!==target.value)return;control.value=text;}
-  $('trackerEditorStatus').textContent='文件已放进编辑框；选择替换或追加后，点“保存追踪器”。'})};
+  $('trackerEditorStatus').textContent=t('文件已放进编辑框；选择替换或追加后，点“保存追踪器”。')})};
  $('trackerEditor').oninput=()=>{const s=RoleEditorsC6.active($('trackerEditor'));if(s){RoleDraftC6.cancelFile(s,'tracker:file');s.trackerInput=$('trackerEditor').value;s.trackerInputAt=++s.generation;s.inputEpoch++;}};
  $('trackerImportMode').onchange=()=>{const s=RoleEditorsC6.active($('trackerImportMode'));if(s){s.trackerMode=$('trackerImportMode').value;s.trackerInputAt=++s.generation;s.inputEpoch++;}};
  $('trackerEnabled').onchange=()=>runUI(async()=>{const control=$('trackerEnabled'),draft=RoleEditorsC6.active(control);
   if(draft){RoleDraftC6.set(draft,'tracker.enabled',control.checked&&draft.base.tracker?.enabled===undefined&&!draft.pending.has('tracker')?undefined:control.checked);return;}
-  if(RoleEditorsC6.active()||!trackerConfig())return;const enabled=$('trackerEnabled').checked;await roleWriteV027(currentCharacter.id,role=>{if(!role.tracker)return false;role.tracker.enabled=enabled;});renderTrackerHUD();showToast(currentCharacter.tracker.enabled?'追踪器已开启。':'追踪器已关闭。')});
+  if(RoleEditorsC6.active()||!trackerConfig())return;const enabled=$('trackerEnabled').checked;await roleWriteV027(currentCharacter.id,role=>{if(!role.tracker)return false;role.tracker.enabled=enabled;});renderTrackerHUD();showToast(currentCharacter.tracker.enabled?t('追踪器已开启。'):t('追踪器已关闭。'))});
  $('retryTracker').onclick=()=>runUI(retryTrackerState);bindPersonaEditors();
 $('downloadMigrationBackup').onclick=()=>runUI(downloadV08Migration);
 }

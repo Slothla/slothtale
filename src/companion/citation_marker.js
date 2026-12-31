@@ -11,7 +11,7 @@ function attachCompanionCitation(tools,message,chat){
  const row=document.createElement('div');
  row.className='companion-citation-actions';
  tools.replaceWith(row);
- const button=wsEl(row,'button','↗ 引用了 '+count+' 段对话','companion-citation');
+ const button=wsEl(row,'button',t("↗ 引用了 {count} 段对话",{count}),'companion-citation');
  button.type='button';
  button.onclick=()=>runUI(()=>renderRetrievedMemories(message.retrievedEntries||[],message.excerptSources,{crossChat:true}));
  row.append(tools);

@@ -31,24 +31,24 @@ function voiceEditor(host,title,samples,max=20,onEdit=null) {
  wsEl(section,'h3',title);
  const list=wsEl(section,'div',null,'companion-mode');
  const changed=()=>onEdit?.([...list.querySelectorAll('textarea')].map(a=>a.value));
- const add=wsButton(section,'添加语气样本',()=>{if(list.children.length<max){addRow('');changed();}});
+ const add=wsButton(section,t('添加语气样本'),()=>{if(list.children.length<max){addRow('');changed();}});
  const addRow=value=>{
   const row=wsEl(list,'div',null,'section'), area=wsEl(row,'textarea');
-  area.oninput=changed;area.value=value;area.maxLength=600;area.rows=3;area.setAttribute('aria-label','语气样本原文');
+  area.oninput=changed;area.value=value;area.maxLength=600;area.rows=3;area.setAttribute('aria-label',t('语气样本原文'));
   const buttons=wsEl(row,'div',null,'actions');
-  wsButton(buttons,'上移',()=>{if(row.previousElementSibling)list.insertBefore(row,row.previousElementSibling);changed();});
-  wsButton(buttons,'下移',()=>{if(row.nextElementSibling)list.insertBefore(row.nextElementSibling,row);changed();});
-  wsButton(buttons,'移除样本',()=>{row.remove();changed();});
+  wsButton(buttons,t('上移'),()=>{if(row.previousElementSibling)list.insertBefore(row,row.previousElementSibling);changed();});
+  wsButton(buttons,t('下移'),()=>{if(row.nextElementSibling)list.insertBefore(row.nextElementSibling,row);changed();});
+  wsButton(buttons,t('移除样本'),()=>{row.remove();changed();});
  };
  for(const sample of onEdit?(samples||[]):voiceList(samples))addRow(sample);
  return {section,values:()=>voiceList([...list.querySelectorAll('textarea')].map(a=>a.value))};
 }
 function renderRoleVoice(host,c,draft=null) {
  if(draft)c=RoleDraftC6.view(draft);
- const view=voiceEditor(host,'语气样本',c.voiceSamples,20,draft?v=>RoleEditorsC6.value(draft,'voiceSamples',v,[]):null);
- wsEl(view.section,'p','保存后从下一段新对话开始使用。每段最多 600 字。','help');
+ const view=voiceEditor(host,t('语气样本'),c.voiceSamples,20,draft?v=>RoleEditorsC6.value(draft,'voiceSamples',v,[]):null);
+ wsEl(view.section,'p',t('保存后从下一段新对话开始使用。每段最多 600 字。'),'help');
  if(draft)return;
- wsButton(view.section,'保存语气样本',async()=>{await saveRoleVoice(c.id,view.values());showToast('已保存语气样本。');},'primary');
+ wsButton(view.section,t('保存语气样本'),async()=>{await saveRoleVoice(c.id,view.values());showToast(t('已保存语气样本。'));},'primary');
 }
 async function saveRoleVoice(id,samples) {
  await roleWriteV027(id,role=>{role.voiceSamples=voiceList(samples);});
@@ -56,12 +56,15 @@ async function saveRoleVoice(id,samples) {
 }
 async function useMessageVoice(message) {
  const role=await db.getCharacter(currentCharacter.id), prior=voiceList(role.voiceSamples);
- if(prior.length>=20)throw appError('已保存 20 段。请先到角色卡移除一段。');
+ if(prior.length>=20)throw appError(t('已保存 20 段。请先到角色卡移除一段。'));
  const dialog=$('v016Details'),body=$('v016DetailsBody');body.replaceChildren();
- $('v016DetailsTitle').textContent='设为语气样本';
+ $('v016DetailsTitle').textContent=t('设为语气样本');
  const area=wsEl(body,'textarea');area.value=actionMessageBody(currentChat,message).slice(0,600);area.maxLength=600;area.rows=6;
- area.setAttribute('aria-label','语气样本原文');
- wsButton(body,'确认语气样本',async()=>{if(!area.value.trim())throw fieldError('请填写样本。',area);await saveRoleVoice(role.id,[...prior,area.value]);dialog.close();showToast('语气样本将在下一段新对话生效。');},'primary');
+ area.setAttribute('aria-label',t('语气样本原文'));
+ wsButton(body,t('确认语气样本'),async()=>{if(!area.value.trim()){
+  if(slothLanguage==='zh')throw fieldError('请填写样本。',area);
+  throw fieldError(t('请填写样本。'),area);
+ }await saveRoleVoice(role.id,[...prior,area.value]);dialog.close();showToast(t('语气样本将在下一段新对话生效。'));},'primary');
  dialog.showModal();
 }
 const WORLD_ENTRY_FIELDS=new Set(['id','uid','keys','key','content','name','comment','title','constant','enabled','disable','disabled','insertion_order','order','priority','position','extensions']);
@@ -73,7 +76,7 @@ function worldBookSource(card) {
 }
 function worldBookRows(book) {
  const source=TavernWorldbookV025.sourceBook(book).entries;
- if(!source||typeof source!=='object')throw appError('这个 JSON 缺少世界书的 entries。');
+ if(!source||typeof source!=='object')throw appError(t('这个 JSON 缺少世界书的 entries。'));
  return Array.isArray(source)?source.map((entry,i)=>[String(i),entry]):Object.entries(source);
 }
 function worldBookFields(entry,key){
@@ -170,7 +173,7 @@ function standaloneWorldBook(lore){
 }
 // The original binding in app/04000 is frozen. All card formats share this snapshot.
 async function exportCharacterCard(character){
- if(!character)throw appError('请先选择一个角色。');
+ if(!character)throw appError(t('请先选择一个角色。'));
  const card=ODImport.compactV2(character.od?ODImport.toV2(character.od,character.tracker?.definition||null,character.cardV2):character.cardV2);
  const data=card.data,ext=data.extensions??={},lore=clone(character.lore||[]);
  ext.mizuki_source_id=character.id;
@@ -195,15 +198,16 @@ async function exportCharacterCard(character){
 
 // ZIP32, method 0. Keep each file as a separate Blob part so we can drop its IDB buffer.
 function charxWriter(){
+ const cardNotice=typeof t==='function'?t:key=>key;
  const encoder=new TextEncoder(),paths=new Set(),parts=[],central=[];
  let offset=0,directorySize=0;
  function add(path,bytes,crc){
   Content.checkAssetPath(path);
-  if(paths.has(path))throw appError('CHARX 内有重复的文件路径。');
-  if(paths.size>=65535)throw appError('CHARX 最多可包含 65535 个文件。');
+  if(paths.has(path))throw appError(cardNotice('CHARX 内有重复的文件路径。'));
+  if(paths.size>=65535)throw appError(cardNotice('CHARX 最多可包含 65535 个文件。'));
   const name=encoder.encode(path),size=bytes.byteLength;
-  if(name.length>65535)throw appError('CHARX 内的文件路径过长。');
-  if(offset+directorySize+76+2*name.length+size+22>0xffffffff)throw appError('CHARX 超过 4 GB，无法导出。');
+  if(name.length>65535)throw appError(cardNotice('CHARX 内的文件路径过长。'));
+  if(offset+directorySize+76+2*name.length+size+22>0xffffffff)throw appError(cardNotice('CHARX 超过 4 GB，无法导出。'));
   paths.add(path);
   const local=new DataView(new ArrayBuffer(30)),entry=new DataView(new ArrayBuffer(46));
   local.setUint32(0,0x04034b50,true);
@@ -256,7 +260,7 @@ async function exportCharx(card,character,directory){
    const path=item.origin==='card'&&uri?.startsWith('embeded://')?uri.slice(10):
     newPath(type,ext,item.mime);
    const blob=await db.getAssetBlob(item.hash);
-   if(!blob)throw appError('本机缺少已登记的素材，无法完整导出。请用原卡更新导入。');
+   if(!blob)throw appError(t('本机缺少已登记的素材，无法完整导出。请用原卡更新导入。'));
    zip.add(path,blob.bytes,blob.crc32);
    uri='embeded://'+path;
   }
@@ -295,14 +299,14 @@ exportCharacter=async function(character=currentCharacter,format='json'){
  if(directory?.items.length){
   const counts={emotion:0,background:0,other:0};
   for(const item of directory.items)counts[Content.assetGroup(item.type)]++;
-  showToast('这张卡有素材 '+assetCountText(counts)+'。V2 格式带不了，要带素材请用「导出 CHARX」。');
+  showToast(t('这张卡有素材 {assets}。V2 格式带不了，要带素材请用「导出 CHARX」。',{assets:assetCountText(counts)}));
  }
 };
 function worldBookReport(data,role=null) {
- const body=$('v016DetailsBody');body.replaceChildren();$('v016DetailsTitle').textContent='世界书导入报告';
- wsEl(body,'p',data.name+' · '+data.total+' 条原始条目 · 新增 '+data.added+' 条');
+ const body=$('v016DetailsBody');body.replaceChildren();$('v016DetailsTitle').textContent=t('世界书导入报告');
+ wsEl(body,'p',t('{name} · {total} 条原始条目 · 新增 {added} 条',{name:data.name,total:companionDisplayCount(data.total),added:companionDisplayCount(data.added)}));
  if(role)renderWorldBudgetAdjustmentV030(body,importedWorldBudgetWarningV031(role),role);
- if(!data.report.length)wsEl(body,'p','条目字段均已对应。','help');
+ if(!data.report.length)wsEl(body,'p',t('条目字段均已对应。'),'help');
  for(const item of data.report) {
   const row=wsEl(body,'section',null,'section');wsEl(row,'h3',item.title);wsEl(row,'p',item.fields.join('、'));
  }
@@ -336,31 +340,31 @@ function renderWorldBookActions(parent,c) {
    if(!reports.some(row=>RoleFieldsC1.stable(row)===RoleFieldsC1.stable(report)))
     RoleDraftC6.stage(draft,'worldBookImports',[...reports.filter(row=>row.token!==report.token),report]);
    const list=parent.querySelector('[data-draft-lore]');if(list)RoleEditorsC6.paintLore(list,draft);
-   showToast('已暂存世界书 · '+added.length+' 条新增资料。');
+   showToast(t('已暂存世界书 · {n} 条新增资料。',{n:companionDisplayCount(added.length)}));
   }).catch(error=>{RoleDraftC6.cancelFile(draft,objectId);throw error;});
  }
- if(worldBookSource(c))wsButton(host,'转换卡里保存的世界书',async()=>{
+ if(worldBookSource(c))wsButton(host,t('转换卡里保存的世界书'),async()=>{
   if(draft)return stageBook(()=>worldBookSource(c),tavernWorldBookTitleV027(c),true);
   const latest=await db.getCharacter(c.id);
   const result=await addWorldBook(latest,worldBookSource(latest),tavernWorldBookTitleV027(latest),true);
   await roleWriteV027(c.id,role=>{const ids=new Set((role.lore||[]).map(row=>row.id));role.lore=[...(role.lore||[]),...result.entries.filter(row=>!ids.has(row.id))];const report=latest.worldBookImports.at(-1);role.worldBookImports=[...(role.worldBookImports||[]).filter(row=>row.token!==report.token),report];});await reloadCharacters();await wsRender();worldBookReport(result,latest);
  });
  const pick=wsEl(host,'input');pick.type='file';pick.accept='.json,application/json';pick.hidden=true;
- wsButton(host,'导入酒馆世界书 JSON',()=>pick.click());
- wsButton(host,'导出酒馆世界书 JSON',async()=>{
+ wsButton(host,t('导入酒馆世界书 JSON'),()=>pick.click());
+ wsButton(host,t('导出酒馆世界书 JSON'),async()=>{
   const lore=draft?RoleEditorsC6.loreRows(draft):(await db.getCharacter(c.id)).lore||[];
   downloadJSON(standaloneWorldBook(lore),cleanFilename(c.name)+'_worldbook.json');
  });
  pick.onchange=()=>runUI(async()=>{
   const file=pick.files[0];pick.value='';if(!file)return;
-  if(file.size>15*1024*1024)throw appError('世界书超过 15 MB，请拆成几份后导入。');
+  if(file.size>15*1024*1024)throw appError(t('世界书超过 15 MB，请拆成几份后导入。'));
   if(draft)return stageBook(async()=>pickExportJson(await file.text(),file.name),file.name,false);
   const raw=pickExportJson(await file.text(),file.name),latest=await db.getCharacter(c.id);
   const result=await addWorldBook(latest,raw,file.name);
   await roleWriteV027(c.id,role=>{const ids=new Set((role.lore||[]).map(row=>row.id));role.lore=[...(role.lore||[]),...result.entries.filter(row=>!ids.has(row.id))];const report=latest.worldBookImports.at(-1);role.worldBookImports=[...(role.worldBookImports||[]).filter(row=>row.token!==report.token),report];});await reloadCharacters();await wsRender();worldBookReport(result,latest);
  });
  for(const report of draft?.pending.get('worldBookImports')?.value||c.worldBookImports||[]) {
-  wsButton(host,'世界书报告 · '+report.name,()=>worldBookReport({...report,added:(draft?RoleEditorsC6.loreRows(draft):c.lore||[]).filter(e=>safe(e.id).startsWith('world:'+report.token+':')).length}));
+  wsButton(host,t('世界书报告 · {name}',{name:report.name}),()=>worldBookReport({...report,added:(draft?RoleEditorsC6.loreRows(draft):c.lore||[]).filter(e=>safe(e.id).startsWith('world:'+report.token+':')).length}));
  }
 }
 
@@ -368,13 +372,13 @@ function renderImportVoice(host,job) {
  const previous=host.querySelector('.import-voice-review');
  previous?.remove();
  if(!job.voice?.length)return;
- const review=voiceEditor(host,'确认语气样本',job.voice);
+ const review=voiceEditor(host,t('确认语气样本'),job.voice);
  review.section.classList.add('import-voice-review');
  for(const area of review.section.querySelectorAll('textarea'))area.dataset.originalVoice=job.voiceOrigins?.[area.value]||area.value;
- wsEl(review.section,'p','这些片段来自角色答复。逐条核对后，可移除或替换。','help');
+ wsEl(review.section,'p',t('这些片段来自角色答复。逐条核对后，可移除或替换。'),'help');
  const toggle=wsEl(review.section,'label',null,'check'),accept=wsEl(toggle,'input');
  accept.type='checkbox';accept.checked=job.voiceConfirmed===true;
- toggle.append(document.createTextNode(' 保存这些语气样本'));
+ toggle.append(document.createTextNode(t(' 保存这些语气样本')));
  review.section.confirmedVoice=()=>accept.checked?review.values():[];
 }
 function confirmedImportVoice(host) {
@@ -404,26 +408,26 @@ function collectRPImportExtras(job,response) {
 
 
 /* v0.16.3: auxiliary-model picker and drag-and-drop for chat imports */
-function auxChoices(){const p=auxProviderProfile();return (MODEL_PRESETS[p.id]||[]).map(m=>({id:m.id,label:m.label.replace('（默认）','')}))}
+function auxChoices(){const p=auxProviderProfile();return (MODEL_PRESETS[p.id]||[]).map(m=>({id:m.id,label:m.shortLabel||m.label}))}
 function auxSelectFill(sel){
  const p=auxProviderProfile(),cur=String(state.settings.auxModel||'').trim(),list=auxChoices();
  sel.replaceChildren();
- const auto=document.createElement('option');auto.value='';auto.textContent='自动：'+(state.settings.auxProvider?auxModelDefault(p):API.officialIds.includes(p.id)?autoAuxProfile(p).model:AUX_DEFAULT[p.id]?AUX_DEFAULT[p.id]+'（便宜）':'跟随聊天模型');sel.append(auto);
+ const auto=document.createElement('option');auto.value='';auto.textContent=t('自动：{choice}',{choice:state.settings.auxProvider?auxModelDefault(p):API.officialIds.includes(p.id)?autoAuxProfile(p).model:AUX_DEFAULT[p.id]?t('{model}（便宜）',{model:AUX_DEFAULT[p.id]}):t('跟随聊天模型')});sel.append(auto);
  for(const m of list){const o=document.createElement('option');o.value=m.id;o.textContent=m.label+' · '+m.id;sel.append(o)}
- const c=document.createElement('option');c.value='__custom';c.textContent='自定义模型 ID…';sel.append(c);
+ const c=document.createElement('option');c.value='__custom';c.textContent=t('自定义模型 ID…');sel.append(c);
  sel.value=!cur?'':list.some(m=>m.id===cur)?cur:'__custom';
  return sel.value;
 }
 async function auxApply(value){
- if(loading){showToast('正在生成或整理，稍后再改辅助模型。');return false}
+ if(loading){showToast(t('正在生成或整理，稍后再改辅助模型。'));return false}
  state.settings.auxModel=value;const el=$('auxModel');if(el)el.value=value;
  await persistSettings();checkModelRoutes();try{renderAuxModel();renderWorldModel()}catch{}
  return true;
 }
 function auxInlineSelect(host,onChange){
- const label=wsEl(host,'label',null,'field');wsEl(label,'span','辅助模型（整理用，和设置里的是同一个）');
- const sel=wsEl(label,'select');sel.setAttribute('aria-label','辅助模型');
- const custom=wsEl(label,'input');custom.placeholder='填完整模型 ID';custom.spellcheck=false;
+ const label=wsEl(host,'label',null,'field');wsEl(label,'span',t('辅助模型（整理用，和设置里的是同一个）'));
+ const sel=wsEl(label,'select');sel.setAttribute('aria-label',t('辅助模型'));
+ const custom=wsEl(label,'input');custom.placeholder=t('填完整模型 ID');custom.spellcheck=false;
  bindModelList(custom);
  const sync=()=>{const v=auxSelectFill(sel);custom.hidden=v!=='__custom';if(v==='__custom')custom.value=state.settings.auxModel||''};sync();
  sel.onchange=()=>runUI(async()=>{if(sel.value==='__custom'){custom.hidden=false;custom.focus();return}if(await auxApply(sel.value))onChange?.();sync()});
@@ -433,7 +437,7 @@ function auxInlineSelect(host,onChange){
 (()=>{if(typeof document==='undefined'||typeof window==='undefined'||!document.head?.append||!window.addEventListener)return;try{
  const input=$('auxModel');
  if(input&&!$('auxPreset')){
-  const sel=document.createElement('select');sel.id='auxPreset';sel.setAttribute('aria-label','辅助模型');
+  const sel=document.createElement('select');sel.id='auxPreset';sel.setAttribute('aria-label',t('辅助模型'));
   input.before(sel);
   const sync=()=>{const v=auxSelectFill(sel);input.hidden=v!=='__custom'};
   sel.onchange=()=>runUI(async()=>{if(sel.value==='__custom'){input.hidden=false;input.focus();return}await auxApply(sel.value);sync()});
@@ -443,27 +447,30 @@ function auxInlineSelect(host,onChange){
  const dialog=$('importChatDialog');
  if(dialog){
   const pick=$('icPick');
-  if(pick&&!pick.querySelector('.ic-drop-hint')){const h=document.createElement('p');h.className='help ic-drop-hint';h.textContent='电脑上也可以直接把文件拖进这个窗口。';pick.append(h)}
+  if(pick&&!pick.querySelector('.ic-drop-hint')){const h=document.createElement('p');h.className='help ic-drop-hint';h.textContent=t('电脑上也可以直接把文件拖进这个窗口。');pick.append(h)}
   const accepting=()=>dialog.open&&!loading&&!operationBusy;
   dialog.addEventListener('dragover',e=>{if(!e.dataTransfer?.types?.includes('Files'))return;e.preventDefault();e.dataTransfer.dropEffect=accepting()?'copy':'none';dialog.classList.toggle('ic-dragging',accepting())});
   dialog.addEventListener('dragleave',e=>{if(e.target===dialog)dialog.classList.remove('ic-dragging')});
   dialog.addEventListener('drop',e=>{if(!e.dataTransfer?.files?.length)return;e.preventDefault();e.stopPropagation();dialog.classList.remove('ic-dragging');
-   if(!accepting()){showToast('正在整理，请先等它完成或点“停止”。');return}
+   if(!accepting()){showToast(t('正在整理，请先等它完成或点“停止”。'));return}
    const files=[...e.dataTransfer.files];$('icRun')&&($('icRun').dataset.resume='');runUI(()=>loadExportSelection(files)).catch(()=>{})});
   const style=document.createElement('style');style.textContent='#importChatDialog.ic-dragging{outline:3px dashed var(--accent,#3b6596);outline-offset:-10px}';document.head.append(style);
  }
  window.addEventListener('dragover',e=>{if(e.dataTransfer?.types?.includes('Files')&&!e.defaultPrevented)e.preventDefault()});
  window.addEventListener('drop',e=>{if(!e.dataTransfer?.files?.length||e.defaultPrevented)return;e.preventDefault();
-  showToast('要导入聊天记录，请先点“导入以前的聊天”，再把文件拖进打开的窗口。')});
+  showToast(t('要导入聊天记录，请先点“导入以前的聊天”，再把文件拖进打开的窗口。'))});
 }catch(e){console.warn('v0.16.3 ui',e)}})();
 
 /* Per-role retrieval preferences and locally bounded, source-linked excerpts. */
-const memoryModes = {
- keyword:['省钱','按关键词查找资料库、章节和时间档案，不增加模型请求。'],
- standard:['标准','目录放不下时，多发一个很小的辅助模型请求，挑选摘要和关键原话。'],
- detailed:['详细','用辅助模型挑选记忆，给近期或重要的记忆附原文，久远的普通记忆只带摘要。'],
- exhaustive:['事无巨细','费用最高。用辅助模型挑选记忆，各时期的相关记忆都可附原文，默认最多 2000 字，可在「原文摘录上限」调整（最多 16000 字）。']
-};
+const memoryModes = (()=>{
+ const cardNotice=typeof t==='function'?t:key=>key;
+ return {
+ keyword:[cardNotice('省钱'),cardNotice('按关键词查找资料库、章节和时间档案，不增加模型请求。')],
+ standard:[cardNotice('标准'),cardNotice('目录放不下时，多发一个很小的辅助模型请求，挑选摘要和关键原话。')],
+ detailed:[cardNotice('详细'),cardNotice('用辅助模型挑选记忆，给近期或重要的记忆附原文，久远的普通记忆只带摘要。')],
+ exhaustive:[cardNotice('事无巨细'),cardNotice('费用最高。用辅助模型挑选记忆，各时期的相关记忆都可附原文，默认最多 2000 字，可在「原文摘录上限」调整（最多 16000 字）。')]
+ };
+})();
 const memoryModeFields={companion:'companionMode',work:'workMode',mixed:'mixedMode'};
 const newCompanionMemoryModes={companionMode:'detailed',workMode:'exhaustive',mixedMode:'follow'};
 const validMemoryMode=value=>typeof value==='string'&&Object.hasOwn(memoryModes,value);
@@ -522,6 +529,7 @@ function referenceSettings(character,chat) {
  };
 }
 function validateRoleReference(key,raw,role){
+ const cardNotice=typeof t==='function'?t:(key,vars)=>key.replace(/\{(\w+)\}/g,(_,name)=>vars[name]);
  const limits={budget:[500,16000],excerptBudget:[1,16000],timeout:[1,30],chapterEvery:[5,200]};
  if((key==='mode'||Object.values(memoryModeFields).includes(key))&&validMemoryMode(raw))return raw;
  if(key==='mixedMode'&&raw==='follow')return raw;
@@ -533,46 +541,51 @@ function validateRoleReference(key,raw,role){
   if(Object.entries(raw).every(([name,v])=>Object.hasOwn(ranges,name)&&Number.isInteger(v)&&v>=ranges[name][0]&&v<=ranges[name][1]))return raw;
  }
  const range=limits[key],value=typeof raw==='number'?raw:typeof raw==='string'&&raw.trim()?Number(raw):NaN;
- if(!range||!Number.isInteger(value)||value<range[0]||value>range[1])throw fieldError('请核对检索设置范围：'+key);
- if(key==='chapterEvery'&&role.mode==='companion')throw appError('每章轮数仅用于 RP 角色');
+ if(!range||!Number.isInteger(value)||value<range[0]||value>range[1]){
+  if(typeof slothLanguage==='string'){
+   if(slothLanguage==='zh')throw fieldError('请核对检索设置范围：'+key);
+  }
+  throw fieldError(cardNotice('请核对检索设置范围：{key}',{key}));
+ }
+ if(key==='chapterEvery'&&role.mode==='companion')throw appError(cardNotice('每章轮数仅用于 RP 角色'));
  return value;
 }
 function renderReferenceSettings(body,c,draft=null) {
  if(draft)c=RoleDraftC6.view(draft);
  const values=referenceSettings(c),panel=wsEl(body,'section',null,'section companion-mode');
- wsEl(panel,'h3','记忆调取');
+ wsEl(panel,'h3',t('记忆调取'));
  if(c.mode==='companion')panel.oninput=()=>{panel.dataset.referenceEdited='true';};
  const modeFields={};
  const selectMode=(key,label)=>{
   const mode=wsEl(wsEl(panel,'label',label,'field'),'select');
   mode.setAttribute('aria-label',label);
   mode.setAttribute('aria-describedby','memoryModeHelp');
-  if(key==='mixedMode')wsEl(mode,'option','跟随陪伴').value='follow';
+  if(key==='mixedMode')wsEl(mode,'option',t('跟随陪伴')).value='follow';
   for(const [name,[caption]] of Object.entries(memoryModes))if(c.mode==='companion'||name!=='exhaustive')wsEl(mode,'option',caption).value=name;
   mode.value=values[key];modeFields[key]=mode;
  };
  if(c.mode==='companion'){
   for(const [kind,key] of Object.entries(memoryModeFields))selectMode(key,companionKinds[kind]);
-  wsEl(panel,'p','新建角色的工作对话默认带的原文最多，费用也最高。','help');
- }else selectMode('mode','记忆调取');
+  wsEl(panel,'p',t('新建角色的工作对话默认带的原文最多，费用也最高。'),'help');
+ }else selectMode('mode',t('记忆调取'));
  const help=wsEl(panel,'ul',null,'help');help.id='memoryModeHelp';
  for(const [name,[label,cost]] of Object.entries(memoryModes))if(c.mode==='companion'||name!=='exhaustive')
-  wsEl(help,'li',label+' · '+(c.mode!=='companion'&&name==='detailed'?'用辅助模型挑选资料与章节，附带相关原文。默认最多 2000 字，可在下方「原文摘录上限」里调高（最多 16000 字）。':cost));
- wsEl(panel,'p','图书管理员只返回编号和几个词，输出 token 很少。摘录由本机查找，无需再等一次模型请求。原文随每轮聊天发送，按聊天模型的未缓存输入价格计费。','help');
+  wsEl(help,'li',label+' · '+(c.mode!=='companion'&&name==='detailed'?t('用辅助模型挑选资料与章节，附带相关原文。默认最多 2000 字，可在下方「原文摘录上限」里调高（最多 16000 字）。'):cost));
+ wsEl(panel,'p',t('图书管理员只返回编号和几个词，输出 token 很少。摘录由本机查找，无需再等一次模型请求。原文随每轮聊天发送，按聊天模型的未缓存输入价格计费。'),'help');
  const advanced=wsEl(panel,'details',null,'advanced');
- wsEl(advanced,'summary','高级');
+ wsEl(advanced,'summary',t('高级'));
  const fields=wsEl(advanced,'div',null,'advanced-body');
  const number=(label,key,min,max)=>{
   const input=wsEl(wsEl(fields,'label',label,'field'),'input');
   input.type='number';input.min=min;input.max=max;input.value=values[key];return input;
  };
- const budget=number('摘要引用上限（字）','budget',500,16000);
- const excerptBudget=number('原文摘录上限（字）','excerptBudget',1,16000);
- const timeout=number('超时（秒）','timeout',1,30);
- const chapterEvery=number('RP 每章轮数','chapterEvery',5,200);
+ const budget=number(t('摘要引用上限（字）'),'budget',500,16000);
+ const excerptBudget=number(t('原文摘录上限（字）'),'excerptBudget',1,16000);
+ const timeout=number(t('超时（秒）'),'timeout',1,30);
+ const chapterEvery=number(t('RP 每章轮数'),'chapterEvery',5,200);
  if(c.mode==='companion')chapterEvery.closest('label').hidden=true;
  const options=wsEl(panel,'div');
- wsEl(options,'h4','记忆与质感 · 会多发请求，默认关闭');
+ wsEl(options,'h4',t('记忆与质感 · 会多发请求，默认关闭'));
  const checkbox=(parent,key,label,help)=>{
   const field=wsEl(parent,'label',label,'field'),input=wsEl(field,'input');
   input.type='checkbox';input.checked=values[key];field.prepend(input);
@@ -581,24 +594,24 @@ function renderReferenceSettings(body,c,draft=null) {
  };
  const extra=new Map();
  if(c.mode==='companion'){
-  const windowSelect=wsEl(wsEl(panel,'label','陪伴原文窗口','field'),'select');
-  windowSelect.setAttribute('aria-label','陪伴原文窗口');
-  for(const [key,label] of [['bounded','按原文窗口设置'],['unlimited','不限'],['off','关']])wsEl(windowSelect,'option',label).value=key;
+  const windowSelect=wsEl(wsEl(panel,'label',t('陪伴原文窗口'),'field'),'select');
+  windowSelect.setAttribute('aria-label',t('陪伴原文窗口'));
+  for(const [key,label] of [['bounded',t('按原文窗口设置')],['unlimited',t('不限')],['off',t('关')]])wsEl(windowSelect,'option',label).value=key;
   values.companionWindow=companionWindowMode(c);
   windowSelect.value=values.companionWindow;
   extra.set('companionWindow',windowSelect);
   const {idleMinutes,minNewMessages,minGapMinutes,maxPerDay}=values.dayDraftTuning;
-  extra.set('dayDraft',checkbox(options,'dayDraft','当天暂记',
-   `每次触发多 1 次后台辅助请求。空闲 ${idleMinutes} 分钟后检查，至少 ${minNewMessages} 条新消息，两次至少间隔 ${minGapMinutes} 分钟，每天最多 ${maxPerDay} 次。`));
-  extra.set('crossChat',checkbox(options,'crossChat','跨对话检索','标准档优先在本机匹配，详细和事无巨细档也能用辅助模型按意思挑选。每轮最多 1 次图书管理员请求。'));
-  extra.set('showCompanionCitations',checkbox(panel,'showCompanionCitations','陪伴对话也显示引用标记'));
+  extra.set('dayDraft',checkbox(options,'dayDraft',t('当天暂记'),
+   t('每次触发多 1 次后台辅助请求。空闲 {idleMinutes} 分钟后检查，至少 {minNewMessages} 条新消息，两次至少间隔 {minGapMinutes} 分钟，每天最多 {maxPerDay} 次。',{idleMinutes:companionDisplayCount(idleMinutes),minNewMessages:companionDisplayCount(minNewMessages),minGapMinutes:companionDisplayCount(minGapMinutes),maxPerDay:companionDisplayCount(maxPerDay)})));
+  extra.set('crossChat',checkbox(options,'crossChat',t('跨对话检索'),t('标准档优先在本机匹配，详细和事无巨细档也能用辅助模型按意思挑选。每轮最多 1 次图书管理员请求。')));
+  extra.set('showCompanionCitations',checkbox(panel,'showCompanionCitations',t('陪伴对话也显示引用标记')));
  }
- const review=checkbox(options,'review','回复复核','每轮多 1 次辅助请求，发现问题时再多 1 次改写和 1 次复查。回复会等复核结束后整段显示。');
+ const review=checkbox(options,'review',t('回复复核'),t('每轮多 1 次辅助请求，发现问题时再多 1 次改写和 1 次复查。回复会等复核结束后整段显示。'));
  extra.set('review',review);
  const reviewOptions=wsEl(options,'div');
- extra.set('reviewPrefilter',checkbox(reviewOptions,'reviewPrefilter','先本机粗筛','只在本机检测到可疑情况时发复核请求。'));
- const reviewFix=wsEl(wsEl(reviewOptions,'label','复核后的纠正方式','field'),'select');
- for(const [key,label] of [['patch','局部改写'],['truncate','截断续写']])wsEl(reviewFix,'option',label).value=key;
+ extra.set('reviewPrefilter',checkbox(reviewOptions,'reviewPrefilter',t('先本机粗筛'),t('只在本机检测到可疑情况时发复核请求。')));
+ const reviewFix=wsEl(wsEl(reviewOptions,'label',t('复核后的纠正方式'),'field'),'select');
+ for(const [key,label] of [['patch',t('局部改写')],['truncate',t('截断续写')]])wsEl(reviewFix,'option',label).value=key;
  reviewFix.value=values.reviewFix;
  extra.set('reviewFix',reviewFix);
  const readExtra=(key,node)=>['companionWindow','reviewFix'].includes(key)?node.value:node.checked;
@@ -621,7 +634,7 @@ function renderReferenceSettings(body,c,draft=null) {
   });
   return;
  }
- wsButton(panel,'保存记忆检索设置',async()=>{
+ wsButton(panel,t('保存记忆检索设置'),async()=>{
   const patch={};
   for(const [key,node] of Object.entries({...modeFields,budget,excerptBudget,timeout,chapterEvery})){
    if(key==='chapterEvery'&&c.mode==='companion')continue;
@@ -632,11 +645,11 @@ function renderReferenceSettings(body,c,draft=null) {
    if(value!==values[key])patch[key]=validateRoleReference(key,value,c);
   }
   await roleWriteV027(c.id,role=>{
-   if(role.mode!==c.mode)throw appError('角色模式已改变，请重新打开检索设置');
+   if(role.mode!==c.mode)throw appError(t('角色模式已改变，请重新打开检索设置'));
    role.referenceSettings={...role.referenceSettings,...patch};
   });
   if(currentChat?.characterId===c.id)librarianResults.delete(currentChat);
-  await reloadCharacters();await wsRender();showToast('已保存设置。');
+  await reloadCharacters();await wsRender();showToast(t('已保存设置。'));
  });
 }
 function retrievalKeywords(raw,...messages) {
@@ -907,7 +920,7 @@ async function requestLibrarian(chat,parent,beginUsage,options={}) {
  }
  if(direct&&!recallTurn&&!foreign.length)return finish(full,[],[]);
  const scan=recent.slice(-Math.max(1,Number(state.settings.loreScanMessages)||4)).map(m=>attachmentEvidence(m).toLowerCase());
- const keyword=items.filter(item=>(prefs.mode!=='keyword'||item.kind!=='专题')&&(item.constant||item.keys.some(key=>key?.trim()&&scan.some(line=>line.includes(key.toLowerCase())))))
+ const keyword=items.filter(item=>(prefs.mode!=='keyword'||item.kind!==catalogKind.topic)&&(item.constant||item.keys.some(key=>key?.trim()&&scan.some(line=>line.includes(key.toLowerCase())))))
   .sort((a,b)=>(b.priority||0)-(a.priority||0));
  const ranked=foreignRank(foreign,latest,scheduleSearch,chat).map(item=>{
   if(!companionSummaryOnly(item,archive,prefs.mode,today))return item;
@@ -953,7 +966,7 @@ async function requestLibrarian(chat,parent,beginUsage,options={}) {
  const space=snapshot?Math.min(prefs.budget,Math.max(800,prefs.budget-companionDirectorySize(snapshot.rows))):prefs.budget;
  const catalog=(budget,opts)=>foreign.length?foreignDirectory(ordinary,ranked,budget,opts):
   chat.companion?companionCatalogDirectory(ordinary,budget,[],opts):
-  items.map(({id,title,keys,kind,preview})=>({id,title,kind,...(preview?{preview}:kind==='章节'?{keys}:{} )}));
+  items.map(({id,title,keys,kind,preview})=>({id,title,kind,...(preview?{preview}:kind===catalogKind.chapter?{keys}:{} )}));
  let directory=catalog(space,directoryOptions),otherDays=[];
  if(other.length){
   const days=ordinary.filter(item=>prior.has(item.id)||companionWindowDiary(item,today));
@@ -1363,15 +1376,15 @@ function renderRetrievedMemories(items,sources=[],{crossChat=false}={}) {
  const chat=currentChat,ordinary=sources.filter(source=>!source.chatId||!source.id);
  const foreign=sources.filter(source=>source.chatId&&source.id);
  if(ordinary.length){
-  wsEl(body,'h3','原文摘录');
-  for(const source of ordinary)wsEl(body,'p',source.title+' · '+source.count+' 条');
+  wsEl(body,'h3',t('原文摘录'));
+  for(const source of ordinary)wsEl(body,'p',t('{title} · {n} 条',{title:source.title,n:companionDisplayCount(source.count)}));
  }
  let heading;
  if(foreign.length){
   const section=wsEl(body,'section');
-  heading=wsEl(section,'h3','跨对话原话');heading.tabIndex=-1;
+  heading=wsEl(section,'h3',t('跨对话原话'));heading.tabIndex=-1;
   for(const source of foreign){
-   const line=wsEl(section,'p',absoluteForeignTitle(source.title)+' · '+source.count+' 条');
+   const line=wsEl(section,'p',t('{title} · {n} 条',{title:absoluteForeignTitle(source.title),n:companionDisplayCount(source.count)}));
    if(!chat?.companion)continue;
    const valid=async()=>{
     const prior=await db.getChat(source.chatId);
@@ -1379,14 +1392,14 @@ function renderRetrievedMemories(items,sources=[],{crossChat=false}={}) {
    };
    valid().then(ok=>{
     if(!ok)return;
-    const button=wsButton(line,chat.companion.language==='en'?'Open source':'打开来源',async()=>{
+    const button=wsButton(line,chat.companion.language==='en'?'Open source':t('打开来源'),async()=>{
      try{if(await valid()){await openCompanionSource(source);$('v016Details').close();return;}}catch{}
      button.remove();
     });
    }).catch(()=>{});
   }
  }
- $('v016DetailsTitle').textContent='本轮调出的条目';
+ $('v016DetailsTitle').textContent=t('本轮调出的条目');
  $('v016Details').showModal();
  if(crossChat&&heading){heading.focus({preventScroll:true});heading.scrollIntoView({block:'start'});}
 }
@@ -1417,32 +1430,32 @@ async function requestPersonaDraft(archive,voice,signal,current='') {
 }
 function renderImportPersona(panel,job) {
  const section=wsEl(panel,'section',null,'section companion-mode');
- wsEl(section,'h3','基础人设草稿');
- wsEl(section,'p','保存前可以修改或清空草稿。角色名字留空时，优先使用建议名字。','help');
- const name=wsEl(wsEl(section,'label','角色名字','field'),'input');
+ wsEl(section,'h3',t('基础人设草稿'));
+ wsEl(section,'p',t('保存前可以修改或清空草稿。角色名字留空时，优先使用建议名字。'),'help');
+ const name=wsEl(wsEl(section,'label',t('角色名字'),'field'),'input');
  name.value=job.title;name.maxLength=120;name.id='importPersonaName';name.placeholder=job.personaDraft?.name||job.title;
- if(job.personaDraft?.name)wsEl(section,'p','建议名字：'+job.personaDraft.name,'help');
- const area=wsEl(wsEl(section,'label','基础人设草稿','field'),'textarea');
+ if(job.personaDraft?.name)wsEl(section,'p',t('建议名字：{name}',{name:job.personaDraft.name}),'help');
+ const area=wsEl(wsEl(section,'label',t('基础人设草稿'),'field'),'textarea');
  area.id='importPersonaDescription';area.rows=6;area.maxLength=12000;area.value=job.personaDraft?.description||'';
  reviewAbsoluteWording(section,area);
  area.resolveObservation=renderObservationConflicts(section,job.personaDraft?.conflicts,()=>area.value);
  if(job.personaDraftFailed){
-  const help=wsEl(section,'p','辅助模型暂未生成草稿。你可以手动填写或直接保存。','help');
-  const retry=wsButton(section,'重试生成人设草稿',async()=>{
+  const help=wsEl(section,'p',t('辅助模型暂未生成草稿。你可以手动填写或直接保存。'),'help');
+  const retry=wsButton(section,t('重试生成人设草稿'),async()=>{
    const result=await requestPersonaDraft(job.archive,job.voice);
    job.personaDraft=result;job.personaDraftFailed=false;await db.setMeta('importJob',job);
    name.placeholder=result.name||job.title;
    if(!area.value.trim())area.value=result.description;
-   help.textContent=result.name?'建议名字：'+result.name:'已生成草稿，可以继续编辑。';
+   help.textContent=result.name?t('建议名字：{name}',{name:result.name}):t('已生成草稿，可以继续编辑。');
    retry.remove();
   });
  }
 }
 async function renderRolePersonaDraft(host,c) {
  const panel=wsEl(host,'section',null,'section companion-mode');
- wsEl(panel,'h3','基础人设草稿');
+ wsEl(panel,'h3',t('基础人设草稿'));
  const archive=await getCompanionArchive(c.id);
- const button=wsButton(panel,'从记忆档案生成草稿',async()=>{
+ const button=wsButton(panel,t('从记忆档案生成草稿'),async()=>{
   if(!idle())return;
   const latest=await db.getCharacter(c.id),fresh=await getCompanionArchive(c.id);
   if(!hasPersonaArchive(fresh))return;
@@ -1450,17 +1463,18 @@ async function renderRolePersonaDraft(host,c) {
   const old=host.closest('.ws-role-body').querySelector('[data-persona-description]');
   showPersonaComparison(latest,draft,old);
  });
+ button.dataset.personaDraft='';
  if(!hasPersonaArchive(archive)){
   button.disabled=true;
-  const reason=wsEl(panel,'p','记忆档案还是空的。整理聊天记录后就可以生成草稿。','help');
-  reason.id='personaDraftUnavailable';button.setAttribute('aria-describedby',reason.id);
+  const hint=wsEl(panel,'p',t('记忆档案还是空的。整理聊天记录后就可以生成草稿。'),'help');
+  hint.id='personaDraftUnavailable';button.setAttribute('aria-describedby',hint.id);
  }
 }
 function showPersonaComparison(c,draft,field) {
  const dialog=$('personaCompare'),body=$('personaCompareBody');body.replaceChildren();
  const grid=wsEl(body,'div',null,'persona-compare-grid');
- for(const [label,text] of [['现在的内容',field?.value??safe(c.cardV2.data.description)],['生成的草稿',draft.description]]) {
-  const box=wsEl(grid,'section');wsEl(box,'h3',label);wsEl(box,'pre',text||'（空）');
+ for(const [label,text] of [[t('现在的内容'),field?.value??safe(c.cardV2.data.description)],[t('生成的草稿'),draft.description]]) {
+  const box=wsEl(grid,'section');wsEl(box,'h3',label);wsEl(box,'pre',text||t('（空）'));
  }
  reviewAbsoluteWording(body,draft.description);
  const resolve=renderObservationConflicts(body,draft.conflicts,()=>draft.description,companionLanguage(c));
@@ -1469,16 +1483,16 @@ function showPersonaComparison(c,draft,field) {
   const latest=await db.getCharacter(c.id),before=field?.value??safe(latest.cardV2.data.description),next=clone(latest);
   next.cardV2.data.description=resolve(append?[before.trimEnd(),draft.description].filter(Boolean).join('\n\n'):draft.description);
   if(next.cardV2.data.description!==latest.cardV2.data.description){
-   next.cardEdited=true;await roleSave(latest,next,append?'追加基础人设草稿':'替换基础人设草稿');
+   next.cardEdited=true;await roleSave(latest,next,append?RoleSource.appendPersona:RoleSource.replacePersona);
   }
   dialog.close();
   if(!wsDirty)await wsRender();
   else if(field){field.value=next.cardV2.data.description;field.dispatchEvent(new Event('input'));}
-  showToast('基础人设已保存。');
+  showToast(t('基础人设已保存。'));
  };
- wsButton(actions,'替换',()=>apply(false),'primary').disabled=!draft.description;
- wsButton(actions,'追加到末尾',()=>apply(true)).disabled=!draft.description;
- wsButton(actions,'放弃',()=>dialog.close());
+ wsButton(actions,t('替换'),()=>apply(false),'primary').disabled=!draft.description;
+ wsButton(actions,t('追加到末尾'),()=>apply(true)).disabled=!draft.description;
+ wsButton(actions,t('放弃'),()=>dialog.close());
  dialog.showModal();
 }
 
@@ -1559,10 +1573,10 @@ async function continueCompanionFrom(messageId) {
  // initializeCompanionChat routine used by v0.17.1 explicit continuation.
  await createChat({previous,companionContinuation:true});
  const next=currentChat;if(!next||next===source)return;
- next.title='从〈'+(source.title||'未命名对话')+'〉接着聊';next.titleSet=true;
+ next.title='从〈'+(source.title||MizukiStore.untitledChat)+'〉接着聊';next.titleSet=true;
  next.companion.kind=companionChatKind(source);
  await persistChat(next);renderAll();wsChatTitle();
- showToast('已从这条消息接着聊，记忆档案共用，原对话保留。');
+ showToast(t('已从这条消息接着聊，记忆档案共用，原对话保留。'));
  return next;
 }
 
@@ -1579,12 +1593,12 @@ function renderTranscriptBanner(home) {
  const companion=!!currentChat.companion;
  $('sourceTranscriptActions').hidden=!companion;
  $('sourceTranscriptNotice').textContent=companion?
-  '这是导入的原文存档，只能查看，不能在这里继续发消息。':
-  '这是导入的原文存档，只能查看，作为章节资料使用。';
+  t('这是导入的原文存档，只能查看，不能在这里继续发消息。'):
+  t('这是导入的原文存档，只能查看，作为章节资料使用。');
 }
 
 /* The message flag and the daily archive change are committed together. */
-const importantBeforeArchive='整理这天的记忆时，会把这句原话完整保存。';
+const importantBeforeArchive=t('整理这天的记忆时，会把这句原话完整保存。');
 function companionQuoteDate(archive,message,ref) {
  const days=Object.values(archive.days||{});
  const hasRef=entry=>entry.id===ref.id&&entry.chatId===ref.chatId;
@@ -1620,14 +1634,14 @@ function removeCompanionDayQuote(characterId,date,ref,chat) {
 function refreshImportantHelp(chat,message,help) {
  getCompanionArchive(chat.characterId).then(archive=>{
   const date=companionQuoteDate(archive,message,{chatId:chat.id,id:message.id});
-  if(archive.days[date])help.textContent='这天已经整理过，会把这句原话追加进当天的关键原话。';
+  if(archive.days[date])help.textContent=t('这天已经整理过，会把这句原话追加进当天的关键原话。');
  }).catch(()=>{});
 }
 async function markImportant(id) {
  const chat=currentChat,message=chat?.messages.find(m=>m.id===id);
  if(!chat?.companion||!message||message.kind==='greeting'||isDraft(chat))return;
  const text=attachmentEvidence(message,Content.stripHidden(safe(message.content)).trim()),next=!message.important;
- if(next&&!text)throw appError('这条消息没有可保存的原话。');
+ if(next&&!text)throw appError(t('这条消息没有可保存的原话。'));
  const ref={chatId:chat.id,id};
  const result=await queueWrite(async()=>{
   const edited=clone(chat),target=edited.messages.find(m=>m.id===id);
@@ -1645,9 +1659,9 @@ async function markImportant(id) {
   try{renderAll();}finally{holdScroll=preserve;}
  }
  const [,month,day]=result.date.split('-');
- const label=Number(month)+' 月 '+Number(day)+' 日';
- const messageText={added:'已标记为重要原话，已追加进 '+label+'的记忆。',exists:'已标记为重要原话，'+label+'的记忆已有这句原话。',pending:'已标记为重要原话，整理这天时会保存。'};
- showToast(next?messageText[result.status]:'已取消重要标记。');
+ const label=slothLanguage==='en'?companionDisplayDate(result.date):Number(month)+' 月 '+Number(day)+' 日';
+ const messageText={added:t('已标记为重要原话，已追加进 {date}的记忆。',{date:label}),exists:t('已标记为重要原话，{date}的记忆已有这句原话。',{date:label}),pending:t('已标记为重要原话，整理这天时会保存。')};
+ showToast(next?messageText[result.status]:t('已取消重要标记。'));
 }
 function companionImportSources(job) {
  return job.sources??[job.source].filter(Boolean);
@@ -1680,7 +1694,7 @@ function attachmentFileName(file,extension) {
  return takeAttachmentChars(name||('附件.'+extension),180).text;
 }
 async function readAttachmentImage(file,extension,maxSide=1568) {
- if(file.size>35*1024*1024)throw appError('图片超过 35 MB，缩小图片后再试。');
+ if(file.size>35*1024*1024)throw appError(t('图片超过 35 MB，缩小图片后再试。'));
  const mime='image/'+(extension==='jpg'?'jpeg':extension);
  const image=await createImageBitmap(new Blob([file],{type:mime}),{imageOrientation:'from-image'});
  try {
@@ -1695,7 +1709,7 @@ async function readAttachmentImage(file,extension,maxSide=1568) {
    const bytes=Math.floor(payload.length*3/4)-(payload.endsWith('==')?2:payload.endsWith('=')?1:0);
    if(bytes<=attachmentImageBytes&&safeAttachmentData(data))return {data,mime:'image/jpeg',width:canvas.width,height:canvas.height};
   }
-  throw appError('图片压缩后仍超过 1.5 MB，试着先缩小图片。');
+  throw appError(t('图片压缩后仍超过 1.5 MB，试着先缩小图片。'));
  } finally {image.close();}
 }
 async function readAttachmentText(file,limit) {
@@ -1712,13 +1726,13 @@ async function readAttachmentText(file,limit) {
 }
 async function readAttachmentWord(file) {
  const zip=await Zip.open(file),xml=await zip.text('word/document.xml',24*1024*1024);
- if(!xml||/<!DOCTYPE/i.test(xml))throw appError('无法读取这个 DOCX 的正文。');
+ if(!xml||/<!DOCTYPE/i.test(xml))throw appError(t('无法读取这个 DOCX 的正文。'));
  const document=new DOMParser().parseFromString(xml,'application/xml');
- if(document.querySelector('parsererror'))throw appError('DOCX 正文格式不完整。');
+ if(document.querySelector('parsererror'))throw appError(t('DOCX 正文格式不完整。'));
  const ns='http://schemas.openxmlformats.org/wordprocessingml/2006/main';
  const strict='http://purl.oclc.org/ooxml/wordprocessingml/main';
  const paragraphs=document.getElementsByTagNameNS(document.documentElement.namespaceURI,'p');
- if(![ns,strict].includes(document.documentElement.namespaceURI))throw appError('无法读取这个 DOCX 的正文。');
+ if(![ns,strict].includes(document.documentElement.namespaceURI))throw appError(t('无法读取这个 DOCX 的正文。'));
  return Array.from(paragraphs,p=>Array.from(p.getElementsByTagNameNS(p.namespaceURI,'t'),node=>node.textContent).join('')).join('\n');
 }
 let attachmentPdfEngine;
@@ -1729,10 +1743,10 @@ async function downloadAttachmentPdfEngine() {
   const response=await fetch('/plugins/'+asset.content,{mode:'same-origin',redirect:'error',signal:AbortSignal.timeout(20000)});
   if(!response.ok)throw Error();
   bytes=await response.arrayBuffer();
- }catch{throw appError('PDF 读取组件下载失败，请检查网络后重试。');}
+ }catch{throw appError(t('PDF 读取组件下载失败，请检查网络后重试。'));}
  const hash=await crypto.subtle.digest('SHA-256',bytes);
  const actual=Array.from(new Uint8Array(hash),n=>n.toString(16).padStart(2,'0')).join('');
- if(actual!==asset.dataset.sha256)throw appError('PDF 读取组件校验失败，请刷新页面后重试。');
+ if(actual!==asset.dataset.sha256)throw appError(t('PDF 读取组件校验失败，请刷新页面后重试。'));
  return JSON.parse(new TextDecoder().decode(bytes));
 }
 function loadAttachmentPdf() {
@@ -1775,12 +1789,12 @@ async function readAttachmentPdf(file,limit) {
    chunks.push(text);used+=text.length+2;
    if(used>limit*2+2)break;
   }
-  if(!chunks.length)throw appError('这个 PDF 没有可读取的文字（可能是扫描件），可以截图发送。');
+  if(!chunks.length)throw appError(t('这个 PDF 没有可读取的文字（可能是扫描件），可以截图发送。'));
   return chunks.join('\n\n');
  }catch(error){
   if(error.code==='APP_ERROR')throw error;
-  if(error.name==='PasswordException')throw appError('这个 PDF 需要密码。可以先另存为未加密的副本，再添加附件。');
-  throw appError('无法读取这个 PDF，可以复制文字粘贴进来。');
+  if(error.name==='PasswordException')throw appError(t('这个 PDF 需要密码。可以先另存为未加密的副本，再添加附件。'));
+  throw appError(t('无法读取这个 PDF，可以复制文字粘贴进来。'));
  }finally{await task.destroy().catch(()=>{});}
 }
 async function readChatAttachment(file,limit) {
@@ -1790,16 +1804,16 @@ async function readChatAttachment(file,limit) {
    const image=await readAttachmentImage(file,extension);
    const thumb=await makeAttachmentThumb(image.data);
    return {id,kind:'image',name,size,...image,caption:'[图片：'+name+']',thumbTried:true,...(thumb?{thumb}:{})};
-  }catch(error){if(error.code==='APP_ERROR')throw error;throw appError('无法读取这张图片，请检查文件后重试。');}
+  }catch(error){if(error.code==='APP_ERROR')throw error;throw appError(t('无法读取这张图片，请检查文件后重试。'));}
  }
- if(!attachmentTextExt.test(extension)&&!['docx','pdf'].includes(extension))throw appError('支持 PNG、JPG、WebP、GIF、UTF-8 文本或代码、DOCX 和 PDF。');
- if(!limit)throw appError('这条消息的文件文字已达 '+attachmentMaxChars.toLocaleString('en-US')+' 字，请移除一个文件或分开发送。');
- if((extension==='pdf'||extension==='docx')&&size>35*1024*1024)throw appError('文档超过 35 MB，可以拆开文件后再发送。');
+ if(!attachmentTextExt.test(extension)&&!['docx','pdf'].includes(extension))throw appError(t('支持 PNG、JPG、WebP、GIF、UTF-8 文本或代码、DOCX 和 PDF。'));
+ if(!limit)throw appError(attachmentLabelText('这条消息的文件文字已达 {max} 字，请移除一个文件或分开发送。',{max:attachmentMaxChars.toLocaleString('en-US')}));
+ if((extension==='pdf'||extension==='docx')&&size>35*1024*1024)throw appError(t('文档超过 35 MB，可以拆开文件后再发送。'));
  let text;
  if(extension==='pdf')text=await readAttachmentPdf(file,limit);
  else if(extension==='docx')text=await readAttachmentWord(file);
  else text=await readAttachmentText(file,limit);
- if(!text.trim())throw appError('这个文件没有可读取的文字。');
+ if(!text.trim())throw appError(t('这个文件没有可读取的文字。'));
  const result=takeAttachmentChars(text,limit);
  const mime=extension==='pdf'?'application/pdf':extension==='docx'?'application/vnd.openxmlformats-officedocument.wordprocessingml.document':'text/plain';
  return {id,kind:'text',name,mime,size,text:result.text,chars:result.count,...(result.truncated?{truncated:true,limit}:{})};

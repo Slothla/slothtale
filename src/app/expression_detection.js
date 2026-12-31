@@ -13,27 +13,29 @@ function expressionNames(directory){
 async function renderExpressionSetting(body,c){
  const names=expressionNames(await db.getRoleAssets(c.id));
  const panel=wsEl(body,'section',null,'section');
- const label=wsEl(panel,'label','表情识别','field'),select=wsEl(label,'select');
+ const label=wsEl(panel,'label',t('表情识别'),'field'),select=wsEl(label,'select');
  select.id='expressionSource';
- select.add(new Option('关（不增加请求）','off'));
- select.add(new Option('主回复顺带标出（不增加请求）','main'));
- select.add(new Option('辅助模型判断（每条回复多一次请求）','aux'));
+ select.add(new Option(t('关（不增加请求）'),'off'));
+ select.add(new Option(t('主回复顺带标出（不增加请求）'),'main'));
+ select.add(new Option(t('辅助模型判断（每条回复多一次请求）'),'aux'));
  select.disabled=!names.length;
  select.value=names.length?c.expressionSource||'off':'off';
  const help=wsEl(panel,'p',null,'help');
- const sprite=wsEl(wsEl(panel,'label','立绘','field'),'select');
+ const sprite=wsEl(wsEl(panel,'label',t('立绘'),'field'),'select');
  sprite.id='spriteMode';
- sprite.add(new Option('关','off'));
- sprite.add(new Option('只换头像','avatar'));
- sprite.add(new Option('头像 + 侧边立绘','side'));
+ sprite.add(new Option(t('关'),'off'));
+ sprite.add(new Option(t('只换头像'),'avatar'));
+ sprite.add(new Option(t('头像 + 侧边立绘'),'side'));
  sprite.disabled=!names.length;
  sprite.value=names.length&&['avatar','side'].includes(c.spriteMode)?c.spriteMode:'off';
  const hint=wsEl(panel,'p',null,'help');
  const explain=()=>{
   help.hidden=select.disabled;
-  help.textContent=select.disabled?'':select.value==='aux'?'每条回复会多一次辅助模型请求。':'识别结果可在消息的详细信息里查看。';
+  const description=select.value==='aux'?t('每条回复会多一次辅助模型请求。'):t('识别结果可在消息的详细信息里查看。');
+  help.textContent=select.disabled?'':description;
   hint.hidden=!sprite.disabled&&select.value!=='off';
-  hint.textContent=sprite.disabled?'先在下面『素材 → 表情』里上传表情图，表情识别和立绘才能打开。':hint.hidden?'':'表情识别关着，立绘不会变';
+  const guidance=sprite.disabled?t('先在下面『素材 → 表情』里上传表情图，表情识别和立绘才能打开。'):t('表情识别关着，立绘不会变');
+  hint.textContent=hint.hidden?'':guidance;
  };
  explain();
  select.onchange=()=>runUI(async()=>{
@@ -75,7 +77,7 @@ promptMessages=function(chat,options={}){
   (actionsEnabled(chat)?'回复推荐要先写完并关闭推荐块，再写表情标注。':'')+'\n'+expressionOpen+'\n表情名\n-->';
  const existing=tavernAssemblyV025.get(chat);
  const assembly=existing?.messages===messages?existing:{messages,blocks:[]};
- assembly.blocks.push({id:'表情识别',index:messages.length,role:'system',layer:'D',stability:'每轮变化',text});
+ assembly.blocks.push({id:'表情识别',index:messages.length,role:'system',layer:'D',stability:'dynamic',text});
  tavernAssemblyV025.set(chat,assembly);
  messages.push({role:'system',content:text});
  return messages;
@@ -114,8 +116,8 @@ async function classifyExpression(message,names,parent){
 }
 function renderExpressionDetail(actions,{name,source}){
  const details=wsEl(actions,'details');
- wsEl(details,'summary','详细信息');
- wsEl(details,'p','表情：'+(name??'没识别出')+'（'+(source==='main'?'主回复标出':'辅助模型')+'）','help');
+ wsEl(details,'summary',t('详细信息'));
+ wsEl(details,'p',t('表情：{name}（{method}）',{name:name??t('没识别出'),method:source==='main'?t('主回复标出'):t('辅助模型')}),'help');
 }
 
 // The frozen JSONL exporter projects a fixed set of fields. Keep its original
@@ -129,5 +131,5 @@ exportJsonl=function(){
  }));
  downloadBlob(new Blob([lines.join('\n')+'\n'],{type:'application/x-ndjson;charset=utf-8'}),
   cleanFilename(currentChat.title)+'_messages_'+APP_VERSION+'.jsonl');
- showToast('已导出 role/content 通用 JSONL；完整分支和记忆请用全部备份。');
+ showToast(t('已导出 role/content 通用 JSONL；完整分支和记忆请用全部备份。'));
 };

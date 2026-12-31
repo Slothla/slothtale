@@ -4,18 +4,18 @@ async function cloudCardReferencesV028(id){
 }
 async function showCloudCardReferencesV028(card,rows){
  const dialog=document.createElement('dialog');dialog.className='sheet cloud-card-references-v028';
- const body=wsEl(dialog,'div',null,'dialog-body');wsEl(body,'h2','这张卡还有对话在使用');
- wsEl(body,'p','云端还有 '+rows.length+' 段对话用着这张卡，先删除或改存本地，再删卡。');
+ const body=wsEl(dialog,'div',null,'dialog-body');wsEl(body,'h2',cardNotice('这张卡还有对话在使用'));
+ wsEl(body,'p',cardNotice('云端还有 {count} 段对话用着这张卡，先删除或改存本地，再删卡。',{count:fmtNumber(rows.length,{useGrouping:false})}));
  for(const row of rows){
-  wsButton(body,row.title||'未命名对话',async()=>{
+  wsButton(body,row.title||cardNotice('未命名对话'),async()=>{
    await mzLoadManifest();
    if(!mzManifest.chats[row.id])await mzExclusive(()=>mzApplyRemote(row));
    const id=mzManifest.chats[row.id]?.localId;
-   if(!id)throw appError('这段对话暂时无法打开，请先完成同步。');
+   if(!id)throw appError(cardNotice('这段对话暂时无法打开，请先完成同步。'));
    dialog.close();await wsGo('chat/'+encodeURIComponent(id));
   });
  }
- wsButton(body,'关闭',()=>dialog.close());dialog.addEventListener('close',()=>dialog.remove(),{once:true});
+ wsButton(body,cardNotice('关闭'),()=>dialog.close());dialog.addEventListener('close',()=>dialog.remove(),{once:true});
  document.body.append(dialog);dialog.showModal();
 }
 const cloudDeletionKeyV028=account=>'cloudCardDeletionV028:'+account;
@@ -23,7 +23,7 @@ const cloudDeletionTasksV028=new Map();
 function cloudDeletionRowsV028(value){
  return Array.isArray(value?.entries)?value.entries.filter(row=>row&&typeof row.id==='string'&&row.id.length<=300).map(row=>({...row})):[];
 }
-function cloudDeletionAccountV028(account){if(!mzMe||mzMe.email!==account)throw appError('登录身份已变化，请刷新后重试。');}
+function cloudDeletionAccountV028(account){if(!mzMe||mzMe.email!==account)throw appError(cardNotice('登录身份已变化，请刷新后重试。'));}
 function cloudDeletionErrorV028(error){return String(error?.status?'HTTP_'+error.status:error?.code||error?.name||'FAILED').slice(0,80);}
 async function cloudDeletionUpdateV028(id,account,change){
  return new Promise((resolve,reject)=>{
@@ -35,7 +35,7 @@ async function cloudDeletionUpdateV028(id,account,change){
    if(index>=0)rows.splice(index,1);if(result)rows.push(result);
    store.put({key,value:{version:1,entries:rows}});
   }catch(e){error=e;tx.abort();}};
-  tx.oncomplete=()=>resolve(result);tx.onerror=tx.onabort=()=>reject(error||tx.error||Error('删除意图保存失败。'));
+  tx.oncomplete=()=>resolve(result);tx.onerror=tx.onabort=()=>reject(error||tx.error||Error(cardNotice('删除意图保存失败。')));
  });
 }
 async function cloudDeletionBeginV028(row,account){
@@ -59,7 +59,7 @@ async function cloudDeletionMigrateV028(account){
    }
   };
   current.onsuccess=merge;legacy.onsuccess=merge;
-  tx.oncomplete=()=>resolve(result||[]);tx.onerror=tx.onabort=()=>reject(tx.error||Error('清理记录迁移失败。'));
+  tx.oncomplete=()=>resolve(result||[]);tx.onerror=tx.onabort=()=>reject(tx.error||Error(cardNotice('清理记录迁移失败。')));
  });
 }
 async function cloudDeletionFinishV028(id,account){
@@ -72,7 +72,7 @@ async function cloudDeletionFinishV028(id,account){
   let authorized=false;
   read.onsuccess=()=>{
    const rows=cloudDeletionRowsV028(read.result?.value),entry=rows.find(e=>e.id===id);
-   if(!entry?.intent||entry.phase!=='unlink'||!cardDeletionScopeMatchesV035(entry,scope)){reject(appError('云端删除尚待核对。'));return;}
+   if(!entry?.intent||entry.phase!=='unlink'||!cardDeletionScopeMatchesV035(entry,scope)){reject(appError(cardNotice('云端删除尚待核对。')));return;}
    try{cardCheckScopeV035(scope);}catch{tx.abort();return;}
    authorized=true;store.put({key,value:{version:1,entries:rows.filter(e=>e.id!==id)}});
   };
@@ -87,7 +87,7 @@ async function cloudDeletionFinishV028(id,account){
     store.put({key:linkKey,value:next});updated.push({id:linkKey.slice(prefix.length),value:next});
    };
   }};
-  tx.oncomplete=()=>resolve(updated);tx.onerror=tx.onabort=()=>reject(tx.error||Error('本机关联尚未清理。'));
+  tx.oncomplete=()=>resolve(updated);tx.onerror=tx.onabort=()=>reject(tx.error||Error(cardNotice('本机关联尚未清理。')));
  });
  if(mzMe?.email===account){
   for(const row of changed){
@@ -112,7 +112,7 @@ async function cloudRecoverDeletionV028(id,account){
    let remote;
    try{remote=await syncAdapterV030().get('cards',id);}
    catch(error){if(error.status!==404)throw error;remote={deleted:true};}
-   if(!remote||typeof remote!=='object')throw appError('尚无法确认云端卡的删除结果。');
+   if(!remote||typeof remote!=='object')throw appError(cardNotice('尚无法确认云端卡的删除结果。'));
    deleted=remote.deleted===true||remote.deleted===1;
    if(!deleted){
     await cloudDeletionUpdateV028(id,account,current=>current?.intent===intent?{...current,phase:'verify',lastError:'CARD_STILL_ACTIVE',observedRev:remote.rev}:undefined);
@@ -140,9 +140,9 @@ async function cloudRetryCleanupV028(){
  for(const row of pending){if(mzMe?.email!==account)return;await cloudRecoverDeletionV028(row.id,account);}
 }
 async function deleteCloudCardV028(row,reload=async()=>{}){
- if(!mzMe||!row?.id)throw appError(document.querySelector('meta[name="mizuki-site"]')?'请先登录小站。':'请先绑定云端同步。');
+ if(!mzMe||!row?.id)throw appError(document.querySelector('meta[name="mizuki-site"]')?cardNotice('请先登录小站。'):cardNotice('请先绑定云端同步。'));
  const scope=cardScopeV035(row.id);
- if(!await siteConfirm('删除云端角色卡「'+(row.title||'未命名角色')+'」及其关联云端陪伴档案、私有外貌？本机角色、历史、照片和记忆都会保留。','删除云端卡','删除'))return false;
+ if(!await siteConfirm(cardNotice('删除云端角色卡「{name}」及其关联云端陪伴档案、私有外貌？本机角色、历史、照片和记忆都会保留。',{name:row.title||cardNotice('未命名角色')}),cardNotice('删除云端卡'),cardNotice('删除'),{danger:true}))return false;
  const refs=await cloudCardReferencesV028(row.id);
  if(refs.length){await showCloudCardReferencesV028(row,refs);return false;}
  const account=scope.account;cardCheckScopeV035(scope);
@@ -156,11 +156,11 @@ async function deleteCloudCardV028(row,reload=async()=>{}){
  if(result.deleted!==true){
   if(deletionError?.status===422){const fresh=await cloudCardReferencesV028(row.id);if(fresh.length){await showCloudCardReferencesV028(row, fresh);return false;}}
   if(result.active&&deletionError?.status)throw deletionError;
-  showToast('删除结果尚待确认，已保留处理记录；联网后会核对，不会自动重复删除。',true);return false;
+  showToast(cardNotice('删除结果尚待确认，已保留处理记录；联网后会核对，不会自动重复删除。'),true);return false;
  }
  cloudListCacheV024=null;
- try{await reload();}catch{showToast('云端列表暂未刷新，请联网后重试。',true);}
- showToast(result.complete?'云端卡已删除，本机角色与副本已保留。':'云端卡已删除；私有外貌和本机关联将在联网后继续清理。',!result.complete);
+ try{await reload();}catch{showToast(cardNotice('云端列表暂未刷新，请联网后重试。'),true);}
+ showToast(result.complete?cardNotice('云端卡已删除，本机角色与副本已保留。'):cardNotice('云端卡已删除；私有外貌和本机关联将在联网后继续清理。'),!result.complete);
  return true;
 }
 const cloudLegacyPassV028=mzPass;

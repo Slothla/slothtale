@@ -53,6 +53,8 @@ function mvuAuxMessagesV028(chat,message,replyText,baseVariables,c=replyRole(cha
  const messages=[{role:'system',content:stable},{role:'user',content:JSON.stringify({current_variables:mvuFieldsV028(baseVariables),recent:history,current_reply:String(actionReplyBody(chat,replyText)).slice(0,MvuV026.LIMITS.text),dynamic_macros:currentState.map(({label,value})=>({label,value}))})}];
  return {messages,warnings};
 }
+const mvuAuxTooLongV028='变量更新结果过长。';
+const mvuAuxIncompleteV028='辅助模型没有返回完整、可解析的变量更新块。';
 async function requestMvuAuxV028({chat,message,replyText,baseVariables,signal}){
  const profile=auxProfile(),ledger=Usage.collect(),prepared=mvuAuxMessagesV028(chat,message,replyText,baseVariables);
  const result={status:'failed',source:'',attempts:0,historyCount:mvuAuxHistoryCountV028(replyRole(chat)),base:mvuFieldsV028(baseVariables),replyText:String(replyText),warnings:prepared.warnings,usage:[]};
@@ -64,21 +66,21 @@ async function requestMvuAuxV028({chat,message,replyText,baseVariables,signal}){
    let response;
    try{response=await API.request({profile,key:keyFor(profile),kind:'split',settings:{...state.settings,reasoning:'off'},stream:false,maxTokens:4000,signal:deadline.signal,onUsage:ledger.begin('mvu-update'),messages:prepared.messages});}
    finally{deadline.close();}
-   const source=String(response.text||'');if(source.length>MvuV026.LIMITS.text)throw appError('变量更新结果过长。');
+   const source=String(response.text||'');if(source.length>MvuV026.LIMITS.text)throw appError(mvuAuxTooLongV028);
    const parsed=MvuV026.parseUpdates(source);
-   if(!parsed.blocks.some(b=>b.kind==='update'&&b.closed)||parsed.skipped)throw appError('辅助模型没有返回完整、可解析的变量更新块。');
+   if(!parsed.blocks.some(b=>b.kind==='update'&&b.closed)||parsed.skipped)throw appError(mvuAuxIncompleteV028);
    result.status='done';result.source=source;delete result.error;break;
   }catch(error){result.error=API.redact(String(error.message||'变量更新请求失败。'),keyFor(profile)).slice(0,600);if(signal?.aborted||error.name==='AbortError'&&signal?.aborted)break;}
  }
  result.usage=ledger.records();return result;
 }
 async function retryMvuAuxV028(message){
- const chat=currentChat;if(!chat||chat.messages.at(-1)?.id!==message.id||message.mvuAuxV028?.status==='done'){showToast('只能重试当前最后一条尚未完成的变量更新。');return;}
+ const chat=currentChat;if(!chat||chat.messages.at(-1)?.id!==message.id||message.mvuAuxV028?.status==='done'){showToast(t('只能重试当前最后一条尚未完成的变量更新。'));return;}
  if(!idle())return;
- if(!mvuAuxEnabledV028()){showToast('请先在这张卡的酒馆兼容里开启辅助变量更新。');return;}
+ if(!mvuAuxEnabledV028()){showToast(t('请先在这张卡的酒馆兼容里开启辅助变量更新。'));return;}
  const previous=message.mvuAuxV028,base=previous.base;
- if(!base||JSON.stringify(base)!==JSON.stringify(mvuFieldsV028(chat.tavernVariables))||previous.replyText!==message.mvuSourceV026){showToast('变量或正文已变化，不能把旧一轮的更新写到当前状态。');return;}
- if(!await siteConfirm('将使用辅助模型重试变量更新；失败会再试一次（最多两次），会产生对应请求费用。','重试变量更新','重试'))return;
+ if(!base||JSON.stringify(base)!==JSON.stringify(mvuFieldsV028(chat.tavernVariables))||previous.replyText!==message.mvuSourceV026){showToast(t('变量或正文已变化，不能把旧一轮的更新写到当前状态。'));return;}
+ if(!await siteConfirm(t('将使用辅助模型重试变量更新；失败会再试一次（最多两次），会产生对应请求费用。'),t('重试变量更新'),t('重试')))return;
  const before=clone(chat),controller=new AbortController();let committed=false;
  try{
   const aux=await requestMvuAuxV028({chat,message,replyText:previous.replyText,baseVariables:chat.tavernVariables,signal:controller.signal});
@@ -89,28 +91,28 @@ async function retryMvuAuxV028(message){
    chat.tavernVariables=transaction.variables;message.content=transaction.content;message.mvuHookLedgerV028=transaction.ledger;message.mvuReportV026={success:transaction.report.success,skipped:transaction.report.skipped,diagnostics:transaction.report.diagnostics};
    TavernMacrosV025.captureVariables(chat,message);
   }
-  await persistChat(chat);committed=true;renderAll();showToast(aux.status==='done'?'变量已更新。':'变量更新未完成，原状态和剧情已保留。');
+  await persistChat(chat);committed=true;renderAll();showToast(aux.status==='done'?t('变量已更新。'):t('变量更新未完成，原状态和剧情已保留。'));
  }catch(error){if(!committed){for(const key of Object.keys(chat))delete chat[key];Object.assign(chat,before);}throw error;}
 }
 const mvuAuxRoleLegacyV028=tavernRenderRoleV025;
 tavernRenderRoleV025=function(parent,c){
  mvuAuxRoleLegacyV028(parent,c);if(c.mode==='companion')return;
  const body=parent.querySelector('.mvu-role-v026')||parent.querySelector('.tavern-role .advanced-body');if(!body)return;
- const box=wsEl(body,'section',null,'section mvu-aux-v028');wsEl(box,'h3','变量更新方式');
- const enable=tavernCheckV025(box,'变量由辅助模型更新',tavernPrefsV025(c).mvuAuxUpdateV028===true);enable.dataset.mvuAuxV028='';
- const history=tavernFieldV025(box,'辅助请求带最近几条消息（默认 2）',mvuAuxHistoryCountV028(c),{type:'number'});history.min='0';history.max='20';history.dataset.mvuAuxHistoryV028='';
- wsEl(box,'p','开启后每轮多一次辅助模型请求，失败自动重试一次；剧情模型不再收到 [mvu_update] 条目。辅助模型沿用高级设置中的选择。','help');
- if(mvuAuxRecommendationV028(c))wsEl(box,'p','这张卡含独立变量更新规则，建议开启；保存时会确认额外请求。','help');
- wsButton(box,'保存变量更新方式',async()=>{
-  const enabled=enable.checked,n=Math.trunc(Number(history.value));if(!Number.isFinite(n)||n<0||n>20)throw fieldError('历史条数请填写 0–20。',history);
-  if(enabled&&tavernPrefsV025(c).mvuAuxUpdateV028!==true&&!await siteConfirm('每轮会多一次辅助模型请求，失败自动重试一次（最多两次）。确认后才开启。','开启独立变量更新','开启'))return;
+ const box=wsEl(body,'section',null,'section mvu-aux-v028');wsEl(box,'h3',t('变量更新方式'));
+ const enable=tavernCheckV025(box,t('变量由辅助模型更新'),tavernPrefsV025(c).mvuAuxUpdateV028===true);enable.dataset.mvuAuxV028='';
+ const history=tavernFieldV025(box,t('辅助请求带最近几条消息（默认 2）'),mvuAuxHistoryCountV028(c),{type:'number'});history.min='0';history.max='20';history.dataset.mvuAuxHistoryV028='';
+ wsEl(box,'p',t('开启后每轮多一次辅助模型请求，失败自动重试一次；剧情模型不再收到 [mvu_update] 条目。辅助模型沿用高级设置中的选择。'),'help');
+ if(mvuAuxRecommendationV028(c))wsEl(box,'p',t('这张卡含独立变量更新规则，建议开启；保存时会确认额外请求。'),'help');
+ wsButton(box,t('保存变量更新方式'),async()=>{
+  const enabled=enable.checked,n=Math.trunc(Number(history.value));if(!Number.isFinite(n)||n<0||n>20)throw fieldError(t('历史条数请填写 0–20。'),history);
+  if(enabled&&tavernPrefsV025(c).mvuAuxUpdateV028!==true&&!await siteConfirm(t('每轮会多一次辅助模型请求，失败自动重试一次（最多两次）。确认后才开启。'),t('开启独立变量更新'),t('开启')))return;
   await tavernSaveRoleV025(c,latest=>{latest.tavern={...tavernPrefsV025(latest),mvuAuxUpdateV028:enabled,mvuAuxHistoryV028:n};});
   if(currentChat?.characterId===c.id){tavernWorldTurnsV025.delete(currentChat);tavernAssemblyV025.delete(currentChat);delete currentChat.tavernPromptCache;librarianResults.delete(currentChat);}
  });
 };
 const mvuAuxPrepareLegacyV028=tavernPrepareRoleV027;
 tavernPrepareRoleV027=async function(c,dialog){
- if(mvuAuxRecommendationV028(c)&&tavernPrefsV025(c).mvuAuxUpdateV028!==true&&await siteConfirm('这张卡使用独立变量更新规则。开启后每轮多一次辅助模型请求，失败自动重试一次；会产生额外费用。','推荐开启辅助变量更新','开启')){
+ if(mvuAuxRecommendationV028(c)&&tavernPrefsV025(c).mvuAuxUpdateV028!==true&&await siteConfirm(t('这张卡使用独立变量更新规则。开启后每轮多一次辅助模型请求，失败自动重试一次；会产生额外费用。'),t('推荐开启辅助变量更新'),t('开启'))){
   const latest=await db.getCharacter(c.id);if(latest){latest.tavern={...tavernPrefsV025(latest),mvuAuxUpdateV028:true,mvuAuxHistoryV028:2};await db.putCharacter(latest);if(currentCharacter?.id===c.id)currentCharacter=latest;}
  }
  return mvuAuxPrepareLegacyV028(c,dialog);
@@ -118,9 +120,19 @@ tavernPrepareRoleV027=async function(c,dialog){
 const mvuAuxMenuLegacyV028=addMessageCommonV024;
 addMessageCommonV024=function(actions,tools,message){
  mvuAuxMenuLegacyV028(actions,tools,message);const aux=message.mvuAuxV028;if(!aux)return;
- wsEl(actions,'p','变量辅助更新：'+(aux.status==='done'?'完成':aux.status==='partial'?'等待正文完成':'未完成')+' · '+(aux.attempts||0)+' 次请求','help');
- if(aux.error)wsEl(actions,'p',aux.error,'help');
- if(aux.status!=='done'&&currentChat?.messages.at(-1)?.id===message.id)wsButton(actions,'重试变量更新',()=>{tools.open=false;return runUI(()=>retryMvuAuxV028(message));});
+ wsEl(actions,'p',t('变量辅助更新：{status} · {n} 次请求',{status:aux.status==='done'?t('完成'):aux.status==='partial'?t('等待正文完成'):t('未完成'),n:fmtNumber(aux.attempts||0)}),'help');
+ if(aux.error)wsEl(actions,'p',mvuErrorTextV028(aux.error),'help');
+ if(aux.status!=='done'&&currentChat?.messages.at(-1)?.id===message.id)wsButton(actions,t('重试变量更新'),()=>{tools.open=false;return runUI(()=>retryMvuAuxV028(message));});
 };
 
 
+function mvuErrorTextV028(text){
+ switch(text){
+  case mvuAuxTooLongV028:return t('变量更新结果过长。');
+  case mvuAuxIncompleteV028:return t('辅助模型没有返回完整、可解析的变量更新块。');
+  case '变量更新已停止，剧情已保留。':return t('变量更新已停止，剧情已保留。');
+  case '变量更新请求失败。':return t('变量更新请求失败。');
+  case '回复尚未完成；继续生成完成后再更新变量。':return t('回复尚未完成；继续生成完成后再更新变量。');
+  default:return text;
+ }
+}
